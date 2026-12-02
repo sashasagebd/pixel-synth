@@ -20,6 +20,15 @@
   --px-shadow: #000000;
   --px-key-white: #f4f4f4;
   --px-key-black: #1a1c2c;
+  /* Track colors (Sweetie 16); theme.ts sets these per palette. */
+  --px-track-0: #41a6f6;
+  --px-track-1: #ef7d57;
+  --px-track-2: #38b764;
+  --px-track-3: #ffcd75;
+  --px-track-4: #b13e53;
+  --px-track-5: #a7f070;
+  --px-track-6: #73eff7;
+  --px-track-7: #94b0c2;
   --px-font: 'Silkscreen', monospace;
   --px-font-size: 16px;
 

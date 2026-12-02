@@ -23,6 +23,7 @@ export function saveThemeChoice(choice: ThemeChoice) {
 function applyPalette(p: Palette) {
   const root = document.documentElement.style
   for (const [k, v] of Object.entries(p.colors)) root.setProperty(`--px-${k}`, v)
+  p.tracks.forEach((c, i) => root.setProperty(`--px-track-${i}`, c))
   document.documentElement.style.colorScheme = p.name === 'Paper' ? 'light' : 'dark'
 }
 

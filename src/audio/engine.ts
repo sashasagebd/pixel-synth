@@ -1,17 +1,19 @@
 import meterWorkletUrl from './worklets/meter.worklet.ts?worker&url'
-import { SubtractiveSynth } from './synth'
+import { TrackRack } from './tracks'
 
 export type MeterReading = { peak: number; rms: number }
 type MeterListener = (reading: MeterReading) => void
 
 /**
- * Owns the AudioContext and the master bus. The engine is the source of truth
- * for playback timing; UI code reads from it but never drives the audio clock.
+ * Owns the AudioContext, the master bus, and per-track audio (`tracks`). The
+ * engine is the source of truth for playback timing; UI code reads from it
+ * but never drives the audio clock.
  */
 export class AudioEngine {
   readonly ctx: AudioContext
   readonly master: GainNode
-  readonly synth: SubtractiveSynth
+  /** Instruments and channel strips, one per track. Created once the meter module is loaded. */
+  tracks!: TrackRack
   private meterNode: AudioWorkletNode | null = null
   private meterListeners = new Set<MeterListener>()
 
@@ -19,7 +21,6 @@ export class AudioEngine {
     this.ctx = ctx
     this.master = new GainNode(ctx, { gain: 0.8 })
     this.master.connect(ctx.destination)
-    this.synth = new SubtractiveSynth(ctx, this.master)
   }
 
   /** Must be called from a user gesture (browser autoplay policy). */
@@ -27,6 +28,7 @@ export class AudioEngine {
     const ctx = new AudioContext({ latencyHint })
     const engine = new AudioEngine(ctx)
     await engine.initMeter()
+    engine.tracks = new TrackRack(ctx, engine.master)
     await ctx.resume()
     return engine
   }
@@ -49,6 +51,7 @@ export class AudioEngine {
   }
 
   async dispose() {
+    this.tracks?.dispose()
     this.meterNode?.disconnect()
     this.meterListeners.clear()
     await this.ctx.close()

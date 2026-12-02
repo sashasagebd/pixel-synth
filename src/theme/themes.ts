@@ -5,6 +5,8 @@
 export type Palette = {
   name: string
   note: string
+  /** Eight colors for tracks (see TRACK_COLORS), readable on this palette's backgrounds. */
+  tracks: string[]
   colors: {
     bg: string
     'bg-2': string
@@ -25,6 +27,7 @@ export const PALETTES: Palette[] = [
   {
     name: 'Sweetie 16',
     note: 'Lospec classic, cool navy base',
+    tracks: ['#41a6f6', '#ef7d57', '#38b764', '#ffcd75', '#b13e53', '#a7f070', '#73eff7', '#94b0c2'],
     colors: {
       bg: '#1a1c2c', 'bg-2': '#333c57', fg: '#f4f4f4', dim: '#94b0c2',
       accent: '#41a6f6', 'accent-2': '#ef7d57',
@@ -35,6 +38,7 @@ export const PALETTES: Palette[] = [
   {
     name: 'Warm hardware',
     note: 'beige gear, amber displays',
+    tracks: ['#ff9a3c', '#6fb3b8', '#8fbf5a', '#ffcc4d', '#e2543a', '#c98bb9', '#d8b27a', '#9fd3c7'],
     colors: {
       bg: '#2b2118', 'bg-2': '#4a3a2a', fg: '#f2e6c9', dim: '#b8a588',
       accent: '#ff9a3c', 'accent-2': '#6fb3b8',
@@ -45,6 +49,7 @@ export const PALETTES: Palette[] = [
   {
     name: 'Neon night',
     note: 'near-black, hot pink + cyan',
+    tracks: ['#ff3ea5', '#2de2e6', '#f9f871', '#9b5de5', '#00f5a0', '#ff8c42', '#4cc9f0', '#e8e6ff'],
     colors: {
       bg: '#0d0b1a', 'bg-2': '#241d3b', fg: '#e8e6ff', dim: '#8a84b8',
       accent: '#ff3ea5', 'accent-2': '#2de2e6',
@@ -55,6 +60,7 @@ export const PALETTES: Palette[] = [
   {
     name: 'Mono + accent',
     note: 'grays, one yellow',
+    tracks: ['#ffd23f', '#e6e6e6', '#b0b0b0', '#8a8a8a', '#ffe58a', '#cfcfcf', '#9c9c9c', '#f2b705'],
     colors: {
       bg: '#141414', 'bg-2': '#2a2a2a', fg: '#e6e6e6', dim: '#8a8a8a',
       accent: '#ffd23f', 'accent-2': '#e6e6e6',
@@ -65,6 +71,7 @@ export const PALETTES: Palette[] = [
   {
     name: 'Paper',
     note: 'light theme, ink on cream',
+    tracks: ['#d9472b', '#2b5fa8', '#3f8f4a', '#d9a02b', '#7b3fa8', '#2b8fa8', '#a85c2b', '#5c5c5c'],
     colors: {
       bg: '#f2ead8', 'bg-2': '#e0d4b8', fg: '#2b2b2b', dim: '#7a6f5c',
       accent: '#d9472b', 'accent-2': '#2b5fa8',
@@ -75,6 +82,7 @@ export const PALETTES: Palette[] = [
   {
     name: 'Forest',
     note: 'deep greens, lime + orange',
+    tracks: ['#a8d84e', '#e8a33d', '#5bb35b', '#e8d04d', '#d9574a', '#6fc2b0', '#c79a6b', '#e4f0d0'],
     colors: {
       bg: '#142018', 'bg-2': '#23382a', fg: '#e4f0d0', dim: '#8fae86',
       accent: '#a8d84e', 'accent-2': '#e8a33d',
@@ -85,6 +93,7 @@ export const PALETTES: Palette[] = [
   {
     name: 'Dusk',
     note: 'purple sky, sunset orange',
+    tracks: ['#ff7b54', '#ffb26b', '#6cc5a1', '#ffd56b', '#e84a5f', '#a78bfa', '#f7a1c4', '#ffe8d6'],
     colors: {
       bg: '#2a1b3d', 'bg-2': '#44305c', fg: '#ffe8d6', dim: '#b493b0',
       accent: '#ff7b54', 'accent-2': '#ffb26b',
@@ -95,6 +104,7 @@ export const PALETTES: Palette[] = [
   {
     name: 'Arctic',
     note: 'ice blue, cyan + violet',
+    tracks: ['#5ce1e6', '#a29bfe', '#5ce1a0', '#f5e663', '#ff6b81', '#74b9ff', '#ffeaa7', '#eaf6ff'],
     colors: {
       bg: '#0f1c26', 'bg-2': '#1f3445', fg: '#eaf6ff', dim: '#7fa3b8',
       accent: '#5ce1e6', 'accent-2': '#a29bfe',

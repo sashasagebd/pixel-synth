@@ -233,6 +233,26 @@
   user-select: none;
   overflow: hidden;
 }
+.win-track .win-title {
+  box-shadow: inset 0 calc(var(--px) * -1) 0 var(--win-track);
+  padding-bottom: var(--px);
+}
+/* The track the keyboard plays: its windows' tags invert, a color no track uses. */
+.win-keys .win-tag {
+  color: var(--px-bg);
+  background: var(--px-fg);
+}
+.win-track-select {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 50%;
+  font: inherit;
+  color: var(--win-track);
+  background: var(--px-bg);
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
 .win-active .win-title {
   cursor: grabbing;
 }
@@ -243,11 +263,14 @@
   background: var(--px-accent);
 }
 .win-name {
-  flex: 1;
+  flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: clip;
+}
+.win-spacer {
+  flex: 1;
 }
 .win-btn {
   flex: none;

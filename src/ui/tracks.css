@@ -1,0 +1,127 @@
+/* Tracks window. */
+
+.trk {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--px) * 2);
+}
+.trk-toolbar {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--px) * 2);
+}
+.trk-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--px);
+}
+
+.trk-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: calc(var(--px) * 1.5);
+  padding: var(--px);
+  background: var(--px-bg);
+  border-left: var(--px) solid var(--trk-color);
+}
+.trk-row.keys {
+  outline: 2px solid var(--px-fg);
+  outline-offset: -2px;
+}
+
+.trk-handle {
+  cursor: grab;
+  color: var(--px-dim);
+  touch-action: none;
+  padding: 0 var(--px);
+}
+.trk-color {
+  flex: none;
+  width: calc(var(--px) * 4);
+  height: calc(var(--px) * 4);
+  padding: 0;
+  border: 2px solid var(--px-shadow);
+  background: var(--trk-color);
+  cursor: pointer;
+}
+.trk-name {
+  flex: 1;
+  min-width: 6ch;
+  overflow: hidden;
+  white-space: nowrap;
+  cursor: text;
+}
+.trk-name-input {
+  flex: 1;
+  min-width: 6ch;
+  width: auto;
+}
+.trk-kind {
+  color: var(--px-dim);
+}
+.trk-toggle[aria-pressed='true'] {
+  background: var(--px-red);
+}
+.trk-toggle.solo[aria-pressed='true'] {
+  background: var(--px-yellow);
+}
+.trk-keys[aria-pressed='true'] {
+  color: var(--px-bg);
+  background: var(--px-fg);
+}
+.trk-delete.confirm {
+  color: var(--px-bg);
+  background: var(--px-red);
+}
+.seq-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.trk-volume {
+  flex: none;
+  display: flex;
+  gap: 2px;
+  height: calc(var(--px) * 4);
+  cursor: ew-resize;
+  touch-action: none;
+}
+.trk-volume span {
+  width: calc(var(--px) * 1.5);
+  background: var(--px-bg-2);
+}
+.trk-volume span.on {
+  background: var(--trk-color);
+}
+.trk-volume:focus-visible {
+  outline: 2px solid var(--px-fg);
+}
+
+.trk-meter {
+  flex: none;
+  width: calc(var(--px) * 14);
+  height: calc(var(--px) * 3);
+}
+
+.trk-swatches {
+  position: absolute;
+  z-index: 5;
+  top: 100%;
+  left: calc(var(--px) * 6);
+  display: flex;
+  gap: 2px;
+  padding: var(--px);
+  background: var(--px-bg-2);
+  border: 2px solid var(--px-fg);
+}
+.trk-swatches button {
+  width: calc(var(--px) * 5);
+  height: calc(var(--px) * 5);
+  padding: 0;
+  border: 2px solid var(--px-shadow);
+  cursor: pointer;
+}
+.trk-swatches button[aria-selected='true'] {
+  border-color: var(--px-fg);
+}

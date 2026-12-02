@@ -38,11 +38,13 @@ export function App() {
       const midiRequest = MidiInput.request()
       const created = await AudioEngine.create(devLatencyHint())
       engineRef.current = created
+      created.tracks.sync(projectStore.get())
       schedulerRef.current = new Scheduler(
         created.ctx,
         projectStore.get,
-        (_track, note, time, duration) => created.synth.trigger(note.pitch, note.velocity, time, duration),
-        () => created.synth.stopTriggered(),
+        (track, note, time, duration) =>
+          created.tracks.instrument(track.id)?.trigger(note.pitch, note.velocity, time, duration),
+        () => created.tracks.stopTriggered(),
       )
       setEngine(created)
       midiRequest.then(
@@ -55,6 +57,28 @@ export function App() {
       return created
     })()
     return starting.current
+  }, [])
+
+  // Keep per-track audio in step with the project (tracks added, removed,
+  // volume, mute, solo, kit rows).
+  useEffect(() => {
+    if (!engine) return
+    return projectStore.subscribe(() => engine.tracks.sync(projectStore.get()))
+  }, [engine])
+
+  /** The instrument the keyboards play (the project's keyboard track). */
+  const keys = () => engineRef.current?.tracks.instrument(projectStore.get().keysTrackId)
+
+  // When the keyboard switches track, release anything held on the old one.
+  useEffect(() => {
+    let last = projectStore.get().keysTrackId
+    return projectStore.subscribe(() => {
+      const next = projectStore.get().keysTrackId
+      if (next === last) return
+      engineRef.current?.tracks.instrument(last)?.allNotesOff()
+      last = next
+      setActiveNotes(new Set())
+    })
   }, [])
 
   useEffect(
@@ -86,18 +110,18 @@ export function App() {
   }, [play, stop])
 
   /** Short audition when a step is clicked in the sequencer. */
-  const preview = useCallback((pitch: number, velocity: number) => {
+  const preview = useCallback((trackId: string, pitch: number, velocity: number) => {
     const e = engineRef.current
-    if (e && !schedulerRef.current?.isPlaying) e.synth.trigger(pitch, velocity, e.ctx.currentTime, 0.15)
+    if (e && !schedulerRef.current?.isPlaying) e.tracks.instrument(trackId)?.trigger(pitch, velocity, e.ctx.currentTime, 0.15)
   }, [])
 
-  const noteOn = useCallback((note: number, velocity?: number) => {
-    engineRef.current?.synth.noteOn(note, velocity)
+  const noteOn = useCallback((note: number, velocity = 0.8) => {
+    keys()?.noteOn(note, velocity)
     setActiveNotes((s) => new Set(s).add(note))
   }, [])
 
   const noteOff = useCallback((note: number) => {
-    engineRef.current?.synth.noteOff(note)
+    keys()?.noteOff(note)
     setActiveNotes((s) => {
       const next = new Set(s)
       next.delete(note)
@@ -114,9 +138,9 @@ export function App() {
         case 'noteoff':
           return noteOff(e.note)
         case 'sustain':
-          return engineRef.current?.synth.setSustain(e.on)
+          return keys()?.setSustain(e.on)
         case 'allnotesoff':
-          engineRef.current?.synth.allNotesOff()
+          keys()?.allNotesOff()
           return setActiveNotes(new Set())
       }
     })

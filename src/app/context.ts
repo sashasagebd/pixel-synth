@@ -17,7 +17,7 @@ export type AppState = {
   /** Playback position in ticks (absolute, unlooped). Read it per frame; it doesn't re-render. */
   position: () => number
   /** Plays a short note to audition a sequencer step (ignored while playing). */
-  preview: (pitch: number, velocity: number) => void
+  preview: (trackId: string, pitch: number, velocity: number) => void
 }
 
 export const AppContext = createContext<AppState | null>(null)

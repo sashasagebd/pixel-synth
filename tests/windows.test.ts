@@ -17,6 +17,8 @@ import {
   parseLayout,
   resizePanel,
   resizeWindow,
+  retargetWindows,
+  setWindowTrack,
   type Win,
 } from '../src/windows/store.ts'
 import { MAX_OPEN_WINDOWS, WINDOW_SPECS } from '../src/windows/types.ts'
@@ -235,4 +237,26 @@ test('loading drops unknown types, duplicates and malformed entries, and fixes o
   assert.deepEqual(l.windows.map((w) => w.id), ['a', 'e'])
   assert.deepEqual([l.windows[1].w, l.windows[1].h], [WINDOW_SPECS.meter.min.w, WINDOW_SPECS.meter.min.h])
   noOverlaps(l)
+})
+
+// --- Track windows ---
+
+test('track windows can be opened more than once, each on its own track', () => {
+  let l = defaultLayout()
+  l = openWindow(l, 'sequencer', { x: 0, y: 80 }, COLS, 'a', 't1')
+  l = openWindow(l, 'sequencer', { x: 0, y: 130 }, COLS, 'b', 't2')
+  assert.deepEqual(l.windows.filter((w) => w.type === 'sequencer' && w.trackId).map((w) => w.trackId), ['t1', 't2'])
+  // Non-track windows ignore a track id.
+  const settingsClosed = closeWindow(l, l.windows.find((w) => w.type === 'settings')!.id)
+  assert.equal(openWindow(settingsClosed, 'settings', { x: 0, y: 200 }, COLS, 's', 't1').windows.find((w) => w.id === 's')!.trackId, undefined)
+})
+
+test('switching and retargeting track windows', () => {
+  let l = openWindow(defaultLayout(), 'sequencer', { x: 0, y: 80 }, COLS, 'a', 't1')
+  l = setWindowTrack(l, 'a', 't2')
+  assert.equal(l.windows.find((w) => w.id === 'a')!.trackId, 't2')
+  assert.equal(retargetWindows(l, ['t2', 't3'], 't3'), l) // nothing stale
+  const moved = retargetWindows(l, ['t3'], 't3')
+  assert.equal(moved.windows.find((w) => w.id === 'a')!.trackId, 't3')
+  assert.equal(retargetWindows(l, [], undefined).windows.some((w) => w.id === 'a'), false)
 })

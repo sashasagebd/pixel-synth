@@ -5,7 +5,9 @@
  */
 
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
-import { useProject } from '../state/projectStore'
+import { projectStore, useProject } from '../state/projectStore'
+import { setKeysTrack } from '../state/tracks'
+import { type WindowActions, WindowActionsContext } from './actions'
 import { onFrame } from '../ui/frameLoop'
 import { WindowBody } from './bodies'
 import { CELL, bottom } from './layout'
@@ -28,6 +30,8 @@ import {
   REFUSAL_TEXT,
   resizePanel,
   resizeWindow,
+  retargetWindows,
+  setWindowTrack,
   type Win,
 } from './store'
 import { WINDOW_SPECS, WINDOW_TYPES, type WindowType } from './types'
@@ -85,10 +89,11 @@ export function WindowSystem() {
   const [layout, setLayout] = useState(loadLayout)
   const [preview, setPreview] = useState<Preview | null>(null)
   const tracks = useProject((p) => p.tracks)
-  const trackName = (w: Win) => {
-    if (!WINDOW_SPECS[w.type].multi) return undefined
-    return (tracks.find((t) => t.id === w.trackId) ?? tracks[0])?.name
-  }
+  const keysTrackId = useProject((p) => p.keysTrackId)
+  /** The track a track window shows (windows saved before tracks existed show the first). */
+  const trackOf = (w: Win) =>
+    WINDOW_SPECS[w.type].multi ? (tracks.find((t) => t.id === w.trackId) ?? tracks[0]) : undefined
+  const keysTrack = tracks.find((t) => t.id === keysTrackId)
   const layoutRef = useRef(layout)
   const mainRef = useRef<HTMLDivElement>(null)
   const workspaceRef = useRef<HTMLDivElement>(null)
@@ -133,6 +138,20 @@ export function WindowSystem() {
     // Mount-only: reads current state through refs.
   }, [])
 
+  // Windows showing a deleted track switch to the keyboard's track.
+  useEffect(() => {
+    const next = retargetWindows(layoutRef.current, tracks.map((t) => t.id), keysTrackId)
+    if (next !== layoutRef.current) commit(next)
+  }, [tracks, keysTrackId])
+
+  const actions: WindowActions = {
+    openTrackWindow: (type, trackId) => {
+      const l = layoutRef.current
+      commit(openWindow(l, type, nextSpot(l, WINDOW_SPECS[type].size, cols()), cols(), newId(), trackId))
+    },
+    setWindowTrack: (windowId, trackId) => commit(setWindowTrack(layoutRef.current, windowId, trackId)),
+  }
+
   /** Works out what the layout would be if the drag ended now. */
   const resolve = (d: Drag, final: boolean): Preview => {
     const l = layoutRef.current
@@ -175,7 +194,7 @@ export function WindowSystem() {
     }
     if (target) {
       const id = win?.id ?? (final ? newId() : PREVIEW_ID)
-      const next = win ? dockWindow(l, win.id, target.side, target.index) : openInPanel(l, type, target.side, target.index, id)
+      const next = win ? dockWindow(l, win.id, target.side, target.index) : openInPanel(l, type, target.side, target.index, id, projectStore.get().keysTrackId)
       return next === l ? refused : { layout: next, activeId: id, showPads: true, dropSide: target.side }
     }
 
@@ -193,7 +212,7 @@ export function WindowSystem() {
     }
     // New window: the pointer holds it by the title bar.
     const id = final ? newId() : PREVIEW_ID
-    const next = openWindow(l, type, cellAt(CELL * 2, CELL), cols(), id)
+    const next = openWindow(l, type, cellAt(CELL * 2, CELL), cols(), id, projectStore.get().keysTrackId)
     return next === l ? refused : { layout: next, activeId: id, showPads: true }
   }
 
@@ -266,7 +285,15 @@ export function WindowSystem() {
       <Window
         key={w.id}
         win={w}
-        subtitle={trackName(w)}
+        track={trackOf(w)}
+        isKeys={trackOf(w)?.id === keysTrackId}
+        subtitle={w.type === 'keyboard' && keysTrack ? ` -> ${keysTrack.name}` : undefined}
+        trackOptions={tracks}
+        onTrackChange={(id) => actions.setWindowTrack(w.id, id)}
+        onTitleDoubleClick={() => {
+          const t = trackOf(w)
+          if (t) projectStore.set((p) => setKeysTrack(p, t.id))
+        }}
         inPanel={inPanel}
         active={preview?.activeId === w.id}
         onDragStart={(e) => {
@@ -280,7 +307,7 @@ export function WindowSystem() {
         onPark={() => commit(parkWindow(layout, w.id))}
         onClose={() => commit(closeWindow(layout, w.id))}
       >
-        <WindowBody type={w.type} trackId={w.trackId} />
+        <WindowBody type={w.type} trackId={trackOf(w)?.id} />
       </Window>
     )
   }
@@ -293,6 +320,7 @@ export function WindowSystem() {
   const collapsed = layout.dockCollapsed
 
   return (
+    <WindowActionsContext value={actions}>
     <div className="ws-root">
       <nav ref={dockRef} className={`dock${collapsed ? ' collapsed' : ''}${preview?.parkHint ? ' park-hint' : ''}`}>
         <button
@@ -316,7 +344,7 @@ export function WindowSystem() {
                   title={refusal ? `${spec.title}: ${REFUSAL_TEXT[refusal]}` : `Drag or click to open ${spec.title}`}
                   onPointerDown={(e) => !refusal && begin(e, { kind: 'new', type })}
                   onClick={() =>
-                    !refusal && clicked() && commit(openWindow(layout, type, nextSpot(layout, spec.size, cols()), cols()))
+                    !refusal && clicked() && commit(openWindow(layout, type, nextSpot(layout, spec.size, cols()), cols(), newId(), keysTrackId))
                   }
                 >
                   <span className="dock-tag">{spec.tag}</span>
@@ -397,5 +425,6 @@ export function WindowSystem() {
         </div>
       )}
     </div>
+    </WindowActionsContext>
   )
 }

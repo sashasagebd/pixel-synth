@@ -1,7 +1,7 @@
 // The content of each window type. Each fills its window body and adapts to
 // the window's size instead of stretching.
 
-import { memo, useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { useApp } from '../app/context'
 import { applyTheme, loadThemeChoice, saveThemeChoice, type ThemeChoice } from '../theme/theme'
 import { FONTS, PALETTES } from '../theme/themes'
@@ -9,7 +9,7 @@ import { Keyboard } from '../ui/Keyboard'
 import { Meter } from '../ui/Meter'
 import { MidiStatus } from '../ui/MidiStatus'
 import { Sequencer } from '../ui/Sequencer'
-import { projectStore } from '../state/projectStore'
+import { TracksPanel } from '../ui/TracksPanel'
 import type { WindowType } from './types'
 
 const MIN_WHITE_KEY_PX = 22
@@ -42,7 +42,8 @@ function KeyboardBody() {
 
 function MeterBody() {
   const { engine } = useApp()
-  return <Meter engine={engine} />
+  const source = useMemo(() => (engine ? engine.onMasterMeter.bind(engine) : null), [engine])
+  return <Meter source={source} label="Master level" />
 }
 
 function MidiBody() {
@@ -106,13 +107,12 @@ function SettingsBody() {
 }
 
 function SequencerBody({ trackId }: { trackId?: string }) {
-  // Until tracks can be picked per window (Milestone 4), use the first track.
-  const id = trackId ?? projectStore.get().tracks[0]?.id
-  return id ? <Sequencer trackId={id} /> : <p className="hint">No tracks yet.</p>
+  return trackId ? <Sequencer trackId={trackId} /> : <p className="hint">No tracks yet.</p>
 }
 
 const BODIES: Record<WindowType, (props: { trackId?: string }) => React.ReactNode> = {
   sequencer: SequencerBody,
+  tracks: TracksPanel,
   keyboard: KeyboardBody,
   meter: MeterBody,
   midi: MidiBody,

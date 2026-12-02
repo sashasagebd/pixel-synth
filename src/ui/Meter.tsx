@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import type { AudioEngine, MeterReading } from '../audio/engine'
+import type { MeterReading } from '../audio/engine'
 import { onFrame } from './frameLoop'
 
 const DB_FLOOR = -48
@@ -11,12 +11,22 @@ function toLevel(amp: number): number {
   return Math.min(1, Math.max(0, (db - DB_FLOOR) / -DB_FLOOR))
 }
 
+export type MeterSource = (listener: (r: MeterReading) => void) => () => void
+
+type Props = {
+  /** Where readings come from (master or a track channel); null before audio starts. */
+  source: MeterSource | null
+  /** Segments run left to right instead of bottom to top. */
+  horizontal?: boolean
+  label?: string
+}
+
 /**
  * Blocky segmented level meter that fills its container. Readings arrive from
- * the worklet; drawing happens on the shared frame loop, in whole device
- * pixels so segments stay crisp at any size.
+ * a worklet; drawing happens on the shared frame loop, in whole device pixels
+ * so segments stay crisp at any size.
  */
-export function Meter({ engine }: { engine: AudioEngine | null }) {
+export function Meter({ source, horizontal = false, label = 'Level' }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
 
   useEffect(() => {
@@ -27,7 +37,7 @@ export function Meter({ engine }: { engine: AudioEngine | null }) {
     let latest: MeterReading = { peak: 0, rms: 0 }
     let shownRms = 0
     let peakHold = 0
-    const unsubscribe = engine?.onMasterMeter((r) => (latest = r))
+    const unsubscribe = source?.((r) => (latest = r))
 
     const resize = new ResizeObserver(([entry]) => {
       const dpr = devicePixelRatio
@@ -46,7 +56,8 @@ export function Meter({ engine }: { engine: AudioEngine | null }) {
       const dpr = devicePixelRatio
       const gap = Math.max(1, Math.round(dpr))
       const segH = Math.round(SEGMENT_PX * dpr)
-      const segments = Math.max(4, Math.floor((height + gap) / (segH + gap)))
+      const length = horizontal ? width : height
+      const segments = Math.max(4, Math.floor((length + gap) / (segH + gap)))
 
       // Fast attack, slow release.
       const target = toLevel(latest.rms)
@@ -63,10 +74,11 @@ export function Meter({ engine }: { engine: AudioEngine | null }) {
       ctx.fillStyle = color('--px-bg')
       ctx.fillRect(0, 0, width, height)
       for (let i = 0; i < segments; i++) {
-        const y = height - (i + 1) * segH - i * gap
         const zone = i >= segments - 2 ? high : i >= segments * 0.7 ? mid : low
         ctx.fillStyle = i < lit || (i === peakSeg && peakHold > 0.02) ? zone : off
-        ctx.fillRect(0, y, width, segH)
+        const at = i * (segH + gap)
+        if (horizontal) ctx.fillRect(at, 0, segH, height)
+        else ctx.fillRect(0, height - at - segH, width, segH)
       }
     }
     const stop = onFrame(draw)
@@ -76,7 +88,7 @@ export function Meter({ engine }: { engine: AudioEngine | null }) {
       resize.disconnect()
       unsubscribe?.()
     }
-  }, [engine])
+  }, [source, horizontal])
 
-  return <canvas ref={canvasRef} className="meter-canvas" aria-label="Master level" />
+  return <canvas ref={canvasRef} className="meter-canvas" aria-label={label} />
 }

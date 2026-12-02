@@ -64,6 +64,28 @@ function tidy(l: Layout, windows: Win[], priority?: string): Layout {
   return { ...l, windows: next }
 }
 
+/** Track windows remember which track they show; other windows don't have one. */
+const withTrack = (type: WindowType, trackId?: string) => (WINDOW_SPECS[type].multi && trackId ? { trackId } : {})
+
+/** Points a track window at another track. */
+export function setWindowTrack(l: Layout, id: string, trackId: string): Layout {
+  const win = l.windows.find((w) => w.id === id)
+  if (!win || !WINDOW_SPECS[win.type].multi || win.trackId === trackId) return l
+  return { ...l, windows: l.windows.map((w) => (w.id === id ? { ...w, trackId } : w)) }
+}
+
+/**
+ * Track windows whose track no longer exists switch to `fallback` (or close
+ * if there is none). Returns the same layout if nothing changed.
+ */
+export function retargetWindows(l: Layout, trackIds: readonly string[], fallback: string | undefined): Layout {
+  const known = new Set(trackIds)
+  const stale = l.windows.filter((w) => WINDOW_SPECS[w.type].multi && w.trackId !== undefined && !known.has(w.trackId))
+  if (stale.length === 0) return l
+  if (!fallback) return stale.reduce(closeWindow, l)
+  return { ...l, windows: l.windows.map((w) => (stale.includes(w) ? { ...w, trackId: fallback } : w)) }
+}
+
 export function canOpen(l: Layout, type: WindowType): Refusal | null {
   if (!WINDOW_SPECS[type].multi && l.windows.some((w) => w.type === type)) return 'already-open'
   if (openCount(l) >= MAX_OPEN_WINDOWS) return 'limit'
@@ -81,17 +103,18 @@ export function openWindow(
   at: { x: number; y: number },
   cols: number,
   id = newId(),
+  trackId?: string,
 ): Layout {
   if (canOpen(l, type)) return l
   const spec = WINDOW_SPECS[type]
-  const win: Win = { id, type, area: 'grid', order: 0, ...clampRect({ ...at, ...spec.size }, cols, spec.min) }
+  const win: Win = { id, type, area: 'grid', order: 0, ...clampRect({ ...at, ...spec.size }, cols, spec.min), ...withTrack(type, trackId) }
   return tidy(l, [...l.windows, win], id)
 }
 
 /** Opens a new window straight into a panel, before the window at `index`. */
-export function openInPanel(l: Layout, type: WindowType, side: PanelSide, index: number, id = newId()): Layout {
+export function openInPanel(l: Layout, type: WindowType, side: PanelSide, index: number, id = newId(), trackId?: string): Layout {
   if (canOpen(l, type)) return l
-  const win: Win = { id, type, area: 'parked', order: 0, x: 0, y: 0, ...WINDOW_SPECS[type].size }
+  const win: Win = { id, type, area: 'parked', order: 0, x: 0, y: 0, ...WINDOW_SPECS[type].size, ...withTrack(type, trackId) }
   return dockWindow({ ...l, windows: [...l.windows, win] }, id, side, index, true)
 }
 
@@ -143,7 +166,8 @@ export function parkWindow(l: Layout, id: string): Layout {
   return tidy(l, l.windows.map((w) => (w.id === id ? { ...w, area: 'parked' as const } : w)))
 }
 
-export function closeWindow(l: Layout, id: string): Layout {
+export function closeWindow(l: Layout, idOrWin: string | Win): Layout {
+  const id = typeof idOrWin === 'string' ? idOrWin : idOrWin.id
   return tidy(l, l.windows.filter((w) => w.id !== id))
 }
 
@@ -184,6 +208,7 @@ export function defaultLayout(): Layout {
       at('meter', seq.w, 0),
       at('keyboard', 0, seq.h),
       at('midi', kb.w, seq.h),
+      at('tracks', 0, 0, 'parked'),
       at('settings', 0, 0, 'parked'),
     ],
   }

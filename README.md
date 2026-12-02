@@ -19,13 +19,14 @@ Space plays and stops. In dev builds only, the computer keyboard plays notes: `A
 
 ```
 src/
-  audio/            engine (AudioContext, master bus), synth voices, look-ahead scheduler
+  audio/            engine (AudioContext, master bus), per-track instruments and channels,
+                    synth voices, synthesized drums, look-ahead scheduler
     worklets/       AudioWorklet processors (audio thread)
   state/            project model (ticks, PPQ 96), pattern editing, project store
   app/              app-wide React context (engine, MIDI, notes)
   windows/          window system: grid logic (layout.ts, store.ts), dock + workspace, window contents
   theme/            palettes and fonts; applies and saves the user's choice
-  ui/               React components (keyboard, meters, MIDI status, transport, sequencer)
+  ui/               React components (keyboard, meters, MIDI status, transport, sequencer, tracks list)
   midi/             Web MIDI input: device handling, message parsing
   dev/              dev-only helpers (computer keyboard, latency readout), stripped from production
   styles/pixel.css  base pixel-art styles and default theme
