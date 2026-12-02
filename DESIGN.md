@@ -82,7 +82,11 @@ A browser-based music tool that sits between a live performance instrument and a
 ## Performance and latency
 
 - Lightweight is a hard requirement. Set a bundle-size budget early and check it on every milestone.
-- Target latency is not set yet. Measure round-trip latency from MIDI input to audible output once the synth works, then set a target.
+- **Latency target:** the app adds no latency beyond the browser's low-latency mode (`latencyHint: 'interactive'`), and audio-thread processing stays well inside each buffer. Total latency is mostly set by the browser, OS and audio hardware, which the app cannot control.
+- **Measured 2026-12-02** (Linux, Chrome, built-in audio, PipeWire): about 50.7 ms reported output latency by default, 42.7 ms with PipeWire's buffer forced to 128 samples. Chrome on Linux kept a 512-sample buffer regardless of the requested hint. Playing felt responsive at these numbers.
+- Measure again on Windows and macOS before release.
+- Before release, add a short "reducing latency" help note: use an audio interface; on Linux, lower PipeWire's quantum (`pw-metadata -n settings 0 clock.force-quantum 128`).
+- Dev builds accept `?latency=<seconds>` to request a specific buffer size for experiments.
 - Keep the audio thread free of UI work. Use an AudioWorklet for the processing path.
 - Avoid heavy UI frameworks or component libraries where a few lines of code will do.
 
@@ -146,7 +150,7 @@ A user can build a loop with synth and drum tracks on the sequencer, export it, 
 
 - ~~**Synth depth.**~~ Resolved 2026-12-02: subtractive synth with a filter envelope, plus an effects chain (delay, reverb, distortion) shared with live audio input. FM engine moved to [FUTURE_IDEAS.md](FUTURE_IDEAS.md).
 - ~~**Scope tension.**~~ Resolved 2026-12-02: MIDI input, live audio input, sample import with IndexedDB, and zip export/import are all must-haves for v1.
-- **Latency target.** Not set. Measure first.
+- ~~**Latency target.**~~ Resolved 2026-12-02: see Performance and latency.
 - **License.** Not decided. Options: MIT, GPL-3.0, or proprietary.
 - **Project name.** Working title only.
 - **Browser support beyond Chromium.** Revisit before any broader release.

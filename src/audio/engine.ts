@@ -23,8 +23,8 @@ export class AudioEngine {
   }
 
   /** Must be called from a user gesture (browser autoplay policy). */
-  static async create(): Promise<AudioEngine> {
-    const ctx = new AudioContext({ latencyHint: 'interactive' })
+  static async create(latencyHint: AudioContextLatencyCategory | number = 'interactive'): Promise<AudioEngine> {
+    const ctx = new AudioContext({ latencyHint })
     const engine = new AudioEngine(ctx)
     await engine.initMeter()
     await ctx.resume()

@@ -11,6 +11,13 @@ const BASE_NOTE = 48 // C3
 const StylePicker = import.meta.env.DEV ? lazy(() => import('./dev/StylePicker')) : null
 const LatencyReadout = import.meta.env.DEV ? lazy(() => import('./dev/LatencyReadout')) : null
 
+/** Dev-only: `?latency=0.005` requests a buffer size in seconds, for latency experiments. */
+function devLatencyHint(): number | undefined {
+  if (!import.meta.env.DEV) return undefined
+  const v = Number(new URLSearchParams(location.search).get('latency'))
+  return v > 0 ? v : undefined
+}
+
 export function App() {
   const [engine, setEngine] = useState<AudioEngine | null>(null)
   const [activeNotes, setActiveNotes] = useState<ReadonlySet<number>>(new Set())
@@ -24,7 +31,7 @@ export function App() {
     if (engineRef.current) return
     // Start both from the same click; MIDI failing must not block audio.
     const midiRequest = MidiInput.request()
-    const created = await AudioEngine.create()
+    const created = await AudioEngine.create(devLatencyHint())
     engineRef.current = created
     setEngine(created)
     try {
