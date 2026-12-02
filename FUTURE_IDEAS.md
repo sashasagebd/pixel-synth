@@ -50,3 +50,24 @@ Patterns of any step count (5, 7, 13 steps) that drift against each other, inste
 
 - **Why not v1:** whole-bar lengths (1 to 4) cover most music and keep the UI simple.
 - **How it fits:** each track already loops at its own length in the scheduler; this would allow lengths that aren't multiples of a bar.
+
+## Mixer window
+
+A mixing-desk view: vertical channel strips with faders, tall meters, mute/solo, and later pan and sends.
+
+- **Why not v1:** the Tracks window already has volume, mute, solo and a meter per track.
+- **How it fits:** volume, mute and solo live on the track and in the engine's channel strips (Milestone 4), so the mixer is just another view of the same data. Requested 2026-12-02: build Milestone 4 with this in mind.
+
+## Sliders instead of knobs in the synth editor
+
+An option to show synth parameters as horizontal sliders with values instead of knobs.
+
+- **Why not v1:** knobs were chosen for the first version (more synth-like, more compact).
+- **How it fits:** knob and slider would be two renderings of the same parameter control, so it could become a setting.
+
+## Hi-hat choke groups
+
+Rows in a drum kit that cut each other off, like a closed hat silencing a ringing open hat.
+
+- **Why not v1:** not needed for the basic loop-building flow.
+- **How it fits:** a `chokeGroup` number on kit rows; triggering a row fades out the other rows' voices in the same group.

@@ -145,7 +145,16 @@ The interface is a set of windows that the user arranges.
    - **Transport** in the header: play/stop, tempo (BPM), position. Space toggles play/stop. Play also starts audio if needed.
    - **Scheduler:** our own look-ahead scheduler (timer in a small worker, notes booked ~100 ms ahead on the audio clock), with tempo changes during playback, swing support, and per-track loop lengths. Tone.js was measured and rejected: about 70 KB gzipped even for its scheduler alone (the app was 80 KB), and about 60 ms extra startup on a fast laptop, versus under 1 KB and about 6 ms for a prototype of our own.
    - *Done when:* a pattern with chords, ties and accents loops in time at any tempo, tempo changes while playing don't jump the beat, and the playhead follows along.
-4. Multi-track project with synth and drum tracks, track cap of 16.
+4. Multi-track project with synth and drum tracks, track cap of 16. Decided 2026-12-02:
+   - **Drum tracks are kits** with user-defined rows: add, remove, rename and reorder rows, any sound per row (built-in now, imported samples in Milestone 5), so several hats or snares are fine. A kit costs one track. Each row has its own volume and mute. Rows map to MIDI note numbers (General MIDI drum map by default), so the keyboard can play the kit.
+   - **Built-in drum sounds** are synthesized (no samples shipped): kick, snare, clap, closed hat, open hat, tom, rim, cowbell.
+   - **Tracks window:** a list of all tracks with color, name, type, mute, solo, volume, level meter. Add synth or drum tracks, rename, reorder by dragging, delete. Volume, mute and solo live on the track (a "channel strip" in the audio engine), so a future Mixer window is just another view of the same data.
+   - **Each track has its own instrument and channel** (volume, mute, solo, meter) feeding the master bus. Each synth track gets its own synth; its sound is edited in the synth editor (Milestone 4.5).
+   - **Track windows** (sequencer) have a track picker. Opening one from the dock shows the keyboard's track. If a track is deleted, its windows switch to another track, or close if none are left.
+   - **Keyboard track:** double-click a track window's title bar to make that track the one the on-screen keyboard and MIDI keyboard play. Every window showing that track gets a differently colored tag. The Keyboard window's title shows the track it plays.
+   - **Track colors:** each track gets the next of 8 palette-matched colors, changeable in the Tracks window. Shown as a stripe under track windows' title bars, on notes in the sequencer, and in the Tracks list.
+   - *Done when:* a loop with at least two synth tracks and a drum kit plays together; mute, solo and volume work per track; the keyboard plays whichever track is selected; and a project with deleted and reordered tracks reloads correctly.
+4.5. Synth editor window. Decided 2026-12-02: a knob panel per synth track (oscillator, filter, filter envelope, amp envelope, effects) with a few presets. Knobs: drag up/down to turn, double-click to reset, value shown while dragging.
 5. Sample import with IndexedDB storage.
 6. Audio input routed through the effects chain.
 7. Export and import of project zip files.

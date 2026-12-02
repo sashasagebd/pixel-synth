@@ -1,0 +1,138 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { notesInRange } from '../src/audio/scheduler.ts'
+import { addNote } from '../src/state/pattern.ts'
+import { BAR_TICKS, createEmptyProject, type DrumTrack, MAX_DRUM_ROWS, MAX_TRACKS, type Project } from '../src/state/project.ts'
+import { parseProject } from '../src/state/projectIO.ts'
+import {
+  addRow,
+  addTrack,
+  isAudible,
+  moveRow,
+  moveTrack,
+  removeRow,
+  removeTrack,
+  renameTrack,
+  setKeysTrack,
+  toggleMute,
+  toggleSolo,
+} from '../src/state/tracks.ts'
+
+const withTracks = (...kinds: ('synth' | 'drum')[]) => {
+  let p: Project = createEmptyProject()
+  const ids = [p.tracks[0].id]
+  for (const k of kinds) {
+    const r = addTrack(p, k)
+    p = r.project
+    ids.push(r.id!)
+  }
+  return { p, ids }
+}
+const kit = (p: Project, id: string) => p.tracks.find((t) => t.id === id) as DrumTrack
+
+test('new tracks get the next free name and color', () => {
+  const { p } = withTracks('synth', 'drum', 'drum')
+  assert.deepEqual(p.tracks.map((t) => t.name), ['Synth 1', 'Synth 2', 'Drums 1', 'Drums 2'])
+  assert.deepEqual(p.tracks.map((t) => t.color), [0, 1, 2, 3])
+})
+
+test('the track limit is enforced', () => {
+  let p = createEmptyProject()
+  for (let i = 0; i < 20; i++) p = addTrack(p, 'synth').project
+  assert.equal(p.tracks.length, MAX_TRACKS)
+  assert.equal(addTrack(p, 'drum').id, null)
+})
+
+test('a new drum track starts with a 4-row kit with unique note numbers', () => {
+  const { p, ids } = withTracks('drum')
+  const rows = kit(p, ids[1]).rows
+  assert.deepEqual(rows.map((r) => r.name), ['Kick', 'Snare', 'Hat', 'Clap'])
+  assert.equal(new Set(rows.map((r) => r.note)).size, rows.length)
+})
+
+test('removing a track moves the keyboard to a neighbour; the last track stays', () => {
+  const { p, ids } = withTracks('synth', 'synth')
+  const keysOnMiddle = setKeysTrack(p, ids[1])
+  const removed = removeTrack(keysOnMiddle, ids[1])
+  assert.equal(removed.keysTrackId, ids[2])
+  const one = removeTrack(removeTrack(removed, ids[0]), ids[2])
+  assert.equal(one.tracks.length, 1)
+})
+
+test('reordering and renaming tracks', () => {
+  const { p, ids } = withTracks('synth', 'drum')
+  assert.deepEqual(moveTrack(p, ids[2], 0).tracks.map((t) => t.id), [ids[2], ids[0], ids[1]])
+  assert.equal(renameTrack(p, ids[0], '  Lead  ').tracks[0].name, 'Lead')
+  assert.equal(renameTrack(p, ids[0], '   '), p) // blank names are ignored
+})
+
+test('mute and solo decide what is heard', () => {
+  const { p, ids } = withTracks('synth', 'synth')
+  const audible = (q: Project) => q.tracks.map((t) => isAudible(q, t))
+  assert.deepEqual(audible(p), [true, true, true])
+  assert.deepEqual(audible(toggleMute(p, ids[0])), [false, true, true])
+  const solo = toggleSolo(p, ids[1])
+  assert.deepEqual(audible(solo), [false, true, false])
+  assert.deepEqual(audible(toggleMute(solo, ids[1])), [false, false, false]) // mute beats solo
+})
+
+test('the scheduler skips tracks that are not audible, and muted kit rows', () => {
+  const { p, ids } = withTracks('drum')
+  let q = p
+  const k = kit(q, ids[1])
+  q = { ...q, tracks: q.tracks.map((t) => (t.id === ids[1] ? addNote(addNote(t, k.rows[0].note, 0, 24), k.rows[1].note, 0, 24) : t)) }
+  q = { ...q, tracks: q.tracks.map((t) => (t.id === ids[0] ? addNote(t, 60, 0, 24) : t)) }
+  assert.equal(notesInRange(q, 0, BAR_TICKS).length, 3)
+  assert.equal(notesInRange(toggleSolo(q, ids[1]), 0, BAR_TICKS).length, 2)
+  const rowMuted = { ...q, tracks: q.tracks.map((t) => (t.id === ids[1] ? { ...k, notes: (t as DrumTrack).notes, rows: k.rows.map((r, i) => (i === 0 ? { ...r, muted: true } : r)) } : t)) }
+  assert.equal(notesInRange(rowMuted, 0, BAR_TICKS).length, 2)
+})
+
+test('kit rows: add picks an unused sound and free note; remove takes its notes along', () => {
+  const { p, ids } = withTracks('drum')
+  let q = addRow(p, ids[1])
+  const rows = kit(q, ids[1]).rows
+  assert.equal(rows.length, 5)
+  assert.equal(new Set(rows.map((r) => r.note)).size, 5)
+  assert.ok(!['kick', 'snare', 'hat-closed', 'clap'].includes((rows[4].source as { voice: string }).voice))
+
+  const snare = rows[1]
+  q = { ...q, tracks: q.tracks.map((t) => (t.id === ids[1] ? addNote(t, snare.note, 0, 24) : t)) }
+  q = removeRow(q, ids[1], snare.id)
+  assert.equal(kit(q, ids[1]).rows.length, 4)
+  assert.equal(kit(q, ids[1]).notes.length, 0)
+})
+
+test('kit rows: duplicates of a sound are allowed, the row limit holds, reorder works', () => {
+  const { p, ids } = withTracks('drum')
+  let q = p
+  for (let i = 0; i < 30; i++) q = addRow(q, ids[1])
+  const rows = kit(q, ids[1]).rows
+  assert.equal(rows.length, MAX_DRUM_ROWS)
+  assert.equal(new Set(rows.map((r) => r.note)).size, MAX_DRUM_ROWS)
+  const moved = moveRow(q, ids[1], rows[3].id, 0)
+  assert.equal(kit(moved, ids[1]).rows[0].id, rows[3].id)
+})
+
+test('a multi-track project with kits round-trips through save/load', () => {
+  const { p, ids } = withTracks('drum', 'synth')
+  const q = setKeysTrack(toggleSolo(addRow(p, ids[1]), ids[2]), ids[1])
+  assert.deepEqual(parseProject(JSON.parse(JSON.stringify(q))), q)
+})
+
+test('loading fixes a kit with duplicate note numbers and a missing keyboard track', () => {
+  const loaded = parseProject({
+    version: 1,
+    keysTrackId: 'gone',
+    tracks: [{
+      kind: 'drum', id: 'd', name: 'D',
+      rows: [
+        { id: 'a', name: 'A', note: 36, source: { kind: 'builtin', voice: 'kick' } },
+        { id: 'b', name: 'B', note: 36, source: { kind: 'builtin', voice: 'snare' } }, // duplicate note
+        { id: 'c', name: 'C', note: 40, source: { kind: 'builtin', voice: 'theremin' } }, // unknown sound
+      ],
+    }],
+  })
+  assert.equal(loaded.keysTrackId, 'd')
+  assert.deepEqual((loaded.tracks[0] as DrumTrack).rows.map((r) => r.id), ['a'])
+})

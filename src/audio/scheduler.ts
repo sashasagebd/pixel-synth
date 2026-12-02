@@ -18,16 +18,20 @@ export type DueNote = { track: Track; note: NoteEvent; tick: number }
 
 /**
  * Every note that starts in [from, to), across loop repeats. `tick` is the
- * absolute (unlooped) tick of that repeat. Muted tracks and notes past a
- * track's current length are skipped.
+ * absolute (unlooped) tick of that repeat. Tracks that aren't heard (muted,
+ * or another track is soloed), muted kit rows, and notes past a track's
+ * current length are skipped.
  */
 export function notesInRange(project: Project, from: number, to: number): DueNote[] {
   const due: DueNote[] = []
+  const anySolo = project.tracks.some((t) => t.solo)
   for (const track of project.tracks) {
-    if (track.muted) continue
+    if (track.muted || (anySolo && !track.solo)) continue
     const len = trackLengthTicks(track)
+    // Drum notes only play if their kit row exists and isn't muted.
+    const rowOk = track.kind === 'drum' ? new Set(track.rows.filter((r) => !r.muted).map((r) => r.note)) : null
     for (const note of track.notes) {
-      if (note.startTick >= len) continue
+      if (note.startTick >= len || (rowOk && !rowOk.has(note.pitch))) continue
       let tick = note.startTick + Math.ceil((from - note.startTick) / len) * len
       for (; tick < to; tick += len) due.push({ track, note, tick })
     }

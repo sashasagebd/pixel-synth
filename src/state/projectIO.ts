@@ -6,7 +6,16 @@
 
 import {
   createEmptyProject,
+  DRUM_VOICES,
+  type DrumRow,
+  type DrumSource,
+  type DrumTrack,
   MAX_BARS,
+  MAX_DRUM_ROWS,
+  newRowId,
+  newTrackId,
+  type SynthTrack,
+  TRACK_COLORS,
   MAX_BPM,
   MAX_TRACKS,
   MIN_BPM,
@@ -35,26 +44,51 @@ function parseNote(raw: unknown): NoteEvent | null {
   }
 }
 
+function parseSource(raw: unknown): DrumSource | null {
+  const src = raw as { kind?: unknown; voice?: unknown; sampleId?: unknown } | null
+  if (src?.kind === 'sample' && typeof src.sampleId === 'string') return { kind: 'sample', sampleId: src.sampleId }
+  const voice = DRUM_VOICES.find((v) => src?.kind === 'builtin' && src.voice === v)
+  return voice ? { kind: 'builtin', voice } : null
+}
+
+function parseRows(raw: unknown): DrumRow[] {
+  if (!Array.isArray(raw)) return []
+  const rows: DrumRow[] = []
+  const notes = new Set<number>()
+  for (const r of raw.slice(0, MAX_DRUM_ROWS) as Partial<DrumRow>[]) {
+    const source = parseSource(r?.source)
+    if (!r || !source || !isNum(r.note)) continue
+    const note = clamp(Math.round(r.note), 0, 127)
+    if (notes.has(note)) continue // notes must be unique within a kit
+    notes.add(note)
+    rows.push({
+      id: str(r.id, newRowId()),
+      name: str(r.name, 'Drum', 24),
+      note,
+      source,
+      volume: isNum(r.volume) ? clamp(r.volume, 0, 1) : 0.8,
+      muted: r.muted === true,
+    })
+  }
+  return rows
+}
+
 function parseTrack(raw: unknown, index: number): Track | null {
-  const t = raw as Partial<Track> | null
+  const t = raw as (Omit<Partial<SynthTrack>, 'kind'> & Partial<Pick<DrumTrack, 'rows'>> & { kind?: unknown }) | null
   if (!t || (t.kind !== 'synth' && t.kind !== 'drum')) return null
   const base = {
-    id: str(t.id, `track-${index + 1}`),
+    id: str(t.id, newTrackId()),
     name: str(t.name, `Track ${index + 1}`, 32),
+    color: isNum(t.color) ? clamp(Math.round(t.color), 0, TRACK_COLORS - 1) : index % TRACK_COLORS,
     muted: t.muted === true,
+    solo: t.solo === true,
     volume: isNum(t.volume) ? clamp(t.volume, 0, 1) : 0.8,
     resolution: (t.resolution && t.resolution in TICKS_PER_STEP ? t.resolution : '16n') as StepResolution,
     lengthBars: isNum(t.lengthBars) ? clamp(Math.round(t.lengthBars), 1, MAX_BARS) : 1,
     notes: Array.isArray(t.notes) ? t.notes.map(parseNote).filter((n): n is NoteEvent => n !== null) : [],
   }
   if (t.kind === 'synth') return { ...base, kind: 'synth' }
-  const source = (t as { source?: { kind?: string; sampleId?: unknown; voice?: unknown } }).source
-  if (source?.kind === 'sample' && typeof source.sampleId === 'string') {
-    return { ...base, kind: 'drum', source: { kind: 'sample', sampleId: source.sampleId } }
-  }
-  const VOICES = ['kick', 'snare', 'hat', 'clap'] as const
-  const voice = VOICES.find((v) => source?.kind === 'builtin' && source.voice === v) ?? 'kick'
-  return { ...base, kind: 'drum', source: { kind: 'builtin', voice } }
+  return { ...base, kind: 'drum', rows: parseRows(t.rows) }
 }
 
 export function parseProject(raw: unknown): Project {
@@ -74,5 +108,6 @@ export function parseProject(raw: unknown): Project {
     bpm: isNum(p.bpm) ? clamp(Math.round(p.bpm), MIN_BPM, MAX_BPM) : 120,
     swing: isNum(p.swing) ? clamp(p.swing, 0, 1) : 0,
     tracks: unique,
+    keysTrackId: unique.some((t) => t.id === p.keysTrackId) ? p.keysTrackId! : unique[0].id,
   }
 }

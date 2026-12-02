@@ -1,0 +1,135 @@
+/**
+ * Pure track and drum-kit operations on a project. Each returns a new project
+ * (or the same one if the action isn't allowed).
+ */
+
+import {
+  createTrack,
+  DRUM_VOICE_INFO,
+  DRUM_VOICES,
+  type DrumRow,
+  type DrumSource,
+  type DrumTrack,
+  drumRow,
+  MAX_DRUM_ROWS,
+  MAX_TRACKS,
+  type Project,
+  TRACK_COLORS,
+  type Track,
+} from './project.ts'
+
+const mapTrack = (p: Project, id: string, fn: (t: Track) => Track): Project => ({
+  ...p,
+  tracks: p.tracks.map((t) => (t.id === id ? fn(t) : t)),
+})
+
+const mapKit = (p: Project, id: string, fn: (t: DrumTrack) => DrumTrack): Project =>
+  mapTrack(p, id, (t) => (t.kind === 'drum' ? fn(t) : t))
+
+/** First color not in use, or the least used one once all 8 are taken. */
+function nextColor(p: Project): number {
+  const uses = Array.from({ length: TRACK_COLORS }, (_, c) => p.tracks.filter((t) => t.color === c).length)
+  return uses.indexOf(Math.min(...uses))
+}
+
+/** "Synth 2", "Drums 3": the first number not already taken for that kind. */
+function nextName(p: Project, kind: Track['kind']): string {
+  const prefix = kind === 'synth' ? 'Synth' : 'Drums'
+  for (let n = 1; ; n++) if (!p.tracks.some((t) => t.name === `${prefix} ${n}`)) return `${prefix} ${n}`
+}
+
+export function canAddTrack(p: Project): boolean {
+  return p.tracks.length < MAX_TRACKS
+}
+
+/** Adds a track at the end. Returns the project and the new track's id. */
+export function addTrack(p: Project, kind: Track['kind']): { project: Project; id: string | null } {
+  if (!canAddTrack(p)) return { project: p, id: null }
+  const track = createTrack(kind, nextName(p, kind), nextColor(p))
+  return { project: { ...p, tracks: [...p.tracks, track] }, id: track.id }
+}
+
+/** Removes a track. The last track can't be removed. The keyboard moves to a neighbour if needed. */
+export function removeTrack(p: Project, id: string): Project {
+  const index = p.tracks.findIndex((t) => t.id === id)
+  if (index < 0 || p.tracks.length <= 1) return p
+  const tracks = p.tracks.filter((t) => t.id !== id)
+  const keysTrackId = p.keysTrackId === id ? tracks[Math.min(index, tracks.length - 1)].id : p.keysTrackId
+  return { ...p, tracks, keysTrackId }
+}
+
+export function moveTrack(p: Project, id: string, toIndex: number): Project {
+  const from = p.tracks.findIndex((t) => t.id === id)
+  if (from < 0) return p
+  const tracks = p.tracks.filter((t) => t.id !== id)
+  tracks.splice(Math.max(0, Math.min(toIndex, tracks.length)), 0, p.tracks[from])
+  return { ...p, tracks }
+}
+
+export const renameTrack = (p: Project, id: string, name: string) =>
+  name.trim() ? mapTrack(p, id, (t) => ({ ...t, name: name.trim().slice(0, 32) })) : p
+export const setTrackColor = (p: Project, id: string, color: number) =>
+  mapTrack(p, id, (t) => ({ ...t, color: Math.max(0, Math.min(TRACK_COLORS - 1, color)) }))
+export const setTrackVolume = (p: Project, id: string, volume: number) =>
+  mapTrack(p, id, (t) => ({ ...t, volume: Math.max(0, Math.min(1, volume)) }))
+export const toggleMute = (p: Project, id: string) => mapTrack(p, id, (t) => ({ ...t, muted: !t.muted }))
+export const toggleSolo = (p: Project, id: string) => mapTrack(p, id, (t) => ({ ...t, solo: !t.solo }))
+export const setKeysTrack = (p: Project, id: string) =>
+  p.tracks.some((t) => t.id === id) && p.keysTrackId !== id ? { ...p, keysTrackId: id } : p
+
+/** Whether a track is heard, given mute and solo across the project. */
+export function isAudible(p: Project, track: Track): boolean {
+  if (track.muted) return false
+  return !p.tracks.some((t) => t.solo) || track.solo
+}
+
+// --- Drum kits ---
+
+export function canAddRow(kit: DrumTrack): boolean {
+  return kit.rows.length < MAX_DRUM_ROWS
+}
+
+/** Adds a row, picking a built-in voice the kit doesn't use yet and a free note number. */
+export function addRow(p: Project, trackId: string): Project {
+  return mapKit(p, trackId, (kit) => {
+    if (!canAddRow(kit)) return kit
+    const used = new Set(kit.rows.map((r) => (r.source.kind === 'builtin' ? r.source.voice : null)))
+    const voice = DRUM_VOICES.find((v) => !used.has(v)) ?? 'kick'
+    const notes = new Set(kit.rows.map((r) => r.note))
+    let note = DRUM_VOICE_INFO[voice].note
+    while (notes.has(note)) note++
+    return { ...kit, rows: [...kit.rows, drumRow(voice, note)] }
+  })
+}
+
+/** Removes a row and its notes. A kit keeps at least one row. */
+export function removeRow(p: Project, trackId: string, rowId: string): Project {
+  return mapKit(p, trackId, (kit) => {
+    const row = kit.rows.find((r) => r.id === rowId)
+    if (!row || kit.rows.length <= 1) return kit
+    return { ...kit, rows: kit.rows.filter((r) => r !== row), notes: kit.notes.filter((n) => n.pitch !== row.note) }
+  })
+}
+
+export function moveRow(p: Project, trackId: string, rowId: string, toIndex: number): Project {
+  return mapKit(p, trackId, (kit) => {
+    const row = kit.rows.find((r) => r.id === rowId)
+    if (!row) return kit
+    const rows = kit.rows.filter((r) => r !== row)
+    rows.splice(Math.max(0, Math.min(toIndex, rows.length)), 0, row)
+    return { ...kit, rows }
+  })
+}
+
+function mapRow(p: Project, trackId: string, rowId: string, fn: (r: DrumRow) => DrumRow): Project {
+  return mapKit(p, trackId, (kit) => ({ ...kit, rows: kit.rows.map((r) => (r.id === rowId ? fn(r) : r)) }))
+}
+
+export const renameRow = (p: Project, trackId: string, rowId: string, name: string) =>
+  name.trim() ? mapRow(p, trackId, rowId, (r) => ({ ...r, name: name.trim().slice(0, 24) })) : p
+export const setRowSource = (p: Project, trackId: string, rowId: string, source: DrumSource) =>
+  mapRow(p, trackId, rowId, (r) => ({ ...r, source }))
+export const setRowVolume = (p: Project, trackId: string, rowId: string, volume: number) =>
+  mapRow(p, trackId, rowId, (r) => ({ ...r, volume: Math.max(0, Math.min(1, volume)) }))
+export const toggleRowMute = (p: Project, trackId: string, rowId: string) =>
+  mapRow(p, trackId, rowId, (r) => ({ ...r, muted: !r.muted }))

@@ -11,6 +11,8 @@ export const BEATS_PER_BAR = 4 // 4/4 only for now
 export const BAR_TICKS = PPQ * BEATS_PER_BAR
 export const MAX_TRACKS = 16
 export const MAX_BARS = 4
+export const TRACK_COLORS = 8 // palette-matched colors, see theme/themes.ts
+export const MAX_DRUM_ROWS = 16
 export const PROJECT_VERSION = 1
 
 export type StepResolution = '8n' | '16n' | '8t' | '16t'
@@ -33,7 +35,9 @@ export type NoteEvent = {
 type TrackBase = {
   id: string
   name: string
+  color: number // 0..TRACK_COLORS-1, index into the palette's track colors
   muted: boolean
+  solo: boolean
   volume: number // 0..1
   resolution: StepResolution
   lengthBars: number // 1..MAX_BARS; the track loops at this length
@@ -42,11 +46,27 @@ type TrackBase = {
 
 export type SynthTrack = TrackBase & { kind: 'synth' }
 
-export type DrumSource =
-  | { kind: 'builtin'; voice: 'kick' | 'snare' | 'hat' | 'clap' }
-  | { kind: 'sample'; sampleId: string } // key into IndexedDB sample store
+export const DRUM_VOICES = ['kick', 'snare', 'clap', 'hat-closed', 'hat-open', 'tom', 'rim', 'cowbell'] as const
+export type DrumVoice = (typeof DRUM_VOICES)[number]
 
-export type DrumTrack = TrackBase & { kind: 'drum'; source: DrumSource }
+export type DrumSource =
+  | { kind: 'builtin'; voice: DrumVoice }
+  | { kind: 'sample'; sampleId: string } // key into IndexedDB sample store (Milestone 5)
+
+/**
+ * One row of a drum kit. Notes on a drum track use the row's `note` as their
+ * pitch, so rows can be reordered freely and a MIDI keyboard can play them.
+ */
+export type DrumRow = {
+  id: string
+  name: string
+  note: number // MIDI note number, unique within the kit
+  source: DrumSource
+  volume: number // 0..1
+  muted: boolean
+}
+
+export type DrumTrack = TrackBase & { kind: 'drum'; rows: DrumRow[] }
 
 export type Track = SynthTrack | DrumTrack
 
@@ -56,6 +76,8 @@ export type Project = {
   bpm: number
   swing: number // 0..1: how far every second 16th is delayed, up to half a 16th
   tracks: Track[]
+  /** The track the on-screen and MIDI keyboards play. */
+  keysTrackId: string
 }
 
 export const MIN_BPM = 40
@@ -65,23 +87,33 @@ export function trackLengthTicks(track: Track): number {
   return track.lengthBars * BAR_TICKS
 }
 
+/** General MIDI drum-map note and display name for each built-in voice. */
+export const DRUM_VOICE_INFO: Record<DrumVoice, { note: number; name: string }> = {
+  kick: { note: 36, name: 'Kick' },
+  rim: { note: 37, name: 'Rim' },
+  snare: { note: 38, name: 'Snare' },
+  clap: { note: 39, name: 'Clap' },
+  'hat-closed': { note: 42, name: 'Hat' },
+  tom: { note: 45, name: 'Tom' },
+  'hat-open': { note: 46, name: 'Open hat' },
+  cowbell: { note: 56, name: 'Cowbell' },
+}
+
+const DEFAULT_KIT: DrumVoice[] = ['kick', 'snare', 'hat-closed', 'clap']
+
+export const newTrackId = () => `t${Math.random().toString(36).slice(2, 10)}`
+export const newRowId = () => `r${Math.random().toString(36).slice(2, 10)}`
+
+export function drumRow(voice: DrumVoice, note = DRUM_VOICE_INFO[voice].note, name = DRUM_VOICE_INFO[voice].name): DrumRow {
+  return { id: newRowId(), name, note, source: { kind: 'builtin', voice }, volume: 0.8, muted: false }
+}
+
+export function createTrack(kind: Track['kind'], name: string, color: number, id = newTrackId()): Track {
+  const base = { id, name, color, muted: false, solo: false, volume: 0.8, resolution: '16n' as const, lengthBars: 1, notes: [] }
+  return kind === 'synth' ? { ...base, kind } : { ...base, kind, rows: DEFAULT_KIT.map((v) => drumRow(v)) }
+}
+
 export function createEmptyProject(): Project {
-  return {
-    version: PROJECT_VERSION,
-    name: 'Untitled',
-    bpm: 120,
-    swing: 0,
-    tracks: [
-      {
-        kind: 'synth',
-        id: 'track-1',
-        name: 'Synth 1',
-        muted: false,
-        volume: 0.8,
-        resolution: '16n',
-        lengthBars: 1,
-        notes: [],
-      },
-    ],
-  }
+  const synth = createTrack('synth', 'Synth 1', 0, 'track-1')
+  return { version: PROJECT_VERSION, name: 'Untitled', bpm: 120, swing: 0, tracks: [synth], keysTrackId: synth.id }
 }
