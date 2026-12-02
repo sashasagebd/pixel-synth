@@ -140,7 +140,7 @@ export function setRowSampleOptions(
   p: Project,
   trackId: string,
   rowId: string,
-  opts: Partial<Pick<DrumRow, 'tune' | 'start' | 'end' | 'reverse'>>,
+  opts: Partial<Pick<DrumRow, 'tune' | 'start' | 'end' | 'reverse' | 'gate'>>,
 ): Project {
   return mapRow(p, trackId, rowId, (r) => {
     const next = { ...r, ...opts }

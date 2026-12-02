@@ -73,9 +73,11 @@ export type DrumRow = {
   start: number // trim start, 0..1 of the sample's length
   end: number // trim end, 0..1, > start
   reverse: boolean
+  /** Gate: the sample stops when its note ends (ties extend it) instead of playing to the end. */
+  gate: boolean
 }
 
-export const SAMPLE_ROW_DEFAULTS = { tune: 0, start: 0, end: 1, reverse: false } as const
+export const SAMPLE_ROW_DEFAULTS = { tune: 0, start: 0, end: 1, reverse: false, gate: false } as const
 export const MIN_TRIM = 0.01 // the kept part is at least 1% of the sample
 
 export type SamplePlayback = { offset: number; duration: number; rate: number; reversed: boolean }

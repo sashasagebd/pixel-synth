@@ -178,5 +178,12 @@ test('loading fixes broken trim and tune values', () => {
     ] }],
   })
   const r = (loaded.tracks[0] as DrumTrack).rows[0]
-  assert.deepEqual([r.tune, r.start, r.end, r.reverse], [12, 0, 1, false])
+  assert.deepEqual([r.tune, r.start, r.end, r.reverse, r.gate], [12, 0, 1, false, false])
+})
+
+test('gate is off for new rows and can be switched on', () => {
+  const { p, ids } = withTracks('drum')
+  const row = kit(p, ids[1]).rows[0]
+  assert.equal(row.gate, false)
+  assert.equal(kit(setRowSampleOptions(p, ids[1], row.id, { gate: true }), ids[1]).rows[0].gate, true)
 })

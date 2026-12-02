@@ -58,7 +58,7 @@ function parseTrim(r: Partial<DrumRow>) {
   let start = isNum(r.start) ? clamp(r.start, 0, 1) : 0
   let end = isNum(r.end) ? clamp(r.end, 0, 1) : 1
   if (end - start < MIN_TRIM) [start, end] = [0, 1] // nonsense trim: reset
-  return { tune, start, end, reverse: r.reverse === true }
+  return { tune, start, end, reverse: r.reverse === true, gate: r.gate === true }
 }
 
 function parseRows(raw: unknown): DrumRow[] {

@@ -166,7 +166,9 @@ The interface is a set of windows that the user arranges.
    - **Drag and drop** onto the Samples window (adds to the library) or onto a kit row's name in a drum sequencer (imports and assigns to that row).
    - **Formats:** whatever the browser decodes (WAV, MP3, OGG at least). The original file is stored (smaller than decoded audio, and what export will include); audio is decoded only for samples that kits use.
    - **Length limit 2 minutes** per sample, to keep memory in check (decoded audio is about 23 MB per stereo minute). Longer files are refused with a clear message.
-   - **Kit rows** pick a sample from the same sound menu as built-in drums. Sample rows get **tune** (plus or minus 12 semitones), **trim** (start and end) and **reverse**.
+   - **Kit rows** pick a sample from the same sound menu as built-in drums. Sample rows get **tune** (plus or minus 12 semitones), **trim** and **reverse**.
+   - **Trim** is set on a waveform of the sample with two draggable handles (added 2026-12-02 after testing: trimming long samples with knobs was blind). The picture flips when reversed, and the left handle is always where playback begins.
+   - **One-shot or gate** per sample row (added 2026-12-02): one-shot (default) plays to the end of the trimmed region; gate stops when the note ends, and gated rows can be tied across steps. From a keyboard, a gated row plays while the key is held.
    - **A new hit cuts off the row's previous hit,** so samples longer than the loop don't pile up.
    - Deleting a sample that rows use asks for confirmation; those rows then show the sound as missing until another is picked.
    - The app asks the browser to keep its storage persistent, so samples aren't cleared to free space.

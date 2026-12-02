@@ -14,9 +14,10 @@ import { BAR_TICKS, DRUM_VOICE_INFO, DRUM_VOICES, type DrumRow, type DrumSource,
 import { projectStore, useProject } from '../state/projectStore'
 import { addRow, canAddRow, moveRow, removeRow, renameRow, setRowSampleOptions, setRowSource, setRowVolume, toggleRowMute } from '../state/tracks'
 import { type ParamSpec } from '../state/sound'
-import { formatDuration, sampleLibrary, useSamples } from '../samples/library'
+import { sampleLibrary, useSamples } from '../samples/library'
 import { hasFiles, importFiles } from '../samples/import'
 import { Knob } from './Knob'
+import { Waveform } from './Waveform'
 import { onFrame } from './frameLoop'
 import './sequencer.css'
 
@@ -113,7 +114,9 @@ export function Sequencer({ trackId }: { trackId: string }) {
 
   const onCellMove = (e: ReactPointerEvent) => {
     const g = gesture.current
-    if (!g || track.kind === 'drum') return // drum hits are one-shots: no ties
+    if (!g) return
+    // Drum hits are one-shots, except gated sample rows, which can be tied to ring longer.
+    if (track.kind === 'drum' && !track.rows.find((r) => r.note === g.pitch)?.gate) return
     const step = Math.max(g.startStep, stepAt(e.clientX))
     if (step === g.lastStep) return
     g.lastStep = step
@@ -146,7 +149,8 @@ export function Sequencer({ trackId }: { trackId: string }) {
     : Array.from({ length: 12 }, (_, i) => base + 11 - i).map((p) => ({ pitch: p, label: noteName(p), black: BLACK.has(p % 12) }))
   const range = pitchRange(track)
   const stepsPerBeat = steps / 4
-  const rowTemplate = { gridTemplateRows: `repeat(${rows.length}, minmax(0, 1fr))` }
+  // Rows share the space but never get too thin to click; the window scrolls instead.
+  const rowTemplate = { gridTemplateRows: `repeat(${rows.length}, minmax(var(--seq-row-min), 1fr))` }
   const editRow = isDrum ? track.rows.find((r) => r.id === editingRow) : undefined
 
   return (
@@ -324,25 +328,29 @@ function assignSound(p: Parameters<typeof setRowSource>[0], trackId: string, row
 }
 
 const TUNE: ParamSpec = { label: 'TUNE', min: -12, max: 12, default: 0, scale: 'linear', step: 1, format: (v) => (v > 0 ? `+${v}` : `${v}`) }
-const trimSpec = (label: string, def: number, length: number): ParamSpec => ({
-  label,
-  min: 0,
-  max: 1,
-  default: def,
-  scale: 'linear',
-  format: (v) => formatDuration(v * length),
-})
 
-function SampleOptions({ kit, row, length }: { kit: DrumTrack; row: DrumRow; length: number }) {
+function SampleOptions({ kit, row, sampleId, length }: { kit: DrumTrack; row: DrumRow; sampleId: string; length: number }) {
   const set = (opts: Parameters<typeof setRowSampleOptions>[3]) => projectStore.set((p) => setRowSampleOptions(p, kit.id, row.id, opts))
   return (
     <div className="seq-sample-opts">
-      <Knob spec={TUNE} value={row.tune} onChange={(tune) => set({ tune })} />
-      <Knob spec={trimSpec('START', 0, length)} value={row.start} onChange={(start) => set({ start })} />
-      <Knob spec={trimSpec('END', 1, length)} value={row.end} onChange={(end) => set({ end })} />
-      <button className="seq-btn" aria-pressed={row.reverse} title="Play backwards" onClick={() => set({ reverse: !row.reverse })}>
-        REV
-      </button>
+      <Waveform sampleId={sampleId} length={length} start={row.start} end={row.end} reverse={row.reverse} onChange={set} />
+      <div className="seq-sample-controls">
+        <Knob spec={TUNE} value={row.tune} onChange={(tune) => set({ tune })} />
+        <button className="seq-btn" aria-pressed={row.reverse} title="Play backwards" onClick={() => set({ reverse: !row.reverse })}>
+          REV
+        </button>
+        <button
+          className="seq-btn"
+          aria-pressed={row.gate}
+          title={row.gate ? 'Gate: stops when the step ends (drag across steps to hold longer)' : 'One-shot: plays to the end. Click for gate.'}
+          onClick={() => set({ gate: !row.gate })}
+        >
+          {row.gate ? 'GATE' : 'ONE-SHOT'}
+        </button>
+        <button className="seq-btn" title="Reset trim" disabled={row.start === 0 && row.end === 1} onClick={() => set({ start: 0, end: 1 })}>
+          RESET TRIM
+        </button>
+      </div>
     </div>
   )
 }
@@ -434,7 +442,7 @@ function DrumRowEditor({ kit, rowId, onClose }: { kit: DrumTrack; rowId: string;
       <button className="seq-btn" title="Close" onClick={onClose}>
         x
       </button>
-      {sample && <SampleOptions kit={kit} row={row} length={sample.duration} />}
+      {sample && <SampleOptions kit={kit} row={row} sampleId={sample.id} length={sample.duration} />}
     </div>
   )
 }

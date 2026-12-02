@@ -121,24 +121,28 @@ class DrumInstrument implements Instrument {
     this.bank = bank
   }
 
-  trigger(pitch: number, velocity: number, time: number) {
+  /** `duration` (seconds) is the note's length: gated sample rows stop there. */
+  trigger(pitch: number, velocity: number, time: number, duration?: number) {
     const row = this.kit.rows.find((r) => r.note === pitch)
     if (!row || row.muted) return
     if (row.source.kind === 'builtin') playDrum(this.ctx, this.out, row.source.voice, time, velocity * row.volume * BUILTIN_LEVEL)
-    else this.playSample(row, row.source.sampleId, velocity, time)
+    else this.playSample(row, row.source.sampleId, velocity, time, row.gate ? duration : undefined)
   }
 
-  private playSample(row: DrumRow, sampleId: string, velocity: number, time: number) {
+  /** Fades a hit out from `time` (used by cut-offs and gates). */
+  private fadeOut(hit: { src: AudioBufferSourceNode; gain: GainNode }, time: number) {
+    hit.gain.gain.cancelAndHoldAtTime(time)
+    hit.gain.gain.setTargetAtTime(0, time, CUT_FADE)
+    hit.src.stop(time + CUT_FADE * 6)
+  }
+
+  private playSample(row: DrumRow, sampleId: string, velocity: number, time: number, gate?: number) {
     const buffer = this.bank.get(sampleId, row.reverse)
     if (!buffer) return // still loading, or the sample was deleted
     const { offset, duration, rate } = samplePlayback(row, buffer.duration)
 
     const prev = this.lastHit.get(row.id)
-    if (prev) {
-      prev.gain.gain.cancelAndHoldAtTime(time)
-      prev.gain.gain.setTargetAtTime(0, time, CUT_FADE)
-      prev.src.stop(time + CUT_FADE * 6)
-    }
+    if (prev) this.fadeOut(prev, time)
     const gain = new GainNode(this.ctx, { gain: velocity * row.volume })
     const src = new AudioBufferSourceNode(this.ctx, { buffer, playbackRate: rate })
     src.connect(gain).connect(this.out)
@@ -147,12 +151,19 @@ class DrumInstrument implements Instrument {
       gain.disconnect()
       if (this.lastHit.get(row.id)?.src === src) this.lastHit.delete(row.id)
     }
-    this.lastHit.set(row.id, { src, gain })
+    const hit = { src, gain }
+    this.lastHit.set(row.id, hit)
+    if (gate !== undefined && gate < duration / rate) this.fadeOut(hit, time + gate)
   }
   noteOn(pitch: number, velocity: number) {
     this.trigger(pitch, velocity, this.ctx.currentTime)
   }
-  noteOff() {}
+  /** From a keyboard: gated sample rows stop when the key is released. */
+  noteOff(pitch: number) {
+    const row = this.kit.rows.find((r) => r.note === pitch)
+    const hit = row?.gate ? this.lastHit.get(row.id) : undefined
+    if (hit) this.fadeOut(hit, this.ctx.currentTime)
+  }
   setSustain() {}
   allNotesOff() {}
   stopTriggered() {}
