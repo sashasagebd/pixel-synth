@@ -164,8 +164,8 @@ export function App() {
   }, [engine, noteOn, noteOff])
 
   const app = useMemo<AppState>(
-    () => ({ engine, midi, midiError, activeNotes, noteOn, noteOff, playing, play, stop, position, preview }),
-    [engine, midi, midiError, activeNotes, noteOn, noteOff, playing, play, stop, position, preview],
+    () => ({ engine, midi, midiError, activeNotes, noteOn, noteOff, startAudio: start, playing, play, stop, position, preview }),
+    [engine, midi, midiError, activeNotes, noteOn, noteOff, start, playing, play, stop, position, preview],
   )
 
   return (

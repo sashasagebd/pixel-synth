@@ -28,6 +28,25 @@ export function SamplesPanel() {
   const [dragOver, setDragOver] = useState(false)
   const [usage, setUsage] = useState<{ usage: number; quota: number } | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
+  const { startAudio, engine } = useApp()
+  const [previewing, setPreviewing] = useState<string | null>(null)
+
+  /** ▶ plays (starting audio first if needed); ■ on the playing sample stops it. */
+  const togglePreview = async (id: string) => {
+    if (previewing === id) {
+      engine?.stopPreview()
+      setPreviewing(null)
+      return
+    }
+    const e = await startAudio()
+    setPreviewing(id)
+    const ok = await e.previewSample(id)
+    setPreviewing((cur) => (cur === id ? null : cur))
+    if (!ok) setMessages([`Couldn't play that sample.`])
+  }
+
+  // Stop a preview when the window closes.
+  useEffect(() => () => engine?.stopPreview(), [engine])
 
   // Storage figures change whenever the library does.
   useEffect(() => {
@@ -95,7 +114,7 @@ export function SamplesPanel() {
       <div className="smp-list">
         {loaded && samples.length === 0 && <p className="hint">No samples yet. Import WAV, MP3 or OGG files.</p>}
         {samples.map((s) => (
-          <SampleRow key={s.id} sample={s} />
+          <SampleRow key={s.id} sample={s} playing={previewing === s.id} onPreview={() => void togglePreview(s.id)} />
         ))}
       </div>
 
@@ -111,8 +130,9 @@ export function SamplesPanel() {
   )
 }
 
-function SampleRow({ sample: s }: { sample: SampleMeta }) {
-  const { engine } = useApp()
+type RowProps = { sample: SampleMeta; playing: boolean; onPreview: () => void }
+
+function SampleRow({ sample: s, playing, onPreview }: RowProps) {
   const uses = useProject((p) => sampleUses(p, s.id))
   const [renaming, setRenaming] = useState(false)
   const [confirm, setConfirm] = useState(false)
@@ -125,13 +145,8 @@ function SampleRow({ sample: s }: { sample: SampleMeta }) {
 
   return (
     <div className="smp-row">
-      <button
-        className="seq-btn"
-        title={engine ? 'Preview' : 'Start audio to preview'}
-        disabled={!engine}
-        onClick={() => void engine?.previewSample(s.id)}
-      >
-        ▶
+      <button className="seq-btn smp-play" aria-pressed={playing} title={playing ? 'Stop preview' : 'Preview'} onClick={onPreview}>
+        {playing ? '■' : '▶'}
       </button>
       {renaming ? (
         <input

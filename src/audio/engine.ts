@@ -31,16 +31,25 @@ export class AudioEngine {
 
   private previewing: AudioBufferSourceNode | null = null
 
-  /** Plays a library sample once on the master (stops any preview already playing). */
-  async previewSample(id: string) {
-    this.previewing?.stop()
+  /**
+   * Plays a library sample once on the master, stopping any preview already
+   * playing. Resolves when it finishes or is stopped; false if it couldn't play.
+   */
+  async previewSample(id: string): Promise<boolean> {
+    this.stopPreview()
     const buffer = await this.tracks.bank.load(id)
-    if (!buffer) return
+    if (!buffer) return false
     const src = new AudioBufferSourceNode(this.ctx, { buffer })
     src.connect(this.master)
-    src.start()
-    src.onended = () => src.disconnect()
     this.previewing = src
+    return new Promise((resolve) => {
+      src.onended = () => {
+        src.disconnect()
+        if (this.previewing === src) this.previewing = null
+        resolve(true)
+      }
+      src.start()
+    })
   }
 
   stopPreview() {

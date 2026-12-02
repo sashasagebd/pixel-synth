@@ -10,6 +10,8 @@ export type AppState = {
   activeNotes: ReadonlySet<number>
   noteOn: (note: number, velocity?: number) => void
   noteOff: (note: number) => void
+  /** Starts audio if it isn't yet (call from a click). Safe to call repeatedly. */
+  startAudio: () => Promise<AudioEngine>
   /** Transport */
   playing: boolean
   play: () => Promise<void>
