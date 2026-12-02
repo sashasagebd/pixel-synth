@@ -13,10 +13,6 @@
     "test": "node --test 'tests/**/*.test.ts'"
   },
   "dependencies": {
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1"
-  },
-  "devDependencies": {
     "@fontsource/handjet": "^5.3.1",
     "@fontsource/jersey-10": "^5.3.0",
     "@fontsource/pixelify-sans": "^5.3.0",
@@ -24,6 +20,10 @@
     "@fontsource/silkscreen": "^5.3.0",
     "@fontsource/tiny5": "^5.3.0",
     "@fontsource/vt323": "^5.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",

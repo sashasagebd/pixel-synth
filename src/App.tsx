@@ -1,14 +1,12 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { AppContext, type AppState } from './app/context'
 import { AudioEngine } from './audio/engine'
 import { MidiInput, MidiUnavailableError } from './midi/midi'
-import { Keyboard } from './ui/Keyboard'
-import { Meter } from './ui/Meter'
-import { MidiStatus } from './ui/MidiStatus'
+import { WindowSystem } from './windows/WindowSystem'
 
-const BASE_NOTE = 48 // C3
+const BASE_NOTE = 48 // C3, for the dev-only computer keyboard
 
-// Dev-only style picker; the DEV check lets the bundler drop it from production.
-const StylePicker = import.meta.env.DEV ? lazy(() => import('./dev/StylePicker')) : null
+// Dev-only; the DEV check lets the bundler drop it from production.
 const LatencyReadout = import.meta.env.DEV ? lazy(() => import('./dev/LatencyReadout')) : null
 
 /** Dev-only: `?latency=0.005` requests a buffer size in seconds, for latency experiments. */
@@ -94,39 +92,30 @@ export function App() {
     }
   }, [engine, noteOn, noteOff])
 
+  const app = useMemo<AppState>(
+    () => ({ engine, midi, midiError, activeNotes, noteOn, noteOff }),
+    [engine, midi, midiError, activeNotes, noteOn, noteOff],
+  )
+
   return (
-    <main className="app">
-      <header className="panel header">
-        <h1>PIXEL-SYNTH</h1>
-        {engine && LatencyReadout && (
-          <Suspense>
-            <LatencyReadout engine={engine} />
-          </Suspense>
-        )}
-        <MidiStatus midi={midi} error={midiError} />
-        {!engine && (
-          <button className="px-button" onClick={start}>
-            START AUDIO
-          </button>
-        )}
-      </header>
-
-      <section className="panel instrument">
-        <Keyboard
-          startNote={BASE_NOTE}
-          octaves={2}
-          activeNotes={activeNotes}
-          onNoteOn={noteOn}
-          onNoteOff={noteOff}
-        />
-        <Meter engine={engine} />
-      </section>
-
-      {StylePicker && (
-        <Suspense>
-          <StylePicker />
-        </Suspense>
-      )}
-    </main>
+    <AppContext value={app}>
+      <main className="app">
+        <header className="app-header">
+          <h1>PIXEL-SYNTH</h1>
+          <span className="spacer" />
+          {engine && LatencyReadout && (
+            <Suspense>
+              <LatencyReadout engine={engine} />
+            </Suspense>
+          )}
+          {!engine && (
+            <button className="px-button" onClick={start}>
+              START AUDIO
+            </button>
+          )}
+        </header>
+        <WindowSystem />
+      </main>
+    </AppContext>
   )
 }

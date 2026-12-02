@@ -6,7 +6,7 @@ type Props = {
   error: string | null
 }
 
-/** Device picker plus an activity light. Moves into the MIDI window in Milestone 2.5. */
+/** Device picker plus an activity light, shown in the MIDI window. */
 export function MidiStatus({ midi, error }: Props) {
   if (error) return <span className="midi-error" role="status">{error}</span>
   if (!midi) return null
@@ -41,7 +41,7 @@ function MidiPicker({ midi }: { midi: MidiInput }) {
     <div className="midi-status">
       <span ref={lightRef} className="midi-light" aria-hidden />
       <label>
-        MIDI{' '}
+        INPUT{' '}
         <select
           className="px-select"
           value={selected}

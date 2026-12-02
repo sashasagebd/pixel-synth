@@ -1,0 +1,197 @@
+/* Window system: dock on the left, scrolling tiling workspace on the right. */
+
+.ws-root {
+  display: flex;
+  min-height: 0;
+}
+
+/* --- Dock --- */
+
+.dock {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--px);
+  width: 176px;
+  padding: calc(var(--px) * 2);
+  overflow-y: auto;
+  background: var(--px-bg-2);
+  border-right: var(--px) solid var(--px-shadow);
+}
+.dock.collapsed {
+  width: 56px;
+}
+.dock.park-hint {
+  outline: var(--px) solid var(--px-accent);
+  outline-offset: calc(var(--px) * -1);
+}
+.dock h2 {
+  margin: calc(var(--px) * 2) 0 0;
+  font-size: inherit;
+  font-weight: normal;
+  color: var(--px-dim);
+}
+.dock-toggle,
+.dock-item {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--px) * 2);
+  font: inherit;
+  text-align: left;
+  color: var(--px-fg);
+  background: var(--px-bg);
+  border: var(--px) solid var(--px-bg);
+  padding: var(--px);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.dock-toggle {
+  cursor: pointer;
+  color: var(--px-dim);
+}
+.dock-item:hover:not([aria-disabled='true']) {
+  border-color: var(--px-accent);
+}
+.dock-item[aria-disabled='true'] {
+  cursor: default;
+  color: var(--px-dim);
+  opacity: 0.5;
+}
+.dock-tag {
+  flex: none;
+  padding: 0 var(--px);
+  color: var(--px-bg);
+  background: var(--px-accent);
+}
+.dock-hint {
+  margin: 0;
+  color: var(--px-dim);
+}
+.dock.collapsed h2,
+.dock.collapsed .dock-label,
+.dock.collapsed .dock-hint {
+  display: none;
+}
+
+/* --- Workspace --- */
+
+.workspace {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  padding: calc(var(--px) * 2);
+}
+.workspace-canvas {
+  position: relative;
+  min-width: 100%;
+  min-height: 100%;
+}
+
+/* --- Windows --- */
+
+.win {
+  container-type: inline-size;
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  background: var(--px-bg-2);
+  border: var(--px) solid var(--px-fg);
+  box-shadow: var(--px) var(--px) 0 0 var(--px-shadow);
+  transition: left 60ms steps(2), top 60ms steps(2);
+}
+.win-active {
+  z-index: 2;
+  border-color: var(--px-accent);
+  transition: none;
+}
+.win-placeholder {
+  z-index: 1;
+  border-color: var(--px-accent);
+  background: var(--px-bg);
+  color: var(--px-dim);
+  display: grid;
+  place-items: center;
+}
+
+.win-title {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--px);
+  padding: 0 0 0 var(--px);
+  background: var(--px-bg);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  overflow: hidden;
+}
+.win-active .win-title {
+  cursor: grabbing;
+}
+.win-tag {
+  flex: none;
+  padding: 0 var(--px);
+  color: var(--px-bg);
+  background: var(--px-accent);
+}
+.win-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: clip;
+}
+.win-btn {
+  flex: none;
+  font: inherit;
+  color: var(--px-fg);
+  background: transparent;
+  border: none;
+  border-left: var(--px) solid var(--px-bg-2);
+  padding: 0 var(--px);
+  cursor: pointer;
+}
+.win-btn:hover {
+  color: var(--px-bg);
+  background: var(--px-accent);
+}
+
+.win-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: calc(var(--px) * 2);
+}
+
+/* Narrow windows: the tag is enough to tell them apart. */
+@container (max-width: 140px) {
+  .win-name {
+    visibility: hidden;
+  }
+}
+
+/* Bottom-right resize grip: a stepped pixel triangle. */
+.win-resize {
+  position: absolute;
+  right: calc(var(--px) * -1);
+  bottom: calc(var(--px) * -1);
+  width: calc(var(--px) * 4);
+  height: calc(var(--px) * 4);
+  cursor: nwse-resize;
+  touch-action: none;
+  background:
+    linear-gradient(var(--px-fg), var(--px-fg)) 100% 0 / var(--px) 100% no-repeat,
+    linear-gradient(var(--px-fg), var(--px-fg)) 0 100% / 100% var(--px) no-repeat,
+    linear-gradient(var(--px-fg), var(--px-fg)) 50% 50% / var(--px) var(--px) no-repeat;
+}
+
+.drag-ghost {
+  position: fixed;
+  z-index: 100;
+  pointer-events: none;
+  padding: 0 var(--px);
+  color: var(--px-bg);
+  background: var(--px-accent);
+  border: var(--px) solid var(--px-shadow);
+}

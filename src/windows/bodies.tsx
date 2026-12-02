@@ -1,0 +1,117 @@
+// The content of each window type. Each fills its window body and adapts to
+// the window's size instead of stretching.
+
+import { memo, useEffect, useRef, useState } from 'react'
+import { useApp } from '../app/context'
+import { applyTheme, loadThemeChoice, saveThemeChoice, type ThemeChoice } from '../theme/theme'
+import { FONTS, PALETTES } from '../theme/themes'
+import { Keyboard } from '../ui/Keyboard'
+import { Meter } from '../ui/Meter'
+import { MidiStatus } from '../ui/MidiStatus'
+import type { WindowType } from './types'
+
+const MIN_WHITE_KEY_PX = 22
+const MAX_OCTAVES = 7
+
+function KeyboardBody() {
+  const { activeNotes, noteOn, noteOff } = useApp()
+  const ref = useRef<HTMLDivElement>(null)
+  const [octaves, setOctaves] = useState(2)
+
+  // Wider window, more octaves (centered on middle C), instead of wider keys.
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const ro = new ResizeObserver(([entry]) => {
+      const fit = Math.floor(entry.contentRect.width / (7 * MIN_WHITE_KEY_PX))
+      setOctaves(Math.max(1, Math.min(MAX_OCTAVES, fit)))
+    })
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+
+  const startNote = 60 - 12 * Math.ceil(octaves / 2)
+  return (
+    <div ref={ref} style={{ height: '100%' }}>
+      <Keyboard startNote={startNote} octaves={octaves} activeNotes={activeNotes} onNoteOn={noteOn} onNoteOff={noteOff} />
+    </div>
+  )
+}
+
+function MeterBody() {
+  const { engine } = useApp()
+  return <Meter engine={engine} />
+}
+
+function MidiBody() {
+  const { engine, midi, midiError } = useApp()
+  if (!engine) return <p className="hint">Click START AUDIO to enable MIDI.</p>
+  return <MidiStatus midi={midi} error={midiError} />
+}
+
+function SettingsBody() {
+  const [choice, setChoice] = useState(loadThemeChoice)
+  const pick = (next: ThemeChoice) => {
+    setChoice(next)
+    saveThemeChoice(next)
+    applyTheme(next)
+  }
+
+  return (
+    <div className="settings">
+      <h3>PALETTE</h3>
+      <div className="settings-list">
+        {PALETTES.map((p) => (
+          <button
+            key={p.name}
+            className="settings-row"
+            aria-pressed={choice.palette === p.name}
+            onClick={() => pick({ ...choice, palette: p.name })}
+          >
+            <span className="swatches" aria-hidden>
+              {(['bg', 'bg-2', 'fg', 'accent', 'accent-2', 'green', 'yellow', 'red'] as const).map((k) => (
+                <span key={k} style={{ background: p.colors[k] }} />
+              ))}
+            </span>
+            {p.name}
+          </button>
+        ))}
+      </div>
+      <h3>FONT</h3>
+      <div className="settings-list">
+        {FONTS.map((f) => (
+          <button
+            key={f.name}
+            className="settings-row"
+            aria-pressed={choice.font === f.name}
+            onClick={() => pick({ ...choice, font: f.name })}
+          >
+            <span>
+              {f.name}
+              <br />
+              <small>{f.note}</small>
+            </span>
+          </button>
+        ))}
+      </div>
+      <p className="settings-sample">
+        BPM 120 · STEP 16N · CUTOFF 2400 Hz
+        <br />
+        The quick brown fox jumps over the lazy dog. 0123456789
+      </p>
+    </div>
+  )
+}
+
+const BODIES: Record<WindowType, () => React.ReactNode> = {
+  keyboard: KeyboardBody,
+  meter: MeterBody,
+  midi: MidiBody,
+  settings: SettingsBody,
+}
+
+/** Memoized so dragging and resizing windows doesn't re-render their contents. */
+export const WindowBody = memo(function WindowBody({ type }: { type: WindowType }) {
+  const Body = BODIES[type]
+  return <Body />
+})

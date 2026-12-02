@@ -1,9 +1,16 @@
 /*
- * Pixel-art base styles. PLACEHOLDER palette and font — the final choice is an
- * open question in DESIGN.md. Change the variables here; nothing else should
- * hard-code colors.
+ * Pixel-art base styles. Defaults: Sweetie 16 palette, Departure Mono font.
+ * The user can switch both in Settings (theme/theme.ts overrides these
+ * variables at runtime). Nothing else should hard-code colors.
  * Rules: hard edges, no gradients, no blur shadows, sizes on a 4px grid.
  */
+
+@font-face {
+  font-family: 'Departure Mono';
+  src: url('../assets/fonts/departure-mono/DepartureMono-Regular.woff2') format('woff2');
+  font-display: swap;
+}
+
 :root {
   --px: 4px;
   --px-bg: #1a1c2c;
@@ -11,20 +18,21 @@
   --px-fg: #f4f4f4;
   --px-dim: #94b0c2;
   --px-accent: #41a6f6;
+  --px-accent-2: #ef7d57;
   --px-green: #38b764;
   --px-yellow: #ffcd75;
   --px-red: #b13e53;
-  --px-accent-2: #ef7d57;
-  --px-shadow: #000;
+  --px-shadow: #000000;
   --px-key-white: #f4f4f4;
   --px-key-black: #1a1c2c;
-  --px-font: ui-monospace, 'Courier New', monospace;
-  --px-font-size: 16px;
+  --px-font: 'Departure Mono', monospace;
+  --px-font-size: 11px;
 
   color-scheme: dark;
+  scrollbar-color: var(--px-dim) var(--px-bg);
   background: var(--px-bg);
   color: var(--px-fg);
-  font: var(--px-font-size)/1.25 var(--px-font);
+  font: var(--px-font-size)/1.4 var(--px-font);
   -webkit-font-smoothing: none;
 }
 
@@ -37,7 +45,8 @@
 
 body {
   margin: 0;
-  min-height: 100vh;
+  height: 100vh;
+  overflow: hidden;
 }
 
 canvas {
@@ -47,30 +56,27 @@ canvas {
 h1 {
   margin: 0;
   font-size: calc(var(--px-font-size) * 2);
+  font-weight: normal;
   letter-spacing: var(--px);
 }
 
+/* App shell: fixed header, then dock + workspace filling the rest. */
 .app {
   display: grid;
-  gap: calc(var(--px) * 4);
-  padding: calc(var(--px) * 4);
-  max-width: 960px;
-  margin: 0 auto;
+  grid-template-rows: auto 1fr;
+  height: 100vh;
 }
 
-.panel {
-  background: var(--px-bg-2);
-  border: var(--px) solid var(--px-fg);
-  box-shadow: var(--px) var(--px) 0 0 var(--px-shadow);
-  padding: calc(var(--px) * 3);
-}
-
-.header {
+.app-header {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: calc(var(--px) * 3);
+  gap: calc(var(--px) * 4);
+  padding: calc(var(--px) * 2) calc(var(--px) * 4);
+  background: var(--px-bg-2);
+  border-bottom: var(--px) solid var(--px-shadow);
+}
+.app-header .spacer {
+  flex: 1;
 }
 
 .px-button {
@@ -87,64 +93,55 @@ h1 {
   box-shadow: none;
 }
 
-.instrument {
-  display: flex;
-  gap: calc(var(--px) * 4);
-  align-items: stretch;
-}
-
-/* Keyboard: white keys flow in a row, black keys overlap with negative margins. */
-.keyboard {
-  display: flex;
-  flex: 1;
-  height: calc(var(--px) * 36);
-  touch-action: none;
-  user-select: none;
-}
-.key {
-  padding: 0;
-  border: var(--px) solid var(--px-bg);
-  cursor: pointer;
-}
-.key-white {
-  flex: 1;
-  background: var(--px-key-white);
-}
-.key-black {
-  position: relative;
-  z-index: 1;
-  width: calc(var(--px) * 6);
-  height: 60%;
-  margin: 0 calc(var(--px) * -3);
-  background: var(--px-key-black);
-}
-.key-active {
-  background: var(--px-accent);
-}
-
-.meter {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--px);
-}
-.meter-canvas {
-  width: calc(var(--px) * 6);
-  flex: 1;
-  background: var(--px-bg);
-  border: var(--px) solid var(--px-bg);
-}
-.meter-label {
-  color: var(--px-dim);
-}
-
 .px-select {
   font: inherit;
   color: var(--px-fg);
   background: var(--px-bg);
   border: var(--px) solid var(--px-fg);
   padding: 0 var(--px);
-  max-width: 240px;
+  max-width: 100%;
+}
+
+.hint {
+  color: var(--px-dim);
+  margin: 0;
+}
+
+/* Keyboard: white keys flow in a row, black keys overlap with negative margins. */
+.keyboard {
+  display: flex;
+  height: 100%;
+  touch-action: none;
+  user-select: none;
+}
+.key {
+  padding: 0;
+  border: none;
+  cursor: pointer;
+}
+.key-white {
+  flex: 1;
+  min-width: 0;
+  background: var(--px-key-white);
+  border-right: 2px solid var(--px-key-black);
+}
+.key-black {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  width: 14px;
+  height: 60%;
+  margin: 0 -7px;
+  background: var(--px-key-black);
+}
+.key-active {
+  background: var(--px-accent);
+}
+
+.meter-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 .midi-status {
@@ -153,6 +150,7 @@ h1 {
   gap: calc(var(--px) * 2);
 }
 .midi-light {
+  flex: none;
   width: calc(var(--px) * 3);
   height: calc(var(--px) * 3);
   background: var(--px-bg);
@@ -163,4 +161,53 @@ h1 {
 }
 .midi-error {
   color: var(--px-red);
+}
+
+/* Settings window */
+.settings {
+  display: grid;
+  gap: calc(var(--px) * 2);
+}
+.settings h3 {
+  margin: 0;
+  font-size: inherit;
+  font-weight: normal;
+  color: var(--px-dim);
+}
+.settings-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: var(--px);
+}
+.settings-row {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--px) * 2);
+  font: inherit;
+  text-align: left;
+  color: var(--px-fg);
+  background: var(--px-bg);
+  border: var(--px) solid var(--px-bg);
+  padding: var(--px) calc(var(--px) * 2);
+  cursor: pointer;
+}
+.settings-row[aria-pressed='true'] {
+  border-color: var(--px-accent);
+}
+.settings-row small {
+  color: var(--px-dim);
+}
+.swatches {
+  display: flex;
+  flex: none;
+  outline: 2px solid var(--px-shadow);
+}
+.swatches span {
+  width: calc(var(--px) * 2);
+  height: calc(var(--px) * 4);
+}
+.settings-sample {
+  margin: 0;
+  padding: calc(var(--px) * 2);
+  background: var(--px-bg);
 }

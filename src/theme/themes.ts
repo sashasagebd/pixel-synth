@@ -1,14 +1,6 @@
-// Candidate palettes and fonts for the style decision (dev-only).
-// Once chosen, the winner moves into styles/pixel.css and this file goes away.
-
-import '@fontsource/silkscreen/latin-400.css'
-import '@fontsource/pixelify-sans/latin-400.css'
-import '@fontsource/press-start-2p/latin-400.css'
-import '@fontsource/vt323/latin-400.css'
-import '@fontsource/tiny5/latin-400.css'
-import '@fontsource/jersey-10/latin-400.css'
-import '@fontsource/handjet/latin-400.css'
-import departureMonoUrl from '../assets/fonts/departure-mono/DepartureMono-Regular.woff2?url'
+// Palettes and fonts the user can choose from in Settings.
+// Sweetie 16 + Departure Mono are the defaults and match the values in
+// styles/pixel.css. Other fonts are lazy-loaded only when selected.
 
 export type Palette = {
   name: string
@@ -117,19 +109,17 @@ export type FontOption = {
   family: string
   size: number // base px size; pixel fonts are crispest at multiples of their grid
   note: string
+  /** Loads the font's CSS. Omitted for the default font, which ships in pixel.css. */
+  load?: () => Promise<unknown>
 }
-
-const departureFace = new FontFace('Departure Mono', `url(${departureMonoUrl}) format('woff2')`)
-document.fonts.add(departureFace)
-void departureFace.load()
 
 export const FONTS: FontOption[] = [
   { name: 'Departure Mono', family: "'Departure Mono'", size: 11, note: 'mono, 11px grid, readable' },
-  { name: 'Silkscreen', family: "'Silkscreen'", size: 16, note: 'tiny caps, very blocky' },
-  { name: 'Pixelify Sans', family: "'Pixelify Sans'", size: 16, note: 'proportional, friendly' },
-  { name: 'Press Start 2P', family: "'Press Start 2P'", size: 8, note: 'chunky 8x8, wide' },
-  { name: 'VT323', family: "'VT323'", size: 20, note: 'terminal / DOS feel' },
-  { name: 'Tiny5', family: "'Tiny5'", size: 16, note: 'tiny 5px caps, compact' },
-  { name: 'Jersey 10', family: "'Jersey 10'", size: 20, note: 'condensed, sporty' },
-  { name: 'Handjet', family: "'Handjet'", size: 20, note: 'dot-matrix / LED' },
+  { name: 'Silkscreen', family: "'Silkscreen'", size: 16, note: 'tiny caps, very blocky', load: () => import('@fontsource/silkscreen/latin-400.css') },
+  { name: 'Pixelify Sans', family: "'Pixelify Sans'", size: 16, note: 'proportional, friendly', load: () => import('@fontsource/pixelify-sans/latin-400.css') },
+  { name: 'Press Start 2P', family: "'Press Start 2P'", size: 8, note: 'chunky 8x8, wide', load: () => import('@fontsource/press-start-2p/latin-400.css') },
+  { name: 'VT323', family: "'VT323'", size: 20, note: 'terminal / DOS feel', load: () => import('@fontsource/vt323/latin-400.css') },
+  { name: 'Tiny5', family: "'Tiny5'", size: 16, note: 'tiny 5px caps, compact', load: () => import('@fontsource/tiny5/latin-400.css') },
+  { name: 'Jersey 10', family: "'Jersey 10'", size: 20, note: 'condensed, sporty', load: () => import('@fontsource/jersey-10/latin-400.css') },
+  { name: 'Handjet', family: "'Handjet'", size: 20, note: 'dot-matrix / LED', load: () => import('@fontsource/handjet/latin-400.css') },
 ]

@@ -29,3 +29,10 @@ A toggle that keeps notes sounding after the keys are released, until they are p
 
 - **Why not v1:** not needed for the core loop-building flow. Came up while testing MIDI unplug behavior (2026-12-02).
 - **How it fits:** the synth already defers note-offs for the sustain pedal (`setSustain` in `src/audio/synth.ts`). A latch mode is a variant of that: a toggle in the keyboard window, plus a rule that pressing a latched note again releases it.
+
+## Dock icons that expand into windows
+
+When the dock gets cluttered, show windows as icons that expand into a full window on click or hover, instead of a list of labelled entries.
+
+- **Why not v1:** the v1 dock has at most a handful of window types plus parked windows, and already collapses to a strip of tags.
+- **How it fits:** the collapsed dock already shows each entry as a 3-letter tag; this would add a hover or click preview that pops the window out over the workspace.

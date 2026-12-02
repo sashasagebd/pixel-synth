@@ -22,10 +22,13 @@ src/
   audio/            engine (AudioContext, master bus), synth voices
     worklets/       AudioWorklet processors (audio thread)
   state/project.ts  project model; timing in ticks (PPQ 96), not step indices
-  ui/               React components (keyboard, meters)
+  app/              app-wide React context (engine, MIDI, notes)
+  windows/          window system: grid logic (layout.ts, store.ts), dock + workspace, window contents
+  theme/            palettes and fonts; applies and saves the user's choice
+  ui/               React components (keyboard, meters, MIDI status)
   midi/             Web MIDI input: device handling, message parsing
-  dev/              dev-only helpers (style picker, latency readout), stripped from production
-  styles/pixel.css  palette and pixel-art base styles (placeholder palette)
+  dev/              dev-only helpers (computer keyboard, latency readout), stripped from production
+  styles/pixel.css  base pixel-art styles and default theme
 scripts/            build tooling (bundle-size check)
 tests/              unit tests
 ```

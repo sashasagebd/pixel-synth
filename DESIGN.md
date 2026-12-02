@@ -97,14 +97,15 @@ A browser-based music tool that sits between a live performance instrument and a
 - Keep sprites, icons, and meters on a pixel grid so they stay crisp at any size.
 - **User-selectable palette and font** (a v1 feature, in the Settings window). The app ships one default pair plus a set of alternatives. Palettes are CSS variables. Alternative fonts are lazy-loaded only when selected, so they cost nothing until used.
 - All colors come from palette variables. Components never hard-code colors, so every palette, including the light one, works everywhere.
-- The default palette and font are not chosen yet (see Open questions).
+- **Defaults:** Sweetie 16 palette and Departure Mono font (chosen 2026-12-02). For now all 8 palettes and 8 fonts are offered as alternatives.
 
 ## Interface: windows and layout
 
 The interface is a set of windows that the user arranges.
 
-- **Workspace and dock.** The main area is a tiling grid. A sidebar dock holds windows that are not on the grid. Windows are dragged from the dock onto the grid and back.
-- **Tiling, not overlapping.** Windows snap to the grid (8px steps) and never overlap. Moving or resizing a window pushes or refuses rather than stacking.
+- **App shell.** Fills the browser window with no page scroll, like a desktop app. A fixed header on top; below it the dock on the left and the workspace on the right. Only the workspace scrolls (both directions), and it auto-scrolls while dragging near its edges.
+- **Dock.** On the left, collapsible to a narrow strip of 3-letter tags. Two sections: *Open* lists every window type (drag one out, or click, to open it; greyed out with a reason when it can't be opened), and *Parked* holds windows dragged off the workspace (drag or click to restore).
+- **Tiling, not overlapping.** Windows snap to an 8px grid and never overlap. Windows float up to fill gaps. Moving or resizing a window pushes the windows it lands on downward.
 - **Resizable.** Each window type declares a minimum size. Contents adapt to the size instead of stretching: the keyboard shows more octaves when wider, meters and step grids redraw at the new size.
 - **Window types.**
   - *Track windows* (sequencer, synth editor, drum track) can be opened more than once. Each has a track picker in its title bar and shows the track's name and color.
@@ -128,7 +129,7 @@ The interface is a set of windows that the user arranges.
    - Clear message when Web MIDI is unavailable or permission is denied.
    - Dev-only latency readout (`AudioContext.baseLatency` and `outputLatency`).
    - *Done when:* a USB MIDI keyboard plays the synth with velocity and sustain, survives unplug and replug, and the on-screen keyboard lights up the held keys.
-2.5. Window system.
+2.5. Window system. *Built 2026-12-02, awaiting hands-on testing.*
    - Tiling grid workspace and sidebar dock, with drag in and out, resize, and minimum sizes per window type.
    - Window model: `{ id, type, trackId?, x, y, w, h }`. Track windows can open more than once, global windows once. Cap of 12.
    - Layout saved to and restored from localStorage.
@@ -154,5 +155,5 @@ A user can build a loop with synth and drum tracks on the sequencer, export it, 
 - **License.** Not decided. Options: MIT, GPL-3.0, or proprietary.
 - **Project name.** Working title only.
 - **Browser support beyond Chromium.** Revisit before any broader release.
-- **Default palette and font.** Not chosen. Eight candidates of each can be compared in the dev-only style picker (`npm run dev`, ←/→ palette, ↑/↓ font). The picker becomes the Settings window in Milestone 2.5. Decide the default, and which alternatives ship, before Milestone 2.5 is done.
+- ~~**Default palette and font.**~~ Resolved 2026-12-02: Sweetie 16 and Departure Mono. Open: whether all 8 alternatives of each ship in v1 or a shorter list.
 - **Bundle-size budget.** Not set. Choose a target once the stack is in place.

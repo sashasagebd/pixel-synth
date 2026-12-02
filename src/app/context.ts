@@ -1,0 +1,21 @@
+import { createContext, useContext } from 'react'
+import type { AudioEngine } from '../audio/engine'
+import type { MidiInput } from '../midi/midi'
+
+/** App-wide state that window bodies read. Provided by App. */
+export type AppState = {
+  engine: AudioEngine | null
+  midi: MidiInput | null
+  midiError: string | null
+  activeNotes: ReadonlySet<number>
+  noteOn: (note: number, velocity?: number) => void
+  noteOff: (note: number) => void
+}
+
+export const AppContext = createContext<AppState | null>(null)
+
+export function useApp(): AppState {
+  const v = useContext(AppContext)
+  if (!v) throw new Error('useApp must be used inside AppContext')
+  return v
+}
