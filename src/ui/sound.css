@@ -1,0 +1,76 @@
+/* Sound and Effects windows, and the pixel knob. */
+
+.snd {
+  --snd-color: var(--px-accent);
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--px) * 2);
+}
+.snd-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(var(--px) * 3);
+}
+.snd-preset {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--px) * 2);
+  color: var(--px-dim);
+}
+.snd-sections {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--px) * 2);
+}
+.snd-section {
+  padding: var(--px) calc(var(--px) * 2) calc(var(--px) * 2);
+  background: var(--px-bg);
+  border-top: var(--px) solid var(--snd-color);
+}
+.snd-section h3 {
+  margin: 0 0 var(--px);
+  font-size: inherit;
+  font-weight: normal;
+  color: var(--px-dim);
+}
+.snd-knobs {
+  display: flex;
+  gap: calc(var(--px) * 2);
+}
+
+.knob {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--px);
+  width: calc(var(--px) * 13);
+  cursor: ns-resize;
+  touch-action: none;
+  user-select: none;
+}
+.knob svg {
+  width: calc(var(--px) * 10);
+  height: calc(var(--px) * 10);
+}
+.knob rect.off {
+  fill: var(--px-bg-2);
+}
+.knob rect.on {
+  fill: var(--snd-color);
+}
+.knob rect.tip {
+  fill: var(--px-fg);
+}
+.knob-label {
+  color: var(--px-dim);
+  white-space: nowrap;
+}
+.knob.active .knob-label,
+.knob:hover .knob-label {
+  color: var(--px-fg);
+}
+.knob:focus-visible {
+  outline: 2px solid var(--px-fg);
+  outline-offset: 2px;
+}

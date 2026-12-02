@@ -38,7 +38,7 @@ export function App() {
       const midiRequest = MidiInput.request()
       const created = await AudioEngine.create(devLatencyHint())
       engineRef.current = created
-      created.tracks.sync(projectStore.get())
+      created.sync(projectStore.get())
       schedulerRef.current = new Scheduler(
         created.ctx,
         projectStore.get,
@@ -63,7 +63,7 @@ export function App() {
   // volume, mute, solo, kit rows).
   useEffect(() => {
     if (!engine) return
-    return projectStore.subscribe(() => engine.tracks.sync(projectStore.get()))
+    return projectStore.subscribe(() => engine.sync(projectStore.get()))
   }, [engine])
 
   /** The instrument the keyboards play (the project's keyboard track). */

@@ -26,6 +26,7 @@ import {
   TICKS_PER_STEP,
   type Track,
 } from './project.ts'
+import { FX_PARAMS, sanitize, sanitizeSynth, SEND_PARAMS } from './sound.ts'
 
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
@@ -86,8 +87,9 @@ function parseTrack(raw: unknown, index: number): Track | null {
     resolution: (t.resolution && t.resolution in TICKS_PER_STEP ? t.resolution : '16n') as StepResolution,
     lengthBars: isNum(t.lengthBars) ? clamp(Math.round(t.lengthBars), 1, MAX_BARS) : 1,
     notes: Array.isArray(t.notes) ? t.notes.map(parseNote).filter((n): n is NoteEvent => n !== null) : [],
+    sends: sanitize(SEND_PARAMS, t.sends),
   }
-  if (t.kind === 'synth') return { ...base, kind: 'synth' }
+  if (t.kind === 'synth') return { ...base, kind: 'synth', synth: sanitizeSynth(t.synth) }
   return { ...base, kind: 'drum', rows: parseRows(t.rows) }
 }
 
@@ -109,5 +111,6 @@ export function parseProject(raw: unknown): Project {
     swing: isNum(p.swing) ? clamp(p.swing, 0, 1) : 0,
     tracks: unique,
     keysTrackId: unique.some((t) => t.id === p.keysTrackId) ? p.keysTrackId! : unique[0].id,
+    fx: sanitize(FX_PARAMS, p.fx),
   }
 }

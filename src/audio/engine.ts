@@ -1,4 +1,6 @@
 import meterWorkletUrl from './worklets/meter.worklet.ts?worker&url'
+import type { Project } from '../state/project'
+import { SharedFx } from './fx'
 import { TrackRack } from './tracks'
 
 export type MeterReading = { peak: number; rms: number }
@@ -14,6 +16,8 @@ export class AudioEngine {
   readonly master: GainNode
   /** Instruments and channel strips, one per track. Created once the meter module is loaded. */
   tracks!: TrackRack
+  /** Shared delay and reverb, fed by per-track sends. */
+  readonly fx: SharedFx
   private meterNode: AudioWorkletNode | null = null
   private meterListeners = new Set<MeterListener>()
 
@@ -21,6 +25,13 @@ export class AudioEngine {
     this.ctx = ctx
     this.master = new GainNode(ctx, { gain: 0.8 })
     this.master.connect(ctx.destination)
+    this.fx = new SharedFx(ctx, this.master)
+  }
+
+  /** Brings all audio in line with the project (tracks, sounds, mix, effects). Cheap; call on every change. */
+  sync(project: Project) {
+    this.tracks.sync(project)
+    this.fx.sync(project.fx, project.bpm)
   }
 
   /** Must be called from a user gesture (browser autoplay policy). */
@@ -28,7 +39,7 @@ export class AudioEngine {
     const ctx = new AudioContext({ latencyHint })
     const engine = new AudioEngine(ctx)
     await engine.initMeter()
-    engine.tracks = new TrackRack(ctx, engine.master)
+    engine.tracks = new TrackRack(ctx, engine.master, engine.fx)
     await ctx.resume()
     return engine
   }

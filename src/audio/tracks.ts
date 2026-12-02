@@ -1,9 +1,11 @@
 /**
  * Per-track audio: each track has an instrument feeding its own channel strip
- * (volume, mute/solo, level meter) into the master bus.
+ * (volume, mute/solo, level meter, effect sends) into the master bus.
  *
  *   instrument -> channel gain (volume x audible) -> meter
  *                                                 -> master
+ *                                                 -> delay send  -> shared delay
+ *                                                 -> reverb send -> shared reverb
  *
  * The channel strip is the mixer's unit: a future Mixer window adds controls
  * (pan, sends) here without touching instruments.
@@ -11,8 +13,10 @@
 
 import { type DrumTrack, type Project, type Track } from '../state/project'
 import { isAudible } from '../state/tracks'
+import type { Sends, SynthParams } from '../state/sound'
 import { playDrum } from './drums'
 import type { MeterReading } from './engine'
+import type { SharedFx } from './fx'
 import { SubtractiveSynth } from './synth'
 
 type MeterListener = (r: MeterReading) => void
@@ -24,10 +28,18 @@ export class Channel {
   private readonly listeners = new Set<MeterListener>()
   private readonly ctx: BaseAudioContext
 
-  constructor(ctx: BaseAudioContext, master: AudioNode) {
+  private readonly delaySend: GainNode
+  private readonly reverbSend: GainNode
+
+  constructor(ctx: BaseAudioContext, master: AudioNode, fx: SharedFx) {
     this.ctx = ctx
     this.input = new GainNode(ctx, { gain: 0 })
     this.input.connect(master)
+    // Post-fader sends: muting or turning down a track also quiets its echoes.
+    this.delaySend = new GainNode(ctx, { gain: 0 })
+    this.reverbSend = new GainNode(ctx, { gain: 0 })
+    this.input.connect(this.delaySend).connect(fx.delayIn)
+    this.input.connect(this.reverbSend).connect(fx.reverbIn)
     this.meter = new AudioWorkletNode(ctx, 'meter', { numberOfOutputs: 0 })
     this.meter.port.onmessage = (e: MessageEvent<MeterReading>) => {
       for (const l of this.listeners) l(e.data)
@@ -39,6 +51,11 @@ export class Channel {
     this.input.gain.setTargetAtTime(gain, this.ctx.currentTime, SMOOTH)
   }
 
+  setSends(sends: Sends) {
+    this.delaySend.gain.setTargetAtTime(sends.delay, this.ctx.currentTime, SMOOTH)
+    this.reverbSend.gain.setTargetAtTime(sends.reverb, this.ctx.currentTime, SMOOTH)
+  }
+
   onMeter(l: MeterListener): () => void {
     this.listeners.add(l)
     return () => this.listeners.delete(l)
@@ -46,6 +63,8 @@ export class Channel {
 
   dispose() {
     this.input.disconnect()
+    this.delaySend.disconnect()
+    this.reverbSend.disconnect()
     this.meter.disconnect()
     this.meter.port.onmessage = null
     this.listeners.clear()
@@ -64,8 +83,15 @@ interface Instrument {
 
 class SynthInstrument implements Instrument {
   private readonly synth: SubtractiveSynth
-  constructor(ctx: BaseAudioContext, out: AudioNode) {
-    this.synth = new SubtractiveSynth(ctx, out)
+  params: SynthParams
+  constructor(ctx: BaseAudioContext, out: AudioNode, params: SynthParams) {
+    this.params = params
+    this.synth = new SubtractiveSynth(ctx, out, params)
+  }
+  setParams(p: SynthParams) {
+    if (p === this.params) return
+    this.params = p
+    this.synth.setParams(p)
   }
   noteOn = (p: number, v: number) => this.synth.noteOn(p, v)
   noteOff = (p: number) => this.synth.noteOff(p)
@@ -105,10 +131,12 @@ export class TrackRack {
   private readonly slots = new Map<string, Slot>()
   private readonly ctx: BaseAudioContext
   private readonly master: AudioNode
+  private readonly fx: SharedFx
 
-  constructor(ctx: BaseAudioContext, master: AudioNode) {
+  constructor(ctx: BaseAudioContext, master: AudioNode, fx: SharedFx) {
     this.ctx = ctx
     this.master = master
+    this.fx = fx
   }
 
   /** Creates, updates and removes track audio to match the project. Cheap to call on every change. */
@@ -125,14 +153,18 @@ export class TrackRack {
     for (const track of project.tracks) {
       let slot = this.slots.get(track.id)
       if (!slot) {
-        const channel = new Channel(this.ctx, this.master)
+        const channel = new Channel(this.ctx, this.master, this.fx)
         const instrument =
-          track.kind === 'synth' ? new SynthInstrument(this.ctx, channel.input) : new DrumInstrument(this.ctx, channel.input, track)
+          track.kind === 'synth'
+            ? new SynthInstrument(this.ctx, channel.input, track.synth)
+            : new DrumInstrument(this.ctx, channel.input, track)
         slot = { kind: track.kind, channel, instrument }
         this.slots.set(track.id, slot)
       }
       if (track.kind === 'drum' && slot.instrument instanceof DrumInstrument) slot.instrument.kit = track
+      if (track.kind === 'synth' && slot.instrument instanceof SynthInstrument) slot.instrument.setParams(track.synth)
       slot.channel.setLevel(isAudible(project, track) ? track.volume : 0)
+      slot.channel.setSends(track.sends)
     }
   }
 

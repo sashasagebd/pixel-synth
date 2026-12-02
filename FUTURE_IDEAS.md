@@ -71,3 +71,13 @@ Rows in a drum kit that cut each other off, like a closed hat silencing a ringin
 
 - **Why not v1:** not needed for the basic loop-building flow.
 - **How it fits:** a `chokeGroup` number on kit rows; triggering a row fades out the other rows' voices in the same group.
+
+## More effect options: second send or per-track delay
+
+v1 has one shared delay and one shared reverb with a per-track send amount. If that turns out too limiting:
+
+- **A second shared delay or reverb** (e.g. "short" and "long"), each with its own send knob per track. Covers different delay times or room sizes for different tracks while staying cheap.
+- **Optional per-track delay** as an insert, for a track that needs its own delay time.
+- Per-track reverb was considered and rejected for v1: reverb is the most expensive effect in the browser, and many of them hurt responsiveness.
+
+**Why not v1:** shared effects with sends are light (cost doesn't grow with track count), keep mixes cohesive, and keep the editor small. Decided 2026-12-02.

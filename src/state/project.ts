@@ -6,6 +6,8 @@
  * PPQ = 96 divides cleanly into 8ths (48), 16ths (24), 8th triplets (32) and
  * 16th triplets (16).
  */
+import { defaultFx, defaultSends, defaultSynth, type FxSettings, type Sends, type SynthParams } from './sound.ts'
+
 export const PPQ = 96
 export const BEATS_PER_BAR = 4 // 4/4 only for now
 export const BAR_TICKS = PPQ * BEATS_PER_BAR
@@ -42,9 +44,11 @@ type TrackBase = {
   resolution: StepResolution
   lengthBars: number // 1..MAX_BARS; the track loops at this length
   notes: NoteEvent[]
+  /** How much of this track goes to the shared delay and reverb. */
+  sends: Sends
 }
 
-export type SynthTrack = TrackBase & { kind: 'synth' }
+export type SynthTrack = TrackBase & { kind: 'synth'; synth: SynthParams }
 
 export const DRUM_VOICES = ['kick', 'snare', 'clap', 'hat-closed', 'hat-open', 'tom', 'rim', 'cowbell'] as const
 export type DrumVoice = (typeof DRUM_VOICES)[number]
@@ -78,6 +82,8 @@ export type Project = {
   tracks: Track[]
   /** The track the on-screen and MIDI keyboards play. */
   keysTrackId: string
+  /** Settings of the shared delay and reverb. */
+  fx: FxSettings
 }
 
 export const MIN_BPM = 40
@@ -109,11 +115,11 @@ export function drumRow(voice: DrumVoice, note = DRUM_VOICE_INFO[voice].note, na
 }
 
 export function createTrack(kind: Track['kind'], name: string, color: number, id = newTrackId()): Track {
-  const base = { id, name, color, muted: false, solo: false, volume: 0.8, resolution: '16n' as const, lengthBars: 1, notes: [] }
-  return kind === 'synth' ? { ...base, kind } : { ...base, kind, rows: DEFAULT_KIT.map((v) => drumRow(v)) }
+  const base = { id, name, color, muted: false, solo: false, volume: 0.8, resolution: '16n' as const, lengthBars: 1, notes: [], sends: defaultSends() }
+  return kind === 'synth' ? { ...base, kind, synth: defaultSynth() } : { ...base, kind, rows: DEFAULT_KIT.map((v) => drumRow(v)) }
 }
 
 export function createEmptyProject(): Project {
   const synth = createTrack('synth', 'Synth 1', 0, 'track-1')
-  return { version: PROJECT_VERSION, name: 'Untitled', bpm: 120, swing: 0, tracks: [synth], keysTrackId: synth.id }
+  return { version: PROJECT_VERSION, name: 'Untitled', bpm: 120, swing: 0, tracks: [synth], keysTrackId: synth.id, fx: defaultFx() }
 }

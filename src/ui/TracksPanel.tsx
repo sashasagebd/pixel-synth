@@ -90,6 +90,7 @@ export function TracksPanel() {
             onlyTrack={tracks.length === 1}
             onReorder={(e) => startReorder(e, t.id)}
             onOpen={() => openTrackWindow('sequencer', t.id)}
+            onOpenSound={() => openTrackWindow('sound', t.id)}
           />
         ))}
       </div>
@@ -103,9 +104,10 @@ type RowProps = {
   onlyTrack: boolean
   onReorder: (e: ReactPointerEvent) => void
   onOpen: () => void
+  onOpenSound: () => void
 }
 
-function TrackRow({ track: t, isKeys, onlyTrack, onReorder, onOpen }: RowProps) {
+function TrackRow({ track: t, isKeys, onlyTrack, onReorder, onOpen, onOpenSound }: RowProps) {
   const { engine } = useApp()
   const [renaming, setRenaming] = useState(false)
   const [picking, setPicking] = useState(false)
@@ -168,6 +170,9 @@ function TrackRow({ track: t, isKeys, onlyTrack, onReorder, onOpen }: RowProps) 
       </button>
       <button className="seq-btn" title="Open sequencer" onClick={onOpen}>
         SEQ
+      </button>
+      <button className="seq-btn" title="Open sound settings" onClick={onOpenSound}>
+        SND
       </button>
       <button
         className={`seq-btn trk-delete${confirmDelete ? ' confirm' : ''}`}
