@@ -8,3 +8,17 @@ A second synth engine alongside the v1 subtractive one. One oscillator modulates
 
 - **Why not v1:** it needs its own controls (operator ratios, modulation index, per-operator envelopes) and presets, roughly doubling the synth work.
 - **How it fits:** the synth sits behind the `SynthEngine` interface in `src/audio/synth.ts`, so an FM engine can be added as another implementation. Tracks would need to store which engine they use, and the project format would need a version bump.
+
+## Overlapping windows
+
+Free-floating windows that can stack on top of each other, in addition to the v1 tiling grid.
+
+- **Why not v1:** needs z-order, focus handling, and a way to find windows hidden behind others. Tiling covers the main need with less code.
+- **How it fits:** the window model already stores position and size, so a floating mode could be added per window.
+
+## Multiple keyboard windows
+
+Several on-screen keyboards, each playing its own track.
+
+- **Why not v1:** needs a per-keyboard track setting and a rule for which track the MIDI keyboard plays. v1 has one keyboard that plays the selected track.
+- **How it fits:** the keyboard would become a track window like the sequencer.

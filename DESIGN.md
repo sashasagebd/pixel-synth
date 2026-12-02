@@ -71,7 +71,7 @@ A browser-based music tool that sits between a live performance instrument and a
 - **MIDI:** Web MIDI API. Requires a secure context (HTTPS), which Cloudflare Pages provides.
 - **Audio input:** Browser media-device APIs, routed into the Web Audio graph.
 - **State:** Project state kept in one model that both the UI and the audio engine read from. The audio engine is the source of truth for playback timing.
-- **Persistence:** IndexedDB for imported samples. Projects are saved as export files, not in the browser.
+- **Persistence:** IndexedDB for imported samples. Projects are saved as export files, not in the browser. UI preferences (window layout, palette, font) are kept in localStorage; they are not part of the project file.
 - **Hosting:** Cloudflare Pages with the project's own domain.
 
 ## Browser support
@@ -89,15 +89,49 @@ A browser-based music tool that sits between a live performance instrument and a
 ## Visual style
 
 - Blocky, pixel-art look: hard edges, a limited color palette, and chunky controls.
-- Use a single pixel-friendly font or bitmap-style font for labels.
+- Pixel or bitmap-style fonts only, each used at a size that keeps its pixels crisp.
 - Keep sprites, icons, and meters on a pixel grid so they stay crisp at any size.
-- Note: the palette and font are not chosen yet.
+- **User-selectable palette and font** (a v1 feature, in the Settings window). The app ships one default pair plus a set of alternatives. Palettes are CSS variables. Alternative fonts are lazy-loaded only when selected, so they cost nothing until used.
+- All colors come from palette variables. Components never hard-code colors, so every palette, including the light one, works everywhere.
+- The default palette and font are not chosen yet (see Open questions).
+
+## Interface: windows and layout
+
+The interface is a set of windows that the user arranges.
+
+- **Workspace and dock.** The main area is a tiling grid. A sidebar dock holds windows that are not on the grid. Windows are dragged from the dock onto the grid and back.
+- **Tiling, not overlapping.** Windows snap to the grid (8px steps) and never overlap. Moving or resizing a window pushes or refuses rather than stacking.
+- **Resizable.** Each window type declares a minimum size. Contents adapt to the size instead of stretching: the keyboard shows more octaves when wider, meters and step grids redraw at the new size.
+- **Window types.**
+  - *Track windows* (sequencer, synth editor, drum track) can be opened more than once. Each has a track picker in its title bar and shows the track's name and color.
+  - *Global windows* (keyboard, settings, MIDI devices, master meter) open once.
+- **Keyboard.** One keyboard window in v1. It and the MIDI keyboard play the selected track.
+- **Limits.** At most 12 open windows on the grid.
+- **Deleted tracks.** Windows showing a deleted track switch to another track, or close if no tracks are left.
+- **Persistence.** The layout is saved to localStorage and restored on load. Saved windows that point at missing tracks are handled as above.
+- **Performance.** Dragging and resizing are UI-only and never touch the audio thread. Animated windows (playheads, meters) share one `requestAnimationFrame` loop and draw to canvas.
+- **No layout library.** Built in-house with pointer events and CSS grid. Target: under 5 KB gzipped.
 
 ## Milestones
 
-1. Synth playable from the on-screen keyboard, with a level meter.
+1. ✅ Synth playable from the on-screen keyboard, with a level meter.
 2. USB MIDI input.
-3. Single-track step sequencer with selectable resolution.
+   - `src/midi/` module: request Web MIDI access, list inputs, listen to all or one chosen input.
+   - Note on/off with velocity to the synth. Treat note-on with velocity 0 as note-off.
+   - Sustain pedal (CC 64).
+   - Handle devices plugged in or removed while the app is open.
+   - Device picker and an activity light in the header (moves into the MIDI devices window in 2.5).
+   - Clear message when Web MIDI is unavailable or permission is denied.
+   - Dev-only latency readout (`AudioContext.baseLatency` and `outputLatency`).
+   - *Done when:* a USB MIDI keyboard plays the synth with velocity and sustain, survives unplug and replug, and the on-screen keyboard lights up the held keys.
+2.5. Window system.
+   - Tiling grid workspace and sidebar dock, with drag in and out, resize, and minimum sizes per window type.
+   - Window model: `{ id, type, trackId?, x, y, w, h }`. Track windows can open more than once, global windows once. Cap of 12.
+   - Layout saved to and restored from localStorage.
+   - Existing UI moved into windows: Keyboard, Master meter, MIDI devices.
+   - Settings window with the palette and font picker as a real feature: lazy-loaded fonts, choice saved.
+   - *Done when:* a user can drag windows between dock and grid, resize them, reload and get the same layout, and change palette and font from Settings. Added size stays under 10 KB gzipped, not counting optional fonts.
+3. Single-track step sequencer with selectable resolution, built as a track window.
 4. Multi-track project with synth and drum tracks, track cap of 16.
 5. Sample import with IndexedDB storage.
 6. Audio input routed through the effects chain.
@@ -116,5 +150,5 @@ A user can build a loop with synth and drum tracks on the sequencer, export it, 
 - **License.** Not decided. Options: MIT, GPL-3.0, or proprietary.
 - **Project name.** Working title only.
 - **Browser support beyond Chromium.** Revisit before any broader release.
-- **Pixel-art palette and font.** Not chosen. Eight candidates of each can be compared in the dev-only style picker (`npm run dev`, ←/→ palette, ↑/↓ font). Decide before Milestone 3.
+- **Default palette and font.** Not chosen. Eight candidates of each can be compared in the dev-only style picker (`npm run dev`, ←/→ palette, ↑/↓ font). The picker becomes the Settings window in Milestone 2.5. Decide the default, and which alternatives ship, before Milestone 2.5 is done.
 - **Bundle-size budget.** Not set. Choose a target once the stack is in place.
