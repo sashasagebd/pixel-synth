@@ -31,7 +31,7 @@ A browser-based music tool that sits between a live performance instrument and a
 ## Feature scope (v1)
 
 ### Instrument
-- One synth engine to start. See Open questions for the depth decision.
+- One subtractive synth engine with a filter envelope, followed by an effects chain: delay, reverb, distortion. The same chain processes live audio input.
 - On-screen keyboard for playing notes.
 - USB MIDI keyboard input via the Web MIDI API.
 
@@ -110,7 +110,7 @@ A user can build a loop with synth and drum tracks on the sequencer, export it, 
 
 ## Open questions
 
-- **Synth depth.** Options: basic subtractive only; subtractive plus a small effects chain (delay, reverb, distortion); FM or wavetable. Recommendation: subtractive plus a small effects chain, with the code structured so a second engine can be added later.
+- ~~**Synth depth.**~~ Resolved 2026-12-02: subtractive synth with a filter envelope, plus an effects chain (delay, reverb, distortion) shared with live audio input. FM engine moved to [FUTURE_IDEAS.md](FUTURE_IDEAS.md).
 - ~~**Scope tension.**~~ Resolved 2026-12-02: MIDI input, live audio input, sample import with IndexedDB, and zip export/import are all must-haves for v1.
 - **Latency target.** Not set. Measure first.
 - **License.** Not decided. Options: MIT, GPL-3.0, or proprietary.
