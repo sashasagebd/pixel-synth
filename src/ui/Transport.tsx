@@ -1,0 +1,96 @@
+import { useEffect, useRef, useState } from 'react'
+import { useApp } from '../app/context'
+import { BEATS_PER_BAR, MAX_BPM, MIN_BPM, PPQ } from '../state/project'
+import { projectStore, useProject } from '../state/projectStore'
+import { onFrame } from './frameLoop'
+
+const isTextField = (el: EventTarget | null) =>
+  el instanceof HTMLElement && (el.isContentEditable || ['INPUT', 'SELECT', 'TEXTAREA'].includes(el.tagName))
+
+/** Play/stop, tempo and position, in the header. Space toggles play/stop. */
+export function Transport() {
+  const { playing, play, stop, position } = useApp()
+  const bpm = useProject((p) => p.bpm)
+  const [bpmText, setBpmText] = useState<string | null>(null) // while typing
+  const posRef = useRef<HTMLSpanElement>(null)
+
+  const toggle = () => (playing ? stop() : void play())
+
+  // Space anywhere (except while typing) toggles play/stop. Its keyup is
+  // swallowed too, so a focused button isn't also clicked.
+  const toggleRef = useRef(toggle)
+  useEffect(() => {
+    toggleRef.current = toggle
+  })
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => {
+      if (e.code !== 'Space' || e.repeat || isTextField(e.target)) return
+      e.preventDefault()
+      toggleRef.current()
+    }
+    const up = (e: KeyboardEvent) => e.code === 'Space' && !isTextField(e.target) && e.preventDefault()
+    window.addEventListener('keydown', down)
+    window.addEventListener('keyup', up)
+    return () => {
+      window.removeEventListener('keydown', down)
+      window.removeEventListener('keyup', up)
+    }
+  }, [])
+
+  // Position as BAR.BEAT, updated per frame without re-rendering.
+  useEffect(() => {
+    if (!playing) {
+      if (posRef.current) posRef.current.textContent = '1.1'
+      return
+    }
+    return onFrame(() => {
+      const beats = Math.floor(position() / PPQ)
+      const text = `${Math.floor(beats / BEATS_PER_BAR) + 1}.${(beats % BEATS_PER_BAR) + 1}`
+      if (posRef.current && posRef.current.textContent !== text) posRef.current.textContent = text
+    })
+  }, [playing, position])
+
+  const commitBpm = (text: string) => {
+    const v = Math.round(Number(text))
+    if (Number.isFinite(v) && v > 0) {
+      projectStore.set((p) => ({ ...p, bpm: Math.max(MIN_BPM, Math.min(MAX_BPM, v)) }))
+    }
+    setBpmText(null)
+  }
+
+  return (
+    <div className="transport">
+      <button
+        className={`px-button transport-play${playing ? ' playing' : ''}`}
+        onClick={toggle}
+        aria-label={playing ? 'Stop (Space)' : 'Play (Space)'}
+        title={playing ? 'Stop (Space)' : 'Play (Space)'}
+      >
+        {playing ? '■ STOP' : '▶ PLAY'}
+      </button>
+      <label className="transport-bpm">
+        BPM
+        <input
+          className="px-input"
+          type="number"
+          min={MIN_BPM}
+          max={MAX_BPM}
+          value={bpmText ?? bpm}
+          onChange={(e) => setBpmText(e.target.value)}
+          onBlur={(e) => commitBpm(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
+            if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+              // Step live while playing, so tempo can be nudged by ear.
+              e.preventDefault()
+              commitBpm(String(bpm + (e.key === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? 10 : 1)))
+            }
+          }}
+        />
+      </label>
+      <span className="transport-pos" aria-label="Position (bar.beat)">
+        <span ref={posRef}>1.1</span>
+      </span>
+    </div>
+  )
+}

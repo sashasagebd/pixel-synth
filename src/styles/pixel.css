@@ -208,3 +208,45 @@ h1 {
   padding: calc(var(--px) * 2);
   background: var(--px-bg);
 }
+
+.px-input {
+  font: inherit;
+  color: var(--px-fg);
+  background: var(--px-bg);
+  border: var(--px) solid var(--px-fg);
+  padding: 0 var(--px);
+  width: 5ch;
+  -moz-appearance: textfield;
+}
+.px-input::-webkit-inner-spin-button,
+.px-input::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+/* Transport (header) */
+.transport {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--px) * 4);
+  margin-left: calc(var(--px) * 6);
+}
+.transport-play {
+  min-width: 10ch;
+}
+.transport-play.playing {
+  background: var(--px-accent-2);
+}
+.transport-bpm {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--px) * 2);
+  color: var(--px-dim);
+}
+.transport-pos {
+  min-width: 5ch;
+  padding: 0 calc(var(--px) * 2);
+  color: var(--px-green);
+  background: var(--px-bg);
+  border: var(--px) solid var(--px-shadow);
+}

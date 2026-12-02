@@ -7,7 +7,10 @@
  * 16th triplets (16).
  */
 export const PPQ = 96
+export const BEATS_PER_BAR = 4 // 4/4 only for now
+export const BAR_TICKS = PPQ * BEATS_PER_BAR
 export const MAX_TRACKS = 16
+export const MAX_BARS = 4
 export const PROJECT_VERSION = 1
 
 export type StepResolution = '8n' | '16n' | '8t' | '16t'
@@ -33,6 +36,7 @@ type TrackBase = {
   muted: boolean
   volume: number // 0..1
   resolution: StepResolution
+  lengthBars: number // 1..MAX_BARS; the track loops at this length
   notes: NoteEvent[]
 }
 
@@ -50,8 +54,15 @@ export type Project = {
   version: typeof PROJECT_VERSION
   name: string
   bpm: number
-  lengthTicks: number
+  swing: number // 0..1: how far every second 16th is delayed, up to half a 16th
   tracks: Track[]
+}
+
+export const MIN_BPM = 40
+export const MAX_BPM = 240
+
+export function trackLengthTicks(track: Track): number {
+  return track.lengthBars * BAR_TICKS
 }
 
 export function createEmptyProject(): Project {
@@ -59,7 +70,18 @@ export function createEmptyProject(): Project {
     version: PROJECT_VERSION,
     name: 'Untitled',
     bpm: 120,
-    lengthTicks: PPQ * 4, // one bar of 4/4
-    tracks: [],
+    swing: 0,
+    tracks: [
+      {
+        kind: 'synth',
+        id: 'track-1',
+        name: 'Synth 1',
+        muted: false,
+        volume: 0.8,
+        resolution: '16n',
+        lengthBars: 1,
+        notes: [],
+      },
+    ],
   }
 }

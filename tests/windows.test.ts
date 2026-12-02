@@ -114,9 +114,11 @@ test('resizing respects the minimum size and pushes neighbours', () => {
   const kb = byType(l, 'keyboard')
   const tiny = resizeWindow(l, kb.id, { w: 1, h: 1 }, COLS)
   assert.deepEqual([byType(tiny, 'keyboard').w, byType(tiny, 'keyboard').h], [WINDOW_SPECS.keyboard.min.w, WINDOW_SPECS.keyboard.min.h])
-  const tall = resizeWindow(l, kb.id, { w: kb.w, h: 40 }, COLS)
+  // The sequencer sits above the keyboard: making it taller pushes the keyboard down.
+  const seq = byType(l, 'sequencer')
+  const tall = resizeWindow(l, seq.id, { w: seq.w, h: seq.h + 20 }, COLS)
   noOverlaps(tall)
-  assert.equal(byType(tall, 'midi').y, 40)
+  assert.equal(byType(tall, 'keyboard').y, seq.h + 20)
 })
 
 test('fitting to fewer columns pulls windows back inside, without overlaps', () => {

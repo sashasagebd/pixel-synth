@@ -1,7 +1,10 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AppContext, type AppState } from './app/context'
 import { AudioEngine } from './audio/engine'
+import { Scheduler } from './audio/scheduler'
 import { MidiInput, MidiUnavailableError } from './midi/midi'
+import { projectStore } from './state/projectStore'
+import { Transport } from './ui/Transport'
 import { WindowSystem } from './windows/WindowSystem'
 
 const BASE_NOTE = 48 // C3, for the dev-only computer keyboard
@@ -24,29 +27,69 @@ export function App() {
   const [midi, setMidi] = useState<MidiInput | null>(null)
   const [midiError, setMidiError] = useState<string | null>(null)
   const midiRef = useRef<MidiInput | null>(null)
+  const schedulerRef = useRef<Scheduler | null>(null)
+  const starting = useRef<Promise<AudioEngine> | null>(null)
+  const [playing, setPlaying] = useState(false)
 
-  const start = async () => {
-    if (engineRef.current) return
-    // Start both from the same click; MIDI failing must not block audio.
-    const midiRequest = MidiInput.request()
-    const created = await AudioEngine.create(devLatencyHint())
-    engineRef.current = created
-    setEngine(created)
-    try {
-      midiRef.current = await midiRequest
-      setMidi(midiRef.current)
-    } catch (err) {
-      setMidiError(err instanceof MidiUnavailableError ? err.message : `MIDI unavailable: ${String(err)}`)
-    }
-  }
+  /** Starts audio (and asks for MIDI). Must run from a user gesture. Safe to call repeatedly. */
+  const start = useCallback(() => {
+    starting.current ??= (async () => {
+      // Start both from the same click; MIDI failing must not block audio.
+      const midiRequest = MidiInput.request()
+      const created = await AudioEngine.create(devLatencyHint())
+      engineRef.current = created
+      schedulerRef.current = new Scheduler(
+        created.ctx,
+        projectStore.get,
+        (_track, note, time, duration) => created.synth.trigger(note.pitch, note.velocity, time, duration),
+        () => created.synth.stopTriggered(),
+      )
+      setEngine(created)
+      midiRequest.then(
+        (m) => {
+          midiRef.current = m
+          setMidi(m)
+        },
+        (err) => setMidiError(err instanceof MidiUnavailableError ? err.message : `MIDI unavailable: ${String(err)}`),
+      )
+      return created
+    })()
+    return starting.current
+  }, [])
 
   useEffect(
     () => () => {
+      schedulerRef.current?.dispose()
       midiRef.current?.dispose()
       void engineRef.current?.dispose()
     },
     [],
   )
+
+  const play = useCallback(async () => {
+    await start()
+    schedulerRef.current?.start()
+    setPlaying(true)
+  }, [start])
+
+  const stop = useCallback(() => {
+    schedulerRef.current?.stop()
+    setPlaying(false)
+  }, [])
+
+  const position = useCallback(() => schedulerRef.current?.position ?? 0, [])
+
+  // Dev-only handle for driving the app from automated browser checks.
+  useEffect(() => {
+    if (!import.meta.env.DEV) return
+    Object.assign(window, { __px: { projectStore, play, stop, engine: () => engineRef.current } })
+  }, [play, stop])
+
+  /** Short audition when a step is clicked in the sequencer. */
+  const preview = useCallback((pitch: number, velocity: number) => {
+    const e = engineRef.current
+    if (e && !schedulerRef.current?.isPlaying) e.synth.trigger(pitch, velocity, e.ctx.currentTime, 0.15)
+  }, [])
 
   const noteOn = useCallback((note: number, velocity?: number) => {
     engineRef.current?.synth.noteOn(note, velocity)
@@ -93,8 +136,8 @@ export function App() {
   }, [engine, noteOn, noteOff])
 
   const app = useMemo<AppState>(
-    () => ({ engine, midi, midiError, activeNotes, noteOn, noteOff }),
-    [engine, midi, midiError, activeNotes, noteOn, noteOff],
+    () => ({ engine, midi, midiError, activeNotes, noteOn, noteOff, playing, play, stop, position, preview }),
+    [engine, midi, midiError, activeNotes, noteOn, noteOff, playing, play, stop, position, preview],
   )
 
   return (
@@ -102,6 +145,7 @@ export function App() {
       <main className="app">
         <header className="app-header">
           <h1>PIXEL-SYNTH</h1>
+          <Transport />
           <span className="spacer" />
           {engine && LatencyReadout && (
             <Suspense>
@@ -109,7 +153,7 @@ export function App() {
             </Suspense>
           )}
           {!engine && (
-            <button className="px-button" onClick={start}>
+            <button className="px-button" onClick={() => void start()}>
               START AUDIO
             </button>
           )}

@@ -13,19 +13,19 @@ npm run lint
 npm test           # unit tests (Node test runner)
 ```
 
-In dev builds only, the computer keyboard plays notes: `A W S E D F T G Y H U J K` = C3 to C4.
+Space plays and stops. In dev builds only, the computer keyboard plays notes: `A W S E D F T G Y H U J K` = C3 to C4.
 
 ## Layout
 
 ```
 src/
-  audio/            engine (AudioContext, master bus), synth voices
+  audio/            engine (AudioContext, master bus), synth voices, look-ahead scheduler
     worklets/       AudioWorklet processors (audio thread)
-  state/project.ts  project model; timing in ticks (PPQ 96), not step indices
+  state/            project model (ticks, PPQ 96), pattern editing, project store
   app/              app-wide React context (engine, MIDI, notes)
   windows/          window system: grid logic (layout.ts, store.ts), dock + workspace, window contents
   theme/            palettes and fonts; applies and saves the user's choice
-  ui/               React components (keyboard, meters, MIDI status)
+  ui/               React components (keyboard, meters, MIDI status, transport, sequencer)
   midi/             Web MIDI input: device handling, message parsing
   dev/              dev-only helpers (computer keyboard, latency readout), stripped from production
   styles/pixel.css  base pixel-art styles and default theme

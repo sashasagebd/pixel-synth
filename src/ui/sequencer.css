@@ -1,0 +1,138 @@
+/* Step sequencer window. */
+
+.seq {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--px) * 2);
+  height: 100%;
+  user-select: none;
+}
+
+.seq-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(var(--px) * 3);
+}
+.seq-group {
+  display: flex;
+  align-items: center;
+  gap: var(--px);
+  color: var(--px-dim);
+}
+.seq-btn {
+  font: inherit;
+  color: var(--px-fg);
+  background: var(--px-bg);
+  border: var(--px) solid var(--px-bg);
+  padding: 0 var(--px);
+  cursor: pointer;
+}
+.seq-btn[aria-pressed='true'],
+.seq-btn[aria-selected='true'] {
+  color: var(--px-bg);
+  background: var(--px-accent);
+}
+.seq-btn.playing {
+  border-color: var(--px-green);
+}
+/* Notes exist beyond the visible octave in this direction. */
+.seq-btn.has-more {
+  border-color: var(--px-yellow);
+}
+.seq-oct-up,
+.seq-oct-down {
+  grid-column: 1;
+  padding: 0;
+}
+.seq-oct-up {
+  grid-row: 1;
+}
+.seq-oct-down {
+  grid-row: 3;
+}
+
+.seq-body {
+  flex: 1;
+  min-height: 0;
+  /* Octave buttons above and below the labels; labels and grid share the middle row. */
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: var(--px);
+}
+.seq-labels {
+  grid-column: 1;
+  grid-row: 2;
+  display: grid;
+  grid-template-rows: repeat(12, minmax(0, 1fr));
+  gap: 1px;
+  padding: 1px 0; /* matches the grid's border */
+  color: var(--px-dim);
+}
+.seq-labels span {
+  display: flex;
+  align-items: center;
+  min-height: 0;
+  overflow: hidden;
+  line-height: 1;
+  padding-right: var(--px);
+}
+.seq-labels .black {
+  color: var(--px-bg-2);
+  background: var(--px-dim);
+  padding-left: var(--px);
+}
+
+.seq-grid {
+  grid-column: 2;
+  grid-row: 2;
+  position: relative;
+  display: grid;
+  grid-template-rows: repeat(12, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--px-shadow);
+  border: 1px solid var(--px-shadow);
+  touch-action: none;
+}
+.seq-cell {
+  background: var(--px-bg);
+  cursor: pointer;
+}
+.seq-cell.black {
+  background: color-mix(in srgb, var(--px-bg) 75%, var(--px-shadow));
+}
+.seq-cell.beat {
+  box-shadow: inset 2px 0 0 var(--px-dim);
+}
+.seq-cell:hover {
+  outline: 2px solid var(--px-dim);
+  outline-offset: -2px;
+}
+
+/* Notes: brightness shows velocity. */
+.seq-cell.on.soft {
+  background: color-mix(in srgb, var(--px-accent) 45%, var(--px-bg));
+}
+.seq-cell.on.normal {
+  background: var(--px-accent);
+}
+.seq-cell.on.accent {
+  background: var(--px-accent);
+  box-shadow: inset 0 0 0 3px var(--px-fg);
+}
+/* A tie continues the note: same color, a notch at the top so it reads as joined. */
+.seq-cell.tie {
+  background: color-mix(in srgb, var(--px-accent) 70%, var(--px-bg));
+  box-shadow: inset 0 3px 0 var(--px-bg);
+}
+
+.seq-playhead {
+  display: none;
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--px-fg) 22%, transparent);
+  border-left: 2px solid var(--px-fg);
+}

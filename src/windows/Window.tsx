@@ -5,6 +5,8 @@ import { WINDOW_SPECS } from './types'
 
 type Props = {
   win: Win
+  /** Shown after the window type, e.g. the track name. */
+  subtitle?: string
   /** In an edge panel instead of on the grid: sized by the panel, no resize grip. */
   inPanel?: boolean
   /** Being dragged or resized. */
@@ -34,7 +36,7 @@ function placement(win: Win, inPanel: boolean): CSSProperties {
 }
 
 export function Window(props: Props) {
-  const { win, inPanel = false, active, placeholder, onDragStart, onResizeStart, onPark, onClose, children } = props
+  const { win, subtitle, inPanel = false, active, placeholder, onDragStart, onResizeStart, onPark, onClose, children } = props
   const spec = WINDOW_SPECS[win.type]
   const style = placement(win, inPanel)
   const cls = `win${inPanel ? ' win-in-panel' : ''}${active ? ' win-active' : ''}`
@@ -56,7 +58,10 @@ export function Window(props: Props) {
         }}
       >
         <span className="win-tag">{spec.tag}</span>
-        <span className="win-name">{spec.title}</span>
+        <span className="win-name">
+          {spec.title}
+          {subtitle && `: ${subtitle}`}
+        </span>
         <button className="win-btn win-btn-park" title="Park in dock" aria-label={`Park ${spec.title}`} onClick={onPark}>
           _
         </button>

@@ -8,6 +8,8 @@ import { FONTS, PALETTES } from '../theme/themes'
 import { Keyboard } from '../ui/Keyboard'
 import { Meter } from '../ui/Meter'
 import { MidiStatus } from '../ui/MidiStatus'
+import { Sequencer } from '../ui/Sequencer'
+import { projectStore } from '../state/projectStore'
 import type { WindowType } from './types'
 
 const MIN_WHITE_KEY_PX = 22
@@ -103,7 +105,14 @@ function SettingsBody() {
   )
 }
 
-const BODIES: Record<WindowType, () => React.ReactNode> = {
+function SequencerBody({ trackId }: { trackId?: string }) {
+  // Until tracks can be picked per window (Milestone 4), use the first track.
+  const id = trackId ?? projectStore.get().tracks[0]?.id
+  return id ? <Sequencer trackId={id} /> : <p className="hint">No tracks yet.</p>
+}
+
+const BODIES: Record<WindowType, (props: { trackId?: string }) => React.ReactNode> = {
+  sequencer: SequencerBody,
   keyboard: KeyboardBody,
   meter: MeterBody,
   midi: MidiBody,
@@ -111,7 +120,7 @@ const BODIES: Record<WindowType, () => React.ReactNode> = {
 }
 
 /** Memoized so dragging and resizing windows doesn't re-render their contents. */
-export const WindowBody = memo(function WindowBody({ type }: { type: WindowType }) {
+export const WindowBody = memo(function WindowBody({ type, trackId }: { type: WindowType; trackId?: string }) {
   const Body = BODIES[type]
-  return <Body />
+  return <Body trackId={trackId} />
 })

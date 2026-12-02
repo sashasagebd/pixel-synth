@@ -10,6 +10,14 @@ export type AppState = {
   activeNotes: ReadonlySet<number>
   noteOn: (note: number, velocity?: number) => void
   noteOff: (note: number) => void
+  /** Transport */
+  playing: boolean
+  play: () => Promise<void>
+  stop: () => void
+  /** Playback position in ticks (absolute, unlooped). Read it per frame; it doesn't re-render. */
+  position: () => number
+  /** Plays a short note to audition a sequencer step (ignored while playing). */
+  preview: (pitch: number, velocity: number) => void
 }
 
 export const AppContext = createContext<AppState | null>(null)

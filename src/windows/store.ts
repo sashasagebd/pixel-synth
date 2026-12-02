@@ -173,12 +173,19 @@ export function defaultLayout(): Layout {
     area,
     order: 0,
   })
+  const seq = WINDOW_SPECS.sequencer.size
   const kb = WINDOW_SPECS.keyboard.size
   return {
     version: 2,
     dockCollapsed: false,
     panels: { left: 0, right: 0, bottom: 0 },
-    windows: [at('keyboard', 0, 0), at('meter', kb.w, 0), at('midi', 0, kb.h), at('settings', 0, 0, 'parked')],
+    windows: [
+      at('sequencer', 0, 0),
+      at('meter', seq.w, 0),
+      at('keyboard', 0, seq.h),
+      at('midi', kb.w, seq.h),
+      at('settings', 0, 0, 'parked'),
+    ],
   }
 }
 

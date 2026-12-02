@@ -5,6 +5,10 @@
 export interface SynthEngine {
   noteOn(note: number, velocity?: number, time?: number): void
   noteOff(note: number, time?: number): void
+  /** Plays a note of known length at an exact time (sequencer). Independent of live notes. */
+  trigger(note: number, velocity: number, time: number, duration: number): void
+  /** Silences sequenced notes, including ones booked for the near future. */
+  stopTriggered(): void
   /** While on, note-offs are deferred until the pedal is released. */
   setSustain(on: boolean): void
   allNotesOff(): void
@@ -43,6 +47,7 @@ export class SubtractiveSynth implements SynthEngine {
   private voices = new Map<number, Voice>()
   private sustainOn = false
   private sustained = new Set<number>()
+  private triggered = new Set<Voice>()
   private readonly ctx: BaseAudioContext
   private readonly out: AudioNode
 
@@ -63,16 +68,26 @@ export class SubtractiveSynth implements SynthEngine {
       }
     }
 
+    this.voices.set(note, this.createVoice(note, velocity, time))
+  }
+
+  trigger(note: number, velocity: number, time: number, duration: number) {
+    const v = this.createVoice(note, velocity, time)
+    this.triggered.add(v)
+    this.releaseVoice(v, time + duration)
+    v.osc.addEventListener('ended', () => this.triggered.delete(v))
+  }
+
+  stopTriggered() {
+    const now = this.ctx.currentTime
+    for (const v of this.triggered) this.releaseVoice(v, now, 0.01)
+    this.triggered.clear()
+  }
+
+  private createVoice(note: number, velocity: number, time: number): Voice {
     const p = this.params
-    const osc = new OscillatorNode(this.ctx, {
-      type: p.wave,
-      frequency: midiToHz(note),
-    })
-    const filter = new BiquadFilterNode(this.ctx, {
-      type: 'lowpass',
-      frequency: p.cutoff,
-      Q: p.resonance,
-    })
+    const osc = new OscillatorNode(this.ctx, { type: p.wave, frequency: midiToHz(note) })
+    const filter = new BiquadFilterNode(this.ctx, { type: 'lowpass', frequency: p.cutoff, Q: p.resonance })
     const amp = new GainNode(this.ctx, { gain: 0 })
 
     const peak = 0.3 * velocity
@@ -82,7 +97,16 @@ export class SubtractiveSynth implements SynthEngine {
 
     osc.connect(filter).connect(amp).connect(this.out)
     osc.start(time)
-    this.voices.set(note, { osc, amp, filter })
+    osc.addEventListener('ended', () => amp.disconnect())
+    return { osc, amp, filter }
+  }
+
+  /** Fades a voice out from `time`, which may be in the future. */
+  private releaseVoice(v: Voice, time: number, release = this.params.release) {
+    // Holds whatever the envelope will be at `time`, even if that's later.
+    v.amp.gain.cancelAndHoldAtTime(time)
+    v.amp.gain.setTargetAtTime(0, time, release / 3)
+    v.osc.stop(time + release * 2)
   }
 
   noteOff(note: number, time = this.ctx.currentTime) {
@@ -104,12 +128,7 @@ export class SubtractiveSynth implements SynthEngine {
     const v = this.voices.get(note)
     if (!v) return
     this.voices.delete(note)
-    const { release } = this.params
-    v.amp.gain.cancelScheduledValues(time)
-    v.amp.gain.setValueAtTime(v.amp.gain.value, time)
-    v.amp.gain.setTargetAtTime(0, time, release / 3)
-    v.osc.stop(time + release * 2)
-    v.osc.onended = () => v.amp.disconnect()
+    this.releaseVoice(v, time)
   }
 
   allNotesOff() {

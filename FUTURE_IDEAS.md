@@ -36,3 +36,17 @@ When the dock gets cluttered, show windows as icons that expand into a full wind
 
 - **Why not v1:** the v1 dock has at most a handful of window types plus parked windows, and already collapses to a strip of tags.
 - **How it fits:** the collapsed dock already shows each entry as a 3-letter tag; this would add a hover or click preview that pops the window out over the workspace.
+
+## Slide / glide steps
+
+A step option that glides the pitch into the next note, for acid-style basslines.
+
+- **Why not v1:** needs a monophonic synth mode with portamento, which is a separate chunk of synth work.
+- **How it fits:** a `slide` flag on notes; the scheduler would tell a mono voice to ramp its frequency instead of retriggering.
+
+## Odd pattern lengths (polymeter)
+
+Patterns of any step count (5, 7, 13 steps) that drift against each other, instead of whole bars.
+
+- **Why not v1:** whole-bar lengths (1 to 4) cover most music and keep the UI simple.
+- **How it fits:** each track already loops at its own length in the scheduler; this would allow lengths that aren't multiples of a bar.

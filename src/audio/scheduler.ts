@@ -1,0 +1,142 @@
+/**
+ * Look-ahead scheduler. A timer (in a worker, so background tabs don't
+ * throttle it) wakes every ~25 ms and books every note due in the next
+ * ~100 ms on the audio clock, which is sample-accurate. Timer jitter doesn't
+ * matter because notes are booked ahead with exact times.
+ *
+ * The project is read on every pump, so edits, tempo and swing changes are
+ * picked up live. Each track loops at its own length.
+ */
+
+import { PPQ, type NoteEvent, type Project, type Track, trackLengthTicks } from '../state/project.ts'
+
+const LOOKAHEAD_S = 0.1
+const TIMER_MS = 25
+const START_DELAY_S = 0.05
+
+export type DueNote = { track: Track; note: NoteEvent; tick: number }
+
+/**
+ * Every note that starts in [from, to), across loop repeats. `tick` is the
+ * absolute (unlooped) tick of that repeat. Muted tracks and notes past a
+ * track's current length are skipped.
+ */
+export function notesInRange(project: Project, from: number, to: number): DueNote[] {
+  const due: DueNote[] = []
+  for (const track of project.tracks) {
+    if (track.muted) continue
+    const len = trackLengthTicks(track)
+    for (const note of track.notes) {
+      if (note.startTick >= len) continue
+      let tick = note.startTick + Math.ceil((from - note.startTick) / len) * len
+      for (; tick < to; tick += len) due.push({ track, note, tick })
+    }
+  }
+  return due.sort((a, b) => a.tick - b.tick)
+}
+
+/** Swing: every second 16th is delayed by up to half a 16th. Other ticks are unchanged. */
+export function swingTick(tick: number, swing: number): number {
+  const sixteenth = PPQ / 4
+  return tick % (sixteenth * 2) === sixteenth ? tick + swing * (sixteenth / 2) : tick
+}
+
+export const secondsPerTick = (bpm: number) => 60 / bpm / PPQ
+
+/**
+ * Maps ticks to audio-clock seconds from an anchor (a tick that happened at a
+ * known time). Changing tempo re-anchors at the current position, so the
+ * beat continues smoothly instead of jumping.
+ */
+export class Clock {
+  anchorTick = 0
+  anchorTime = 0
+  bpm = 120
+
+  timeOf(tick: number): number {
+    return this.anchorTime + (tick - this.anchorTick) * secondsPerTick(this.bpm)
+  }
+
+  tickAt(time: number): number {
+    return this.anchorTick + (time - this.anchorTime) / secondsPerTick(this.bpm)
+  }
+
+  setBpm(bpm: number, now: number) {
+    this.anchorTick = this.tickAt(now)
+    this.anchorTime = now
+    this.bpm = bpm
+  }
+}
+
+// The timer runs in a worker because main-thread timers are throttled to
+// once a second in background tabs.
+const TIMER_WORKER = `let id;onmessage=e=>{clearInterval(id);if(e.data>0)id=setInterval(()=>postMessage(0),e.data)}`
+
+export type PlayNote = (track: Track, note: NoteEvent, time: number, duration: number) => void
+
+export class Scheduler {
+  private readonly clock = new Clock()
+  private readonly worker: Worker
+  private nextTick = 0
+  private playing = false
+  private readonly ctx: BaseAudioContext
+  private readonly getProject: () => Project
+  private readonly play: PlayNote
+  private readonly onStop: () => void
+
+  constructor(ctx: BaseAudioContext, getProject: () => Project, play: PlayNote, onStop: () => void) {
+    this.ctx = ctx
+    this.getProject = getProject
+    this.play = play
+    this.onStop = onStop
+    this.worker = new Worker(URL.createObjectURL(new Blob([TIMER_WORKER], { type: 'text/javascript' })))
+    this.worker.onmessage = () => this.pump()
+  }
+
+  get isPlaying(): boolean {
+    return this.playing
+  }
+
+  /** Current position in ticks (absolute, unlooped), for the playhead. */
+  get position(): number {
+    return this.playing ? Math.max(0, this.clock.tickAt(this.ctx.currentTime)) : 0
+  }
+
+  start() {
+    if (this.playing) return
+    this.clock.bpm = this.getProject().bpm
+    this.clock.anchorTick = 0
+    this.clock.anchorTime = this.ctx.currentTime + START_DELAY_S
+    this.nextTick = 0
+    this.playing = true
+    this.worker.postMessage(TIMER_MS)
+    this.pump()
+  }
+
+  stop() {
+    if (!this.playing) return
+    this.playing = false
+    this.worker.postMessage(0)
+    this.onStop() // silence notes already booked ahead
+  }
+
+  dispose() {
+    this.stop()
+    this.worker.terminate()
+  }
+
+  private pump() {
+    if (!this.playing) return
+    const project = this.getProject()
+    const now = this.ctx.currentTime
+    if (project.bpm !== this.clock.bpm) this.clock.setBpm(project.bpm, Math.max(now, this.clock.anchorTime))
+
+    const to = Math.floor(this.clock.tickAt(now + LOOKAHEAD_S))
+    if (to <= this.nextTick) return
+    const spt = secondsPerTick(this.clock.bpm)
+    for (const { track, note, tick } of notesInRange(project, this.nextTick, to)) {
+      this.play(track, note, this.clock.timeOf(swingTick(tick, project.swing)), note.durationTicks * spt)
+    }
+    this.nextTick = to
+  }
+}

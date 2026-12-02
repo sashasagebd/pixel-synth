@@ -4,7 +4,7 @@ Status: draft from initial interview. Open questions are listed at the end.
 
 ## Summary
 
-A browser-based music tool that sits between a live performance instrument and a compact multi-track sequencer. Built with React, Vite, and TypeScript, using the Web Audio API (via Tone.js where it helps). Hosted as a static site on Cloudflare Pages.
+A browser-based music tool that sits between a live performance instrument and a compact multi-track sequencer. Built with React, Vite, and TypeScript, using the Web Audio API directly. Hosted as a static site on Cloudflare Pages.
 
 ## Guiding principles
 
@@ -67,7 +67,7 @@ A browser-based music tool that sits between a live performance instrument and a
 ## Technical approach
 
 - **Stack:** React, Vite, TypeScript.
-- **Audio:** Web Audio API, with an AudioWorklet for audio processing off the main thread. Tone.js for musical scheduling and built-in instruments, where it saves time.
+- **Audio:** Web Audio API, with an AudioWorklet for audio processing off the main thread. Musical scheduling uses our own look-ahead scheduler (Tone.js was measured and rejected for size; see Milestone 3).
 - **MIDI:** Web MIDI API. Requires a secure context (HTTPS), which Cloudflare Pages provides.
 - **Audio input:** Browser media-device APIs, routed into the Web Audio graph.
 - **State:** Project state kept in one model that both the UI and the audio engine read from. The audio engine is the source of truth for playback timing.
@@ -137,7 +137,14 @@ The interface is a set of windows that the user arranges.
    - Existing UI moved into windows: Keyboard, Master meter, MIDI devices.
    - Settings window with the palette and font picker as a real feature: lazy-loaded fonts, choice saved.
    - *Done when:* a user can drag windows between dock and grid, resize them, reload and get the same layout, and change palette and font from Settings. Added size stays under 10 KB gzipped, not counting optional fonts.
-3. Single-track step sequencer with selectable resolution, built as a track window.
+3. Single-track step sequencer with selectable resolution, built as a track window. *Built 2026-12-02, awaiting hands-on testing.* Decided 2026-12-02:
+   - **Steps** hold on/off, velocity (soft, normal, accent) and tie (a note can span several steps). Stored as tick-based notes (start, length, velocity), so the grid is only a view.
+   - **Pitch entry:** a row per note, one octave visible with octave up/down; chords allowed. Drum tracks (Milestone 4) reuse the same grid with one row per drum sound.
+   - **Pattern length:** 1 to 4 bars per track, shown one bar at a time with bar tabs. Each track loops at its own length.
+   - **Resolution** per track: 8th, 16th, 8th-triplet, 16th-triplet.
+   - **Transport** in the header: play/stop, tempo (BPM), position. Space toggles play/stop. Play also starts audio if needed.
+   - **Scheduler:** our own look-ahead scheduler (timer in a small worker, notes booked ~100 ms ahead on the audio clock), with tempo changes during playback, swing support, and per-track loop lengths. Tone.js was measured and rejected: about 70 KB gzipped even for its scheduler alone (the app was 80 KB), and about 60 ms extra startup on a fast laptop, versus under 1 KB and about 6 ms for a prototype of our own.
+   - *Done when:* a pattern with chords, ties and accents loops in time at any tempo, tempo changes while playing don't jump the beat, and the playhead follows along.
 4. Multi-track project with synth and drum tracks, track cap of 16.
 5. Sample import with IndexedDB storage.
 6. Audio input routed through the effects chain.

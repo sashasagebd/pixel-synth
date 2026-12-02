@@ -5,6 +5,7 @@
  */
 
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { useProject } from '../state/projectStore'
 import { onFrame } from '../ui/frameLoop'
 import { WindowBody } from './bodies'
 import { CELL, bottom } from './layout'
@@ -83,6 +84,11 @@ function insertionIndex(panel: HTMLElement, side: PanelSide, x: number, y: numbe
 export function WindowSystem() {
   const [layout, setLayout] = useState(loadLayout)
   const [preview, setPreview] = useState<Preview | null>(null)
+  const tracks = useProject((p) => p.tracks)
+  const trackName = (w: Win) => {
+    if (!WINDOW_SPECS[w.type].multi) return undefined
+    return (tracks.find((t) => t.id === w.trackId) ?? tracks[0])?.name
+  }
   const layoutRef = useRef(layout)
   const mainRef = useRef<HTMLDivElement>(null)
   const workspaceRef = useRef<HTMLDivElement>(null)
@@ -260,6 +266,7 @@ export function WindowSystem() {
       <Window
         key={w.id}
         win={w}
+        subtitle={trackName(w)}
         inPanel={inPanel}
         active={preview?.activeId === w.id}
         onDragStart={(e) => {
@@ -273,7 +280,7 @@ export function WindowSystem() {
         onPark={() => commit(parkWindow(layout, w.id))}
         onClose={() => commit(closeWindow(layout, w.id))}
       >
-        <WindowBody type={w.type} />
+        <WindowBody type={w.type} trackId={w.trackId} />
       </Window>
     )
   }
