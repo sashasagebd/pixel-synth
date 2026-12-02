@@ -22,3 +22,10 @@ Several on-screen keyboards, each playing its own track.
 
 - **Why not v1:** needs a per-keyboard track setting and a rule for which track the MIDI keyboard plays. v1 has one keyboard that plays the selected track.
 - **How it fits:** the keyboard would become a track window like the sequencer.
+
+## Hold / latch mode
+
+A toggle that keeps notes sounding after the keys are released, until they are pressed again or the toggle is turned off. Useful for drones and pads, and for playing over a held chord without a sustain pedal.
+
+- **Why not v1:** not needed for the core loop-building flow. Came up while testing MIDI unplug behavior (2026-12-02).
+- **How it fits:** the synth already defers note-offs for the sustain pedal (`setSustain` in `src/audio/synth.ts`). A latch mode is a variant of that: a toggle in the keyboard window, plus a rule that pressing a latched note again releases it.

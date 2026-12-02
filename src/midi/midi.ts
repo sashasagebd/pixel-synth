@@ -120,18 +120,26 @@ export class MidiInput {
 
   /** Listen to the inputs that should be active; drop the rest. */
   private reattach() {
+    const wanted = new Set(
+      [...this.access.inputs.values()].filter(
+        (i) => i.state === 'connected' && (this.selected === ALL_INPUTS || i.id === this.selected),
+      ),
+    )
+
+    // Check what we're attached to, not just what's listed: Chrome removes
+    // unplugged ports from `inputs` instead of marking them disconnected.
     let lostActiveInput = false
-    for (const input of this.access.inputs.values()) {
-      const want =
-        input.state === 'connected' && (this.selected === ALL_INPUTS || input.id === this.selected)
-      if (want && !this.attached.has(input)) {
-        input.onmidimessage = this.onMessage // also opens the port
-        this.attached.add(input)
-      } else if (!want && this.attached.has(input)) {
-        input.onmidimessage = null
-        this.attached.delete(input)
-        lostActiveInput ||= input.state !== 'connected'
-      }
+    for (const input of this.attached) {
+      if (wanted.has(input)) continue
+      input.onmidimessage = null
+      this.attached.delete(input)
+      const stillListed = [...this.access.inputs.values()].includes(input)
+      lostActiveInput ||= !stillListed || input.state !== 'connected'
+    }
+    for (const input of wanted) {
+      if (this.attached.has(input)) continue
+      input.onmidimessage = this.onMessage // also opens the port
+      this.attached.add(input)
     }
     // An unplugged device can't send its note-offs, so release everything.
     if (lostActiveInput) this.emit({ type: 'allnotesoff' })

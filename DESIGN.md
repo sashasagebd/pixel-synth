@@ -119,7 +119,7 @@ The interface is a set of windows that the user arranges.
 ## Milestones
 
 1. ✅ Synth playable from the on-screen keyboard, with a level meter.
-2. USB MIDI input.
+2. ✅ USB MIDI input. Tested 2026-12-02 with a USB keyboard, except the sustain pedal (no pedal available; it is implemented and should be checked when one is).
    - `src/midi/` module: request Web MIDI access, list inputs, listen to all or one chosen input.
    - Note on/off with velocity to the synth. Treat note-on with velocity 0 as note-off.
    - Sustain pedal (CC 64).

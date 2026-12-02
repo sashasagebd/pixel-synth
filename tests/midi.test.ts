@@ -54,7 +54,17 @@ async function setup(...names: string[]) {
     inputs.get(id)!.state = 'disconnected'
     access.onstatechange?.()
   }
-  return { midi, inputs, events, send, unplug }
+  // Chrome drops unplugged ports from `inputs` entirely.
+  const unplugAndRemove = (id: string) => {
+    inputs.get(id)!.state = 'disconnected'
+    inputs.delete(id)
+    access.onstatechange?.()
+  }
+  const replug = (id: string) => {
+    inputs.set(id, { id, name: id, state: 'connected', onmidimessage: null })
+    access.onstatechange?.()
+  }
+  return { midi, inputs, events, send, unplug, unplugAndRemove, replug }
 }
 
 test('listens to all connected inputs by default', async () => {
@@ -81,6 +91,23 @@ test('unplugging an active input releases all notes and updates the list', async
   unplug('A')
   assert.deepEqual(events, [{ type: 'allnotesoff' }])
   assert.deepEqual(lists, [['B']])
+})
+
+test('unplugging releases notes even when the port leaves the input list (Chrome)', async () => {
+  const { midi, events, unplugAndRemove } = await setup('A', 'B')
+  const lists: string[][] = []
+  midi.subscribeDevices((d) => lists.push(d.map((x) => x.name)))
+  unplugAndRemove('A')
+  assert.deepEqual(events, [{ type: 'allnotesoff' }])
+  assert.deepEqual(lists, [['B']])
+})
+
+test('a replugged device plays again', async () => {
+  const { events, send, unplugAndRemove, replug } = await setup('A')
+  unplugAndRemove('A')
+  replug('A')
+  send('A', 0x90, 60, 127)
+  assert.deepEqual(events, [{ type: 'allnotesoff' }, { type: 'noteon', note: 60, velocity: 1 }])
 })
 
 test('reports a clear error when Web MIDI is missing', async () => {
