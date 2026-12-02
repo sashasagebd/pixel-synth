@@ -1,0 +1,56 @@
+import meterWorkletUrl from './worklets/meter.worklet.ts?worker&url'
+import { SubtractiveSynth } from './synth'
+
+export type MeterReading = { peak: number; rms: number }
+type MeterListener = (reading: MeterReading) => void
+
+/**
+ * Owns the AudioContext and the master bus. The engine is the source of truth
+ * for playback timing; UI code reads from it but never drives the audio clock.
+ */
+export class AudioEngine {
+  readonly ctx: AudioContext
+  readonly master: GainNode
+  readonly synth: SubtractiveSynth
+  private meterNode: AudioWorkletNode | null = null
+  private meterListeners = new Set<MeterListener>()
+
+  private constructor(ctx: AudioContext) {
+    this.ctx = ctx
+    this.master = new GainNode(ctx, { gain: 0.8 })
+    this.master.connect(ctx.destination)
+    this.synth = new SubtractiveSynth(ctx, this.master)
+  }
+
+  /** Must be called from a user gesture (browser autoplay policy). */
+  static async create(): Promise<AudioEngine> {
+    const ctx = new AudioContext({ latencyHint: 'interactive' })
+    const engine = new AudioEngine(ctx)
+    await engine.initMeter()
+    await ctx.resume()
+    return engine
+  }
+
+  private async initMeter() {
+    await this.ctx.audioWorklet.addModule(meterWorkletUrl)
+    const node = new AudioWorkletNode(this.ctx, 'meter', {
+      numberOfOutputs: 0,
+    })
+    node.port.onmessage = (e: MessageEvent<MeterReading>) => {
+      for (const l of this.meterListeners) l(e.data)
+    }
+    this.master.connect(node)
+    this.meterNode = node
+  }
+
+  onMasterMeter(listener: MeterListener): () => void {
+    this.meterListeners.add(listener)
+    return () => this.meterListeners.delete(listener)
+  }
+
+  async dispose() {
+    this.meterNode?.disconnect()
+    this.meterListeners.clear()
+    await this.ctx.close()
+  }
+}
