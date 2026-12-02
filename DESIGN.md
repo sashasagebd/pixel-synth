@@ -71,7 +71,7 @@ A browser-based music tool that sits between a live performance instrument and a
 - **MIDI:** Web MIDI API. Requires a secure context (HTTPS), which Cloudflare Pages provides.
 - **Audio input:** Browser media-device APIs, routed into the Web Audio graph.
 - **State:** Project state kept in one model that both the UI and the audio engine read from. The audio engine is the source of truth for playback timing.
-- **Persistence:** IndexedDB for imported samples. Projects are saved as export files, not in the browser. UI preferences (window layout, palette, font) are kept in localStorage; they are not part of the project file.
+- **Persistence:** IndexedDB for imported samples. The current project autosaves to localStorage (added 2026-12-02 as a stopgap before export exists; kept afterwards so a reload never loses work). Export files remain the way to save copies and share. UI preferences (window layout, palette, font) are kept in localStorage separately; they are not part of the project file.
 - **Hosting:** Cloudflare Pages with the project's own domain.
 
 ## Browser support
