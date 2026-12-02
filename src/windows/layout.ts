@@ -15,31 +15,44 @@ export function bottom(rects: readonly Rect[]): number {
   return rects.reduce((m, r) => Math.max(m, r.y + r.h), 0)
 }
 
+/** The highest y (scanning down from `from`) where `item` overlaps nothing in `placed`. */
+function dropY(item: Rect, placed: readonly Rect[], from = 0): number {
+  let y = from
+  for (;;) {
+    const hits = placed.filter((p) => collides({ ...item, y }, p))
+    if (hits.length === 0) return y
+    y = bottom(hits) // nothing between here and there can fit
+  }
+}
+
+/** Gravity: each item, in order of its y, moves to the highest free spot. */
+function gravity<T extends Rect & { id: string }>(items: readonly T[], placed: T[] = []): T[] {
+  const order = [...items].sort((a, b) => a.y - b.y || a.x - b.x)
+  for (const item of order) placed.push({ ...item, y: dropY(item, placed) })
+  return placed
+}
+
 /**
- * Applies gravity: each item, in order of its y, moves to the highest spot
- * that doesn't overlap items already placed. `priority` wins ties at the same
- * y, which is how a dragged window claims its spot ahead of the others.
+ * Settles the grid with gravity, so windows float up to fill gaps.
+ *
+ * `priority` is the window being dragged or resized, and it always wins: it is
+ * placed exactly where it was dropped, anything it overlaps is pushed below
+ * it, and only then does everything (it included) float up. Because the
+ * dragged window never yields, small pointer movements can't make two windows
+ * flip back and forth.
+ *
  * Returns items in their original order.
  */
 export function compact<T extends Rect & { id: string }>(items: readonly T[], priority?: string): T[] {
-  const order = [...items].sort((a, b) => {
-    if (a.y !== b.y) return a.y - b.y
-    if (a.id === priority) return -1
-    if (b.id === priority) return 1
-    return a.x - b.x
-  })
-
-  const placed: T[] = []
-  for (const item of order) {
-    let y = 0
-    for (;;) {
-      const hits = placed.filter((p) => collides({ ...item, y }, p))
-      if (hits.length === 0) break
-      y = bottom(hits) // nothing between here and there can fit
-    }
-    placed.push({ ...item, y })
+  const pinned = items.find((i) => i.id === priority)
+  let placed: T[]
+  if (pinned) {
+    const others = gravity(items.filter((i) => i !== pinned), [{ ...pinned, y: Math.max(0, pinned.y) }])
+    // Second pass closes the gaps left once the pinned window floats up too.
+    placed = gravity(others)
+  } else {
+    placed = gravity(items)
   }
-
   const byId = new Map(placed.map((p) => [p.id, p]))
   return items.map((i) => byId.get(i.id)!)
 }

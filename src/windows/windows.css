@@ -19,7 +19,8 @@
   border-right: var(--px) solid var(--px-shadow);
 }
 .dock.collapsed {
-  width: 56px;
+  width: auto;
+  padding: var(--px);
 }
 .dock.park-hint {
   outline: var(--px) solid var(--px-accent);
@@ -67,11 +68,6 @@
 .dock-hint {
   margin: 0;
   color: var(--px-dim);
-}
-.dock.collapsed h2,
-.dock.collapsed .dock-label,
-.dock.collapsed .dock-hint {
-  display: none;
 }
 
 /* --- Workspace --- */
@@ -162,6 +158,12 @@
   min-height: 0;
   overflow: auto;
   padding: calc(var(--px) * 2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .win {
+    transition: none;
+  }
 }
 
 /* Narrow windows: the tag is enough to tell them apart. */

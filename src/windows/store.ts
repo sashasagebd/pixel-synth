@@ -87,6 +87,22 @@ export function closeWindow(l: Layout, id: string): Layout {
   return { ...l, windows: settle(l.windows.filter((w) => w.id !== id)) }
 }
 
+/**
+ * Pulls windows back inside the grid's columns, e.g. after the browser window
+ * gets narrower. Returns the same layout if nothing had to move.
+ */
+export function fitToColumns(l: Layout, cols: number): Layout {
+  let changed = false
+  const windows = l.windows.map((w) => {
+    if (w.parked) return w
+    const rect = clampRect(w, cols, WINDOW_SPECS[w.type].min)
+    if (rect.x === w.x && rect.w === w.w) return w
+    changed = true
+    return { ...w, ...rect }
+  })
+  return changed ? { ...l, windows: settle(windows) } : l
+}
+
 export function defaultLayout(): Layout {
   const at = (type: WindowType, x: number, y: number, parked = false): Win => ({
     id: newId(),

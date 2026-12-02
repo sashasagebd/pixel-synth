@@ -11,6 +11,7 @@ import { CELL, bottom } from './layout'
 import {
   canOpen,
   closeWindow,
+  fitToColumns,
   type Layout,
   moveWindow,
   newId,
@@ -72,7 +73,28 @@ export function WindowSystem() {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(layout))
   }, [layout])
 
-  const cols = () => Math.max(1, Math.floor((workspaceRef.current?.clientWidth ?? 0) / CELL))
+  /** Columns that fit in the workspace's visible width (excludes padding and scrollbar). */
+  const cols = () => {
+    const ws = workspaceRef.current
+    if (!ws) return 1
+    const css = getComputedStyle(ws)
+    const inner = ws.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight)
+    return Math.max(1, Math.floor(inner / CELL))
+  }
+
+  // Keep windows inside the workspace when it gets narrower (and fix saved
+  // layouts from a wider screen).
+  useEffect(() => {
+    const ws = workspaceRef.current
+    if (!ws) return
+    const ro = new ResizeObserver(() => {
+      const next = fitToColumns(layoutRef.current, cols())
+      if (next !== layoutRef.current) commit(next)
+    })
+    ro.observe(ws)
+    return () => ro.disconnect()
+    // Mount-only: reads current state through refs.
+  }, [])
 
   /** Works out what the layout would be if the drag ended now. */
   const resolve = (d: Drag, final: boolean): Preview => {
@@ -187,43 +209,46 @@ export function WindowSystem() {
         >
           {collapsed ? '>>' : '<< DOCK'}
         </button>
+        {!collapsed && (
+          <>
+            <h2>OPEN</h2>
+            {WINDOW_TYPES.map((type) => {
+              const refusal = canOpen(layout, type)
+              const spec = WINDOW_SPECS[type]
+              return (
+                <button
+                  key={type}
+                  className="dock-item"
+                  aria-disabled={refusal !== null}
+                  title={refusal ? `${spec.title}: ${REFUSAL_TEXT[refusal]}` : `Drag or click to open ${spec.title}`}
+                  onPointerDown={(e) => !refusal && begin(e, { kind: 'new', type })}
+                  onClick={() => !refusal && clicked() && commit(openWindow(layout, type, nextSpot(layout), cols()))}
+                >
+                  <span className="dock-tag">{spec.tag}</span>
+                  <span className="dock-label">{spec.title}</span>
+                </button>
+              )
+            })}
 
-        <h2>OPEN</h2>
-        {WINDOW_TYPES.map((type) => {
-          const refusal = canOpen(layout, type)
-          const spec = WINDOW_SPECS[type]
-          return (
-            <button
-              key={type}
-              className="dock-item"
-              aria-disabled={refusal !== null}
-              title={refusal ? `${spec.title}: ${REFUSAL_TEXT[refusal]}` : `Drag or click to open ${spec.title}`}
-              onPointerDown={(e) => !refusal && begin(e, { kind: 'new', type })}
-              onClick={() => !refusal && clicked() && commit(openWindow(layout, type, nextSpot(layout), cols()))}
-            >
-              <span className="dock-tag">{spec.tag}</span>
-              <span className="dock-label">{spec.title}</span>
-            </button>
-          )
-        })}
-
-        <h2>PARKED</h2>
-        {parked.map((w) => {
-          const spec = WINDOW_SPECS[w.type]
-          return (
-            <button
-              key={w.id}
-              className="dock-item"
-              title={`Drag or click to restore ${spec.title}`}
-              onPointerDown={(e) => begin(e, { kind: 'move', id: w.id, offX: CELL * 2, offY: CELL })}
-              onClick={() => clicked() && commit(moveWindow(layout, w.id, nextSpot(layout), cols()))}
-            >
-              <span className="dock-tag">{spec.tag}</span>
-              <span className="dock-label">{spec.title}</span>
-            </button>
-          )
-        })}
-        {parked.length === 0 && <p className="dock-hint">Drag a window here to park it.</p>}
+            <h2>PARKED</h2>
+            {parked.map((w) => {
+              const spec = WINDOW_SPECS[w.type]
+              return (
+                <button
+                  key={w.id}
+                  className="dock-item"
+                  title={`Drag or click to restore ${spec.title}`}
+                  onPointerDown={(e) => begin(e, { kind: 'move', id: w.id, offX: CELL * 2, offY: CELL })}
+                  onClick={() => clicked() && commit(moveWindow(layout, w.id, nextSpot(layout), cols()))}
+                >
+                  <span className="dock-tag">{spec.tag}</span>
+                  <span className="dock-label">{spec.title}</span>
+                </button>
+              )
+            })}
+            {parked.length === 0 && <p className="dock-hint">Drag a window here to park it.</p>}
+          </>
+        )}
       </nav>
 
       <div ref={workspaceRef} className="workspace">

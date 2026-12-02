@@ -5,6 +5,7 @@ import {
   canOpen,
   closeWindow,
   defaultLayout,
+  fitToColumns,
   type Layout,
   moveWindow,
   openWindow,
@@ -34,6 +35,25 @@ test('compact floats items up into gaps', () => {
 test('compact: the priority item wins a tie and pushes the other down', () => {
   const out = compact([r('a', 0, 0, 10, 4), r('b', 0, 0, 10, 4)], 'b')
   assert.deepEqual(pos(out), { a: [0, 4], b: [0, 0] })
+})
+
+test('compact: a dragged item overlapping another always lands on top (no flip-flop)', () => {
+  // 'a' is 22 tall; drag 'b' (10 tall) anywhere that overlaps it.
+  for (let y = 0; y < 22; y++) {
+    const out = compact([r('a', 0, 0, 30, 22), r('b', 5, y, 20, 10)], 'b')
+    assert.deepEqual(pos(out), { a: [0, 10], b: [5, 0] }, `dragged to y=${y}`)
+  }
+})
+
+test('compact: dragging past the bottom of another window puts it below', () => {
+  const out = compact([r('a', 0, 0, 30, 22), r('b', 5, 22, 20, 10)], 'b')
+  assert.deepEqual(pos(out), { a: [0, 0], b: [5, 22] })
+})
+
+test('compact: the dragged item can move down past a window it started above', () => {
+  // b starts on top of a; it must reach a's height before a can slide above it.
+  assert.deepEqual(pos(compact([r('b', 0, 12, 30, 10), r('a', 0, 10, 30, 22)], 'b')), { b: [0, 0], a: [0, 10] })
+  assert.deepEqual(pos(compact([r('b', 0, 22, 30, 10), r('a', 0, 10, 30, 22)], 'b')), { b: [0, 22], a: [0, 0] })
 })
 
 test('compact keeps side-by-side items side by side', () => {
@@ -119,6 +139,14 @@ test('the grid cap blocks restoring a parked window', () => {
     ],
   }
   assert.equal(moveWindow(full, 's', { x: 0, y: 0 }, COLS), full)
+})
+
+test('fitting to fewer columns pulls windows back inside, without overlaps', () => {
+  const l = defaultLayout() // keyboard 0..72, meter 72..84
+  const narrow = fitToColumns(l, 80)
+  for (const w of narrow.windows.filter((w) => !w.parked)) assert.ok(w.x + w.w <= 80, `${w.type} past the edge`)
+  noOverlaps(narrow)
+  assert.equal(fitToColumns(l, 200), l) // nothing to do: same object back
 })
 
 // --- Loading saved layouts ---

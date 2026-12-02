@@ -63,7 +63,9 @@ h1 {
 /* App shell: fixed header, then dock + workspace filling the rest. */
 .app {
   display: grid;
-  grid-template-rows: auto 1fr;
+  grid-template-rows: auto minmax(0, 1fr);
+  /* Content must never widen the app past the screen; the workspace scrolls instead. */
+  grid-template-columns: minmax(0, 1fr);
   height: 100vh;
 }
 
