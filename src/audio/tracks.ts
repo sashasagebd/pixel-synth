@@ -113,6 +113,8 @@ class DrumInstrument implements Instrument {
   private readonly bank: SampleBank
   /** The last sample hit per row, so the next hit can cut it off. */
   private readonly lastHit = new Map<string, { src: AudioBufferSourceNode; gain: GainNode }>()
+  /** Every sample hit still playing (or booked), so Stop can silence them. */
+  private readonly active = new Set<{ src: AudioBufferSourceNode; gain: GainNode }>()
 
   constructor(ctx: BaseAudioContext, out: AudioNode, kit: DrumTrack, bank: SampleBank) {
     this.ctx = ctx
@@ -147,11 +149,13 @@ class DrumInstrument implements Instrument {
     const src = new AudioBufferSourceNode(this.ctx, { buffer, playbackRate: rate })
     src.connect(gain).connect(this.out)
     src.start(time, offset, duration)
+    const hit = { src, gain }
     src.onended = () => {
       gain.disconnect()
+      this.active.delete(hit)
       if (this.lastHit.get(row.id)?.src === src) this.lastHit.delete(row.id)
     }
-    const hit = { src, gain }
+    this.active.add(hit)
     this.lastHit.set(row.id, hit)
     if (gate !== undefined && gate < duration / rate) this.fadeOut(hit, time + gate)
   }
@@ -166,7 +170,13 @@ class DrumInstrument implements Instrument {
   }
   setSustain() {}
   allNotesOff() {}
-  stopTriggered() {}
+  /** Transport stop: fade out every sample hit, including ones booked a moment ahead. */
+  stopTriggered() {
+    const now = this.ctx.currentTime
+    for (const hit of this.active) this.fadeOut(hit, now)
+    this.active.clear()
+    this.lastHit.clear()
+  }
 }
 
 type Slot = { kind: Track['kind']; channel: Channel; instrument: Instrument }

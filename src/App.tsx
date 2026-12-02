@@ -98,6 +98,7 @@ export function App() {
 
   const stop = useCallback(() => {
     schedulerRef.current?.stop()
+    engineRef.current?.stopPreview() // Stop means silence, previews included
     setPlaying(false)
   }, [])
 
