@@ -1,6 +1,7 @@
 /**
- * Snap-grid geometry. Windows sit on a grid of CELL-pixel cells and float up
- * to fill gaps ("gravity"). Pure functions, no DOM.
+ * Snap-grid geometry. Windows sit on a grid of CELL-pixel cells and stay
+ * where they are put; only overlaps get pushed out of the way. Pure
+ * functions, no DOM.
  */
 
 export const CELL = 8 // px
@@ -15,8 +16,8 @@ export function bottom(rects: readonly Rect[]): number {
   return rects.reduce((m, r) => Math.max(m, r.y + r.h), 0)
 }
 
-/** The highest y (scanning down from `from`) where `item` overlaps nothing in `placed`. */
-function dropY(item: Rect, placed: readonly Rect[], from = 0): number {
+/** The first y at or below `from` where `item` overlaps nothing in `placed`. */
+function dropY(item: Rect, placed: readonly Rect[], from: number): number {
   let y = from
   for (;;) {
     const hits = placed.filter((p) => collides({ ...item, y }, p))
@@ -25,36 +26,35 @@ function dropY(item: Rect, placed: readonly Rect[], from = 0): number {
   }
 }
 
-/** Gravity: each item, in order of its y, moves to the highest free spot. */
-function gravity<T extends Rect & { id: string }>(items: readonly T[], placed: T[] = []): T[] {
-  const order = [...items].sort((a, b) => a.y - b.y || a.x - b.x)
-  for (const item of order) placed.push({ ...item, y: dropY(item, placed) })
-  return placed
-}
-
 /**
- * Settles the grid with gravity, so windows float up to fill gaps.
+ * Removes overlaps by pushing windows down. Nothing moves unless it overlaps.
  *
- * `priority` is the window being dragged or resized, and it always wins: it is
- * placed exactly where it was dropped, anything it overlaps is pushed below
- * it, and only then does everything (it included) float up. Because the
- * dragged window never yields, small pointer movements can't make two windows
+ * `priority` is the window being dragged or resized, and it always wins: it
+ * stays exactly where it was dropped and whatever it overlaps moves below it.
+ * Because it never yields, small pointer movements can't make two windows
  * flip back and forth.
  *
  * Returns items in their original order.
  */
-export function compact<T extends Rect & { id: string }>(items: readonly T[], priority?: string): T[] {
+export function resolveOverlaps<T extends Rect & { id: string }>(items: readonly T[], priority?: string): T[] {
   const pinned = items.find((i) => i.id === priority)
-  let placed: T[]
-  if (pinned) {
-    const others = gravity(items.filter((i) => i !== pinned), [{ ...pinned, y: Math.max(0, pinned.y) }])
-    // Second pass closes the gaps left once the pinned window floats up too.
-    placed = gravity(others)
-  } else {
-    placed = gravity(items)
-  }
+  const placed: T[] = pinned ? [{ ...pinned, y: Math.max(0, pinned.y) }] : []
+  const rest = items.filter((i) => i !== pinned).sort((a, b) => a.y - b.y || a.x - b.x)
+  for (const item of rest) placed.push({ ...item, y: dropY(item, placed, Math.max(0, item.y)) })
   const byId = new Map(placed.map((p) => [p.id, p]))
   return items.map((i) => byId.get(i.id)!)
+}
+
+/** First free w×h spot, scanning rows top to bottom, then left to right. */
+export function findFreeSpot(rects: readonly Rect[], w: number, h: number, cols: number): { x: number; y: number } {
+  const maxX = Math.max(0, cols - w)
+  const end = bottom(rects)
+  for (let y = 0; y < end; y++) {
+    for (let x = 0; x <= maxX; x++) {
+      if (!rects.some((r) => collides({ x, y, w, h }, r))) return { x, y }
+    }
+  }
+  return { x: 0, y: end }
 }
 
 /** Keeps a rect inside the grid's columns and at or above its minimum size. */

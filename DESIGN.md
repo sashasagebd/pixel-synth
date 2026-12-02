@@ -103,15 +103,16 @@ A browser-based music tool that sits between a live performance instrument and a
 
 The interface is a set of windows that the user arranges.
 
-- **App shell.** Fills the browser window with no page scroll, like a desktop app. A fixed header on top; below it the dock on the left and the workspace on the right. Only the workspace scrolls (both directions), and it auto-scrolls while dragging near its edges.
+- **App shell.** Fills the browser window with no page scroll, like a desktop app. A fixed header on top; below it the dock on the left and the workspace on the right. Only the workspace grid scrolls (both directions), and it auto-scrolls while dragging near or past its edges. A dragged window keeps following the pointer anywhere outside the dock, held inside the workspace's edges.
 - **Dock.** On the left, collapsible to a narrow strip of 3-letter tags. Two sections: *Open* lists every window type (drag one out, or click, to open it; greyed out with a reason when it can't be opened), and *Parked* holds windows dragged off the workspace (drag or click to restore).
-- **Tiling, not overlapping.** Windows snap to an 8px grid and never overlap. Windows float up to fill gaps. Moving or resizing a window pushes the windows it lands on downward.
+- **Free placement, not overlapping.** Windows snap to an 8px grid, stay where they are dropped (gaps allowed), and never overlap. The window being dragged or resized always wins: windows it lands on are pushed down, cascading if needed. (Changed 2026-12-02 from "windows float up", which made it impossible to keep a window low on the screen.)
+- **Edge panels.** Left, right and bottom panels hold any number of windows (including none; an empty panel is hidden). While dragging, three targets (< > v) appear at the edges: drop on one to dock there, or drop into an open panel to insert between its windows. Side panels stack windows top to bottom, the bottom panel lays them side by side, sharing space in proportion to each window's usual size. The bottom panel spans the full width under the side panels. Panel thickness is set by dragging its inner edge. Dragging a window from a panel back to the grid restores its previous grid size. Panels stay visible while the grid scrolls.
 - **Resizable.** Each window type declares a minimum size. Contents adapt to the size instead of stretching: the keyboard shows more octaves when wider, meters and step grids redraw at the new size.
 - **Window types.**
   - *Track windows* (sequencer, synth editor, drum track) can be opened more than once. Each has a track picker in its title bar and shows the track's name and color.
   - *Global windows* (keyboard, settings, MIDI devices, master meter) open once.
 - **Keyboard.** One keyboard window in v1. It and the MIDI keyboard play the selected track.
-- **Limits.** At most 12 open windows on the grid.
+- **Limits.** At most 12 open windows, grid and panels together. Parked windows don't count.
 - **Deleted tracks.** Windows showing a deleted track switch to another track, or close if no tracks are left.
 - **Persistence.** The layout is saved to localStorage and restored on load. Saved windows that point at missing tracks are handled as above.
 - **Performance.** Dragging and resizing are UI-only and never touch the audio thread. Animated windows (playheads, meters) share one `requestAnimationFrame` loop and draw to canvas.
@@ -130,7 +131,7 @@ The interface is a set of windows that the user arranges.
    - Dev-only latency readout (`AudioContext.baseLatency` and `outputLatency`).
    - *Done when:* a USB MIDI keyboard plays the synth with velocity and sustain, survives unplug and replug, and the on-screen keyboard lights up the held keys.
 2.5. Window system. *Built 2026-12-02, awaiting hands-on testing.*
-   - Tiling grid workspace and sidebar dock, with drag in and out, resize, and minimum sizes per window type.
+   - Free-placement grid workspace, edge panels (left, right, bottom), and sidebar dock, with drag in and out, resize, and minimum sizes per window type.
    - Window model: `{ id, type, trackId?, x, y, w, h }`. Track windows can open more than once, global windows once. Cap of 12.
    - Layout saved to and restored from localStorage.
    - Existing UI moved into windows: Keyboard, Master meter, MIDI devices.

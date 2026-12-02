@@ -1,4 +1,5 @@
-/* Window system: dock on the left, scrolling tiling workspace on the right. */
+/* Window system: dock on the left; to its right the workspace (scrolling
+   free-placement grid) framed by optional left, right and bottom panels. */
 
 .ws-root {
   display: flex;
@@ -70,13 +71,119 @@
   color: var(--px-dim);
 }
 
-/* --- Workspace --- */
+/* --- Workspace and edge panels --- */
 
-.workspace {
+.ws-main {
+  position: relative;
   flex: 1;
   min-width: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+
+.workspace {
+  grid-column: 2;
+  grid-row: 1;
   overflow: auto;
   padding: calc(var(--px) * 2);
+}
+
+.edge-panel {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  background: var(--px-bg);
+}
+.panel-left {
+  grid-column: 1;
+  grid-row: 1;
+  border-right: var(--px) solid var(--px-shadow);
+}
+.panel-right {
+  grid-column: 3;
+  grid-row: 1;
+  border-left: var(--px) solid var(--px-shadow);
+}
+.panel-bottom {
+  grid-column: 1 / 4;
+  grid-row: 2;
+  border-top: var(--px) solid var(--px-shadow);
+}
+.edge-panel.drop-hint {
+  outline: var(--px) solid var(--px-accent);
+  outline-offset: calc(var(--px) * -1);
+}
+.edge-panel-inner {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--px) * 2);
+  height: 100%;
+  padding: calc(var(--px) * 2) calc(var(--px) * 3) calc(var(--px) * 3) calc(var(--px) * 2);
+  overflow: auto;
+}
+.panel-bottom .edge-panel-inner {
+  flex-direction: row;
+}
+
+/* Drag handle on each panel's inner edge. */
+.panel-split {
+  position: absolute;
+  z-index: 3;
+}
+.panel-left .panel-split,
+.panel-right .panel-split {
+  top: 0;
+  bottom: 0;
+  width: calc(var(--px) * 2);
+  cursor: ew-resize;
+}
+.panel-left .panel-split {
+  right: calc(var(--px) * -2);
+}
+.panel-right .panel-split {
+  left: calc(var(--px) * -2);
+}
+.panel-bottom .panel-split {
+  left: 0;
+  right: 0;
+  top: calc(var(--px) * -2);
+  height: calc(var(--px) * 2);
+  cursor: ns-resize;
+}
+.panel-split:hover {
+  background: var(--px-accent);
+}
+
+/* Drop targets for docking, shown while dragging a window. */
+.dock-pad {
+  position: absolute;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  width: calc(var(--px) * 10);
+  height: calc(var(--px) * 10);
+  color: var(--px-fg);
+  background: var(--px-bg-2);
+  border: var(--px) solid var(--px-fg);
+  box-shadow: var(--px) var(--px) 0 0 var(--px-shadow);
+  pointer-events: none; /* hit-testing is done by position */
+}
+.dock-pad.over {
+  color: var(--px-bg);
+  background: var(--px-accent);
+}
+.pad-left {
+  left: calc(var(--px) * 2);
+  top: calc(50% - var(--px) * 5);
+}
+.pad-right {
+  right: calc(var(--px) * 2);
+  top: calc(50% - var(--px) * 5);
+}
+.pad-bottom {
+  bottom: calc(var(--px) * 2);
+  left: calc(50% - var(--px) * 5);
 }
 .workspace-canvas {
   position: relative;
@@ -95,6 +202,10 @@
   border: var(--px) solid var(--px-fg);
   box-shadow: var(--px) var(--px) 0 0 var(--px-shadow);
   transition: left 60ms steps(2), top 60ms steps(2);
+}
+.win-in-panel {
+  position: relative;
+  transition: none;
 }
 .win-active {
   z-index: 2;

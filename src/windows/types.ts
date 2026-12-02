@@ -24,5 +24,5 @@ export const WINDOW_SPECS: Record<WindowType, WindowSpec> = {
 
 export const WINDOW_TYPES = Object.keys(WINDOW_SPECS) as WindowType[]
 
-/** Most windows allowed on the grid at once. Parked windows don't count. */
-export const MAX_GRID_WINDOWS = 12
+/** Most windows open at once, on the grid and in panels together. Parked windows don't count. */
+export const MAX_OPEN_WINDOWS = 12

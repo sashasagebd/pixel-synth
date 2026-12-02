@@ -1,64 +1,63 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { clampRect, collides, compact } from '../src/windows/layout.ts'
+import { clampRect, collides, findFreeSpot, resolveOverlaps } from '../src/windows/layout.ts'
 import {
   canOpen,
   closeWindow,
   defaultLayout,
+  dockWindow,
   fitToColumns,
   type Layout,
   moveWindow,
+  nextSpot,
+  openInPanel,
   openWindow,
+  panelWindows,
   parkWindow,
   parseLayout,
+  resizePanel,
   resizeWindow,
   type Win,
 } from '../src/windows/store.ts'
-import { MAX_GRID_WINDOWS, WINDOW_SPECS } from '../src/windows/types.ts'
+import { MAX_OPEN_WINDOWS, WINDOW_SPECS } from '../src/windows/types.ts'
 
 const r = (id: string, x: number, y: number, w: number, h: number) => ({ id, x, y, w, h })
 const pos = (items: { id: string; x: number; y: number }[]) =>
   Object.fromEntries(items.map((i) => [i.id, [i.x, i.y]]))
 
 function noOverlaps(l: Layout) {
-  const grid = l.windows.filter((w) => !w.parked)
+  const grid = l.windows.filter((w) => w.area === 'grid')
   for (const a of grid) for (const b of grid) if (a !== b) assert.ok(!collides(a, b), `${a.type} overlaps ${b.type}`)
 }
 
-// --- Grid geometry ---
+// --- Grid geometry: free placement ---
 
-test('compact floats items up into gaps', () => {
-  const out = compact([r('a', 0, 5, 10, 4), r('b', 0, 20, 10, 4), r('c', 20, 9, 5, 5)])
-  assert.deepEqual(pos(out), { a: [0, 0], b: [0, 4], c: [20, 0] })
+test('windows stay where they are; gaps are allowed', () => {
+  const out = resolveOverlaps([r('a', 0, 5, 10, 4), r('b', 50, 40, 10, 4)])
+  assert.deepEqual(pos(out), { a: [0, 5], b: [50, 40] })
 })
 
-test('compact: the priority item wins a tie and pushes the other down', () => {
-  const out = compact([r('a', 0, 0, 10, 4), r('b', 0, 0, 10, 4)], 'b')
-  assert.deepEqual(pos(out), { a: [0, 4], b: [0, 0] })
+test('overlaps are pushed down, and only as far as needed', () => {
+  const out = resolveOverlaps([r('a', 0, 0, 10, 4), r('b', 0, 2, 10, 4), r('c', 30, 2, 5, 5)])
+  assert.deepEqual(pos(out), { a: [0, 0], b: [0, 4], c: [30, 2] })
 })
 
-test('compact: a dragged item overlapping another always lands on top (no flip-flop)', () => {
-  // 'a' is 22 tall; drag 'b' (10 tall) anywhere that overlaps it.
+test('a dragged window overlapping another always wins (no flip-flop)', () => {
   for (let y = 0; y < 22; y++) {
-    const out = compact([r('a', 0, 0, 30, 22), r('b', 5, y, 20, 10)], 'b')
-    assert.deepEqual(pos(out), { a: [0, 10], b: [5, 0] }, `dragged to y=${y}`)
+    const out = resolveOverlaps([r('a', 0, 0, 30, 22), r('b', 5, y, 20, 10)], 'b')
+    assert.deepEqual(pos(out), { a: [0, y + 10], b: [5, y] }, `dragged to y=${y}`)
   }
 })
 
-test('compact: dragging past the bottom of another window puts it below', () => {
-  const out = compact([r('a', 0, 0, 30, 22), r('b', 5, 22, 20, 10)], 'b')
-  assert.deepEqual(pos(out), { a: [0, 0], b: [5, 22] })
+test('pushes cascade: a pushed window pushes the next one', () => {
+  const out = resolveOverlaps([r('drag', 0, 0, 10, 5), r('a', 0, 2, 10, 5), r('b', 0, 8, 10, 5)], 'drag')
+  assert.deepEqual(pos(out), { drag: [0, 0], a: [0, 5], b: [0, 10] })
 })
 
-test('compact: the dragged item can move down past a window it started above', () => {
-  // b starts on top of a; it must reach a's height before a can slide above it.
-  assert.deepEqual(pos(compact([r('b', 0, 12, 30, 10), r('a', 0, 10, 30, 22)], 'b')), { b: [0, 0], a: [0, 10] })
-  assert.deepEqual(pos(compact([r('b', 0, 22, 30, 10), r('a', 0, 10, 30, 22)], 'b')), { b: [0, 22], a: [0, 0] })
-})
-
-test('compact keeps side-by-side items side by side', () => {
-  const out = compact([r('a', 0, 3, 10, 10), r('b', 10, 7, 10, 10)])
-  assert.deepEqual(pos(out), { a: [0, 0], b: [10, 0] })
+test('findFreeSpot fills the first gap that fits', () => {
+  const rects = [r('a', 0, 0, 10, 10), r('b', 20, 0, 10, 10)]
+  assert.deepEqual(findFreeSpot(rects, 10, 5, 40), { x: 10, y: 0 })
+  assert.deepEqual(findFreeSpot(rects, 15, 5, 30), { x: 0, y: 10 })
 })
 
 test('clampRect enforces min size and keeps windows inside the columns', () => {
@@ -68,53 +67,46 @@ test('clampRect enforces min size and keeps windows inside the columns', () => {
 
 // --- Layout operations ---
 
-const COLS = 120
+const COLS = 140
 const byType = (l: Layout, t: Win['type']) => l.windows.find((w) => w.type === t)!
 
 test('default layout has no overlaps and parks settings', () => {
   const l = defaultLayout()
   noOverlaps(l)
-  assert.equal(byType(l, 'settings').parked, true)
+  assert.equal(byType(l, 'settings').area, 'parked')
 })
 
-test('single-instance types cannot be opened twice', () => {
+test('single-instance types cannot be opened twice (parked counts as open)', () => {
   const l = defaultLayout()
   assert.equal(canOpen(l, 'keyboard'), 'already-open')
   assert.equal(openWindow(l, 'keyboard', { x: 0, y: 0 }, COLS), l)
-  // Parked counts as open too: restore it instead of making a second one.
   assert.equal(canOpen(l, 'settings'), 'already-open')
 })
 
-test('closing a window frees its type to open again', () => {
+test('a window can sit in the lower right and stays there', () => {
   const l = defaultLayout()
-  const closed = closeWindow(l, byType(l, 'keyboard').id)
-  assert.equal(canOpen(closed, 'keyboard'), null)
-  const reopened = openWindow(closed, 'keyboard', { x: 0, y: 0 }, COLS)
-  noOverlaps(reopened)
-  assert.equal(byType(reopened, 'keyboard').y, 0)
+  const moved = moveWindow(l, byType(l, 'settings').id, { x: COLS - 52, y: 60 }, COLS)
+  assert.deepEqual([byType(moved, 'settings').x, byType(moved, 'settings').y], [COLS - 52, 60])
+  // Parking something else doesn't pull it up.
+  const after = parkWindow(moved, byType(moved, 'keyboard').id)
+  assert.equal(byType(after, 'settings').y, 60)
 })
 
 test('moving a window onto another pushes the other one down', () => {
   const l = defaultLayout()
-  const midi = byType(l, 'midi')
-  const moved = moveWindow(l, midi.id, { x: 0, y: 0 }, COLS)
+  const moved = moveWindow(l, byType(l, 'midi').id, { x: 0, y: 0 }, COLS)
   noOverlaps(moved)
   assert.equal(byType(moved, 'midi').y, 0)
-  assert.ok(byType(moved, 'keyboard').y >= midi.h)
+  assert.ok(byType(moved, 'keyboard').y >= WINDOW_SPECS.midi.size.h)
 })
 
-test('parking removes a window from the grid and the rest float up', () => {
+test('closing a window frees its type; reopening by click finds a free spot', () => {
   const l = defaultLayout()
-  const parked = parkWindow(l, byType(l, 'keyboard').id)
-  assert.equal(byType(parked, 'keyboard').parked, true)
-  assert.equal(byType(parked, 'midi').y, 0)
-})
-
-test('dragging a parked window onto the grid restores it', () => {
-  const l = defaultLayout()
-  const restored = moveWindow(l, byType(l, 'settings').id, { x: 90, y: 0 }, COLS)
-  assert.equal(byType(restored, 'settings').parked, false)
-  noOverlaps(restored)
+  const closed = closeWindow(l, byType(l, 'keyboard').id)
+  assert.equal(canOpen(closed, 'keyboard'), null)
+  const spot = nextSpot(closed, WINDOW_SPECS.keyboard.size, COLS)
+  const reopened = openWindow(closed, 'keyboard', spot, COLS)
+  noOverlaps(reopened)
 })
 
 test('resizing respects the minimum size and pushes neighbours', () => {
@@ -127,50 +119,115 @@ test('resizing respects the minimum size and pushes neighbours', () => {
   assert.equal(byType(tall, 'midi').y, 40)
 })
 
-test('the grid cap blocks restoring a parked window', () => {
+test('fitting to fewer columns pulls windows back inside, without overlaps', () => {
+  const l = defaultLayout()
+  const narrow = fitToColumns(l, 80)
+  for (const w of narrow.windows.filter((w) => w.area === 'grid')) assert.ok(w.x + w.w <= 80, `${w.type} past the edge`)
+  noOverlaps(narrow)
+  assert.equal(fitToColumns(l, 200), l)
+})
+
+// --- Edge panels ---
+
+test('docking a window into a panel sets its thickness from the window', () => {
+  const l = defaultLayout()
+  const docked = dockWindow(l, byType(l, 'keyboard').id, 'bottom', 0)
+  assert.equal(byType(docked, 'keyboard').area, 'bottom')
+  assert.equal(docked.panels.bottom, WINDOW_SPECS.keyboard.size.h)
+})
+
+test('panels hold several windows in order, and insert at a position', () => {
+  let l = defaultLayout()
+  l = dockWindow(l, byType(l, 'meter').id, 'right', 0)
+  l = dockWindow(l, byType(l, 'settings').id, 'right', 1) // below meter; also unparks it
+  l = dockWindow(l, byType(l, 'midi').id, 'right', 1) // between them
+  assert.deepEqual(panelWindows(l, 'right').map((w) => w.type), ['meter', 'midi', 'settings'])
+  // Panel is at least as wide as its widest minimum (settings).
+  assert.ok(l.panels.right >= WINDOW_SPECS.settings.min.w)
+})
+
+test('reordering within a panel', () => {
+  let l = defaultLayout()
+  l = dockWindow(l, byType(l, 'meter').id, 'right', 0)
+  l = dockWindow(l, byType(l, 'midi').id, 'right', 1)
+  l = dockWindow(l, byType(l, 'midi').id, 'right', 0)
+  assert.deepEqual(panelWindows(l, 'right').map((w) => w.type), ['midi', 'meter'])
+})
+
+test('a window taken off a panel returns to the grid at its old size', () => {
+  const l = defaultLayout()
+  const kb = byType(l, 'keyboard')
+  const docked = dockWindow(l, kb.id, 'left', 0)
+  const back = moveWindow(docked, kb.id, { x: 10, y: 50 }, COLS)
+  const w = byType(back, 'keyboard')
+  assert.deepEqual([w.area, w.x, w.y, w.w, w.h], ['grid', 10, 50, kb.w, kb.h])
+})
+
+test('opening a new window straight into a panel', () => {
+  const start = defaultLayout()
+  const l = closeWindow(start, byType(start, 'settings').id)
+  const opened = openInPanel(l, 'settings', 'right', 0)
+  assert.equal(byType(opened, 'settings').area, 'right')
+})
+
+test('panel resizing respects its windows minimums', () => {
+  let l = defaultLayout()
+  l = dockWindow(l, byType(l, 'keyboard').id, 'bottom', 0)
+  assert.equal(resizePanel(l, 'bottom', 2, 100).panels.bottom, WINDOW_SPECS.keyboard.min.h)
+  assert.equal(resizePanel(l, 'bottom', 500, 40).panels.bottom, 40)
+})
+
+test('the open-window limit covers grid and panels, and blocks unparking', () => {
   const full: Layout = {
-    version: 1,
+    version: 2,
     dockCollapsed: false,
+    panels: { left: 0, right: 0, bottom: 0 },
     windows: [
-      ...Array.from({ length: MAX_GRID_WINDOWS }, (_, i): Win => ({
-        id: `k${i}`, type: 'keyboard', parked: false, x: 0, y: i * 20, w: 30, h: 20,
+      ...Array.from({ length: MAX_OPEN_WINDOWS }, (_, i): Win => ({
+        id: `k${i}`, type: 'keyboard', area: i % 2 ? 'grid' : 'bottom', order: i, x: 0, y: i * 20, w: 30, h: 20,
       })),
-      { id: 's', type: 'settings', parked: true, x: 0, y: 0, w: 52, h: 44 },
+      { id: 's', type: 'settings', area: 'parked', order: 0, x: 0, y: 0, w: 52, h: 44 },
     ],
   }
   assert.equal(moveWindow(full, 's', { x: 0, y: 0 }, COLS), full)
-})
-
-test('fitting to fewer columns pulls windows back inside, without overlaps', () => {
-  const l = defaultLayout() // keyboard 0..72, meter 72..84
-  const narrow = fitToColumns(l, 80)
-  for (const w of narrow.windows.filter((w) => !w.parked)) assert.ok(w.x + w.w <= 80, `${w.type} past the edge`)
-  noOverlaps(narrow)
-  assert.equal(fitToColumns(l, 200), l) // nothing to do: same object back
+  assert.equal(dockWindow(full, 's', 'right', 0), full)
 })
 
 // --- Loading saved layouts ---
 
-test('a saved layout round-trips', () => {
-  const l = moveWindow(defaultLayout(), defaultLayout().windows[0].id, { x: 3, y: 0 }, COLS)
+test('a saved layout round-trips, panels included', () => {
+  let l = defaultLayout()
+  l = dockWindow(l, byType(l, 'keyboard').id, 'bottom', 0)
+  l = moveWindow(l, byType(l, 'meter').id, { x: 3, y: 9 }, COLS)
   assert.deepEqual(parseLayout(JSON.parse(JSON.stringify(l))), l)
 })
 
+test('version 1 layouts are migrated', () => {
+  const l = parseLayout({
+    version: 1,
+    windows: [
+      { id: 'a', type: 'keyboard', x: 0, y: 0, w: 72, h: 22, parked: false },
+      { id: 's', type: 'settings', x: 0, y: 0, w: 52, h: 44, parked: true },
+    ],
+  })
+  assert.deepEqual(l.windows.map((w) => [w.id, w.area]), [['a', 'grid'], ['s', 'parked']])
+})
+
 test('bad saved data falls back to the default layout', () => {
-  for (const bad of [null, 'x', { version: 2, windows: [] }, { version: 1, windows: [] }]) {
+  for (const bad of [null, 'x', { version: 3, windows: [] }, { version: 2, windows: [] }]) {
     assert.deepEqual(parseLayout(bad).windows.map((w) => w.type), defaultLayout().windows.map((w) => w.type))
   }
 })
 
 test('loading drops unknown types, duplicates and malformed entries, and fixes overlaps', () => {
   const l = parseLayout({
-    version: 1,
+    version: 2,
     windows: [
-      { id: 'a', type: 'keyboard', x: 0, y: 0, w: 72, h: 22, parked: false },
-      { id: 'b', type: 'keyboard', x: 0, y: 30, w: 72, h: 22, parked: false }, // duplicate single type
-      { id: 'c', type: 'oscilloscope', x: 0, y: 0, w: 10, h: 10, parked: false }, // unknown
-      { id: 'd', type: 'midi', x: 'nope', y: 0, w: 10, h: 10, parked: false }, // malformed
-      { id: 'e', type: 'meter', x: 0, y: 0, w: 1, h: 1, parked: false }, // overlaps, too small
+      { id: 'a', type: 'keyboard', x: 0, y: 0, w: 72, h: 22, area: 'grid' },
+      { id: 'b', type: 'keyboard', x: 0, y: 30, w: 72, h: 22, area: 'grid' }, // duplicate single type
+      { id: 'c', type: 'oscilloscope', x: 0, y: 0, w: 10, h: 10, area: 'grid' }, // unknown
+      { id: 'd', type: 'midi', x: 'nope', y: 0, w: 10, h: 10, area: 'grid' }, // malformed
+      { id: 'e', type: 'meter', x: 0, y: 0, w: 1, h: 1, area: 'grid' }, // overlaps, too small
     ],
   })
   assert.deepEqual(l.windows.map((w) => w.id), ['a', 'e'])
