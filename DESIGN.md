@@ -111,10 +111,10 @@ A user can build a loop with synth and drum tracks on the sequencer, export it, 
 ## Open questions
 
 - **Synth depth.** Options: basic subtractive only; subtractive plus a small effects chain (delay, reverb, distortion); FM or wavetable. Recommendation: subtractive plus a small effects chain, with the code structured so a second engine can be added later.
-- **Scope tension.** The interview chose "synth only" for scope, but also chose MIDI input, audio input, sample import, and multi-track sequencing. These need to be reconciled into one v1 cut before building. Decide which of these are must-haves for the first release.
+- ~~**Scope tension.**~~ Resolved 2026-12-02: MIDI input, live audio input, sample import with IndexedDB, and zip export/import are all must-haves for v1.
 - **Latency target.** Not set. Measure first.
 - **License.** Not decided. Options: MIT, GPL-3.0, or proprietary.
 - **Project name.** Working title only.
 - **Browser support beyond Chromium.** Revisit before any broader release.
-- **Pixel-art palette and font.** Not chosen. Decide before the first UI milestone.
+- **Pixel-art palette and font.** Not chosen. Eight candidates of each can be compared in the dev-only style picker (`npm run dev`, ←/→ palette, ↑/↓ font). Decide before Milestone 3.
 - **Bundle-size budget.** Not set. Choose a target once the stack is in place.

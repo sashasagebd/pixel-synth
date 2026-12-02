@@ -14,12 +14,17 @@
   --px-green: #38b764;
   --px-yellow: #ffcd75;
   --px-red: #b13e53;
+  --px-accent-2: #ef7d57;
+  --px-shadow: #000;
+  --px-key-white: #f4f4f4;
+  --px-key-black: #1a1c2c;
   --px-font: ui-monospace, 'Courier New', monospace;
+  --px-font-size: 16px;
 
   color-scheme: dark;
   background: var(--px-bg);
   color: var(--px-fg);
-  font: 16px/1.25 var(--px-font);
+  font: var(--px-font-size)/1.25 var(--px-font);
   -webkit-font-smoothing: none;
 }
 
@@ -41,7 +46,7 @@ canvas {
 
 h1 {
   margin: 0;
-  font-size: calc(var(--px) * 5);
+  font-size: calc(var(--px-font-size) * 2);
   letter-spacing: var(--px);
 }
 
@@ -56,7 +61,7 @@ h1 {
 .panel {
   background: var(--px-bg-2);
   border: var(--px) solid var(--px-fg);
-  box-shadow: var(--px) var(--px) 0 0 #000;
+  box-shadow: var(--px) var(--px) 0 0 var(--px-shadow);
   padding: calc(var(--px) * 3);
 }
 
@@ -71,7 +76,7 @@ h1 {
   color: var(--px-bg);
   background: var(--px-accent);
   border: var(--px) solid var(--px-fg);
-  box-shadow: var(--px) var(--px) 0 0 #000;
+  box-shadow: var(--px) var(--px) 0 0 var(--px-shadow);
   padding: var(--px) calc(var(--px) * 3);
   cursor: pointer;
 }
@@ -101,7 +106,7 @@ h1 {
 }
 .key-white {
   flex: 1;
-  background: var(--px-fg);
+  background: var(--px-key-white);
 }
 .key-black {
   position: relative;
@@ -109,7 +114,7 @@ h1 {
   width: calc(var(--px) * 6);
   height: 60%;
   margin: 0 calc(var(--px) * -3);
-  background: var(--px-bg);
+  background: var(--px-key-black);
 }
 .key-active {
   background: var(--px-accent);
@@ -128,6 +133,5 @@ h1 {
   border: var(--px) solid var(--px-bg);
 }
 .meter-label {
-  font-size: 10px;
   color: var(--px-dim);
 }

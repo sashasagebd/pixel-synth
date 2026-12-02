@@ -1,0 +1,85 @@
+/* Styles for dev-only tools. Not shipped in production builds. */
+
+.dev-picker {
+  position: fixed;
+  right: calc(var(--px) * 4);
+  bottom: calc(var(--px) * 4);
+  z-index: 10;
+  display: grid;
+  gap: calc(var(--px) * 2);
+  width: 320px;
+}
+.dev-row {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--px) * 2);
+}
+.dev-label {
+  flex: 1;
+  display: grid;
+  text-align: center;
+}
+.dev-label small {
+  color: var(--px-dim);
+}
+.dev-swatches {
+  display: flex;
+  border: var(--px) solid var(--px-shadow);
+}
+.dev-swatches span {
+  flex: 1;
+  height: calc(var(--px) * 4);
+}
+
+.specimen {
+  display: grid;
+  gap: calc(var(--px) * 3);
+}
+.specimen-transport,
+.specimen-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--px) * 4);
+  align-items: center;
+}
+.specimen-chip {
+  background: var(--px-accent);
+  color: var(--px-bg);
+  padding: 0 calc(var(--px) * 2);
+}
+.specimen-dim {
+  color: var(--px-dim);
+}
+.specimen-grid {
+  display: grid;
+  gap: var(--px);
+}
+.specimen-track {
+  display: flex;
+  gap: var(--px);
+  align-items: center;
+}
+.specimen-name {
+  width: calc(var(--px) * 18);
+}
+.specimen-step {
+  flex: 1;
+  height: calc(var(--px) * 6);
+  background: var(--px-bg);
+  border: var(--px) solid var(--px-bg);
+}
+.specimen-step.beat {
+  border-color: var(--px-dim);
+}
+.specimen-step.on {
+  background: var(--px-accent);
+}
+.specimen-step.playhead {
+  border-color: var(--px-fg);
+}
+.specimen-step.playhead.on {
+  background: var(--px-accent-2);
+}
+.specimen-text {
+  margin: 0;
+}

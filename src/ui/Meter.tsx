@@ -33,16 +33,17 @@ export function Meter({ engine, segments = 16, label = 'MASTER' }: Props) {
     let raf = 0
     const unsubscribe = engine?.onMasterMeter((r) => (latest = r))
 
+    // Live style object, so palette changes show up without remounting.
     const css = getComputedStyle(canvas)
     const color = (name: string) => css.getPropertyValue(name).trim()
-    const colors = {
-      off: color('--px-bg-2'),
-      low: color('--px-green'),
-      mid: color('--px-yellow'),
-      high: color('--px-red'),
-    }
 
     const draw = () => {
+      const colors = {
+        off: color('--px-bg-2'),
+        low: color('--px-green'),
+        mid: color('--px-yellow'),
+        high: color('--px-red'),
+      }
       // Fast attack, slow release, on integer segments only.
       const target = toLevel(latest.rms)
       shownRms = target > shownRms ? target : shownRms * 0.9 + target * 0.1

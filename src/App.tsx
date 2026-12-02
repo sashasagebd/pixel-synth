@@ -1,9 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { AudioEngine } from './audio/engine'
 import { Keyboard } from './ui/Keyboard'
 import { Meter } from './ui/Meter'
 
 const BASE_NOTE = 48 // C3
+
+// Dev-only style picker; the DEV check lets the bundler drop it from production.
+const StylePicker = import.meta.env.DEV ? lazy(() => import('./dev/StylePicker')) : null
 
 export function App() {
   const [engine, setEngine] = useState<AudioEngine | null>(null)
@@ -68,6 +71,12 @@ export function App() {
         />
         <Meter engine={engine} />
       </section>
+
+      {StylePicker && (
+        <Suspense>
+          <StylePicker />
+        </Suspense>
+      )}
     </main>
   )
 }
