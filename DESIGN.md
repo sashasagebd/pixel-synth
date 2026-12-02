@@ -161,7 +161,7 @@ The interface is a set of windows that the user arranges.
    - **Effects are shared, with per-track sends:** one delay and one reverb on the master, and every track has a "how much" knob for each (later also the live input). Cost doesn't grow with track count. Distortion (drive) is per track, since it shapes the sound itself.
    - **Effects window** (global, tag FX): delay time (synced to tempo, in steps), feedback and tone; reverb length and tone.
    - *Done when:* two synth tracks can sound clearly different, presets load, and sends to delay and reverb work per track, including drums.
-5. Sample import with IndexedDB storage. *Built 2026-12-02, awaiting hands-on testing.* Decided 2026-12-02:
+5. ✅ Sample import with IndexedDB storage. Tested hands-on 2026-12-02; sample rows stay one-shot by default. Decided 2026-12-02:
    - **Samples window** (global, tag SMP): the sample library. Import button and drop zone, a list with preview, name (rename), length, size, how many kit rows use it, delete; a storage bar showing space used.
    - **Drag and drop** onto the Samples window (adds to the library) or onto a kit row's name in a drum sequencer (imports and assigns to that row).
    - **Formats:** whatever the browser decodes (WAV, MP3, OGG at least). The original file is stored (smaller than decoded audio, and what export will include); audio is decoded only for samples that kits use.
