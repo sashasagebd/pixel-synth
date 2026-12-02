@@ -81,7 +81,8 @@ A browser-based music tool that sits between a live performance instrument and a
 
 ## Performance and latency
 
-- Lightweight is a hard requirement. Set a bundle-size budget early and check it on every milestone.
+- Lightweight is a hard requirement. The priorities are that the site **loads fast and stays responsive**; bundle size is a means to that, not a goal in itself.
+- **Size budget** (decided 2026-12-02): `npm run size` warns above 100 KB gzipped (JS + CSS) and fails above 150 KB. At 90 KB after Milestone 4, about 60 KB of it React. Size-saving work is deferred until it matters; options, in order of effort: load rarely used windows on demand (Settings, Tracks, Synth editor), raise the cap, or switch React for Preact (saves about 30 to 40 KB).
 - **Latency target:** the app adds no latency beyond the browser's low-latency mode (`latencyHint: 'interactive'`), and audio-thread processing stays well inside each buffer. Total latency is mostly set by the browser, OS and audio hardware, which the app cannot control.
 - **Measured 2026-12-02** (Linux, Chrome, built-in audio, PipeWire): about 50.7 ms reported output latency by default, 42.7 ms with PipeWire's buffer forced to 128 samples. Chrome on Linux kept a 512-sample buffer regardless of the requested hint. Playing felt responsive at these numbers.
 - Measure again on Windows and macOS before release.
@@ -173,4 +174,4 @@ A user can build a loop with synth and drum tracks on the sequencer, export it, 
 - **Project name.** Working title only.
 - **Browser support beyond Chromium.** Revisit before any broader release.
 - ~~**Default palette and font.**~~ Resolved 2026-12-02: Sweetie 16 and Silkscreen, with all alternatives kept in Settings.
-- **Bundle-size budget.** Not set. Choose a target once the stack is in place.
+- ~~**Bundle-size budget.**~~ Resolved 2026-12-02: warn above 100 KB, fail above 150 KB; see Performance and latency.
