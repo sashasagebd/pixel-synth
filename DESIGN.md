@@ -130,7 +130,7 @@ The interface is a set of windows that the user arranges.
    - Clear message when Web MIDI is unavailable or permission is denied.
    - Dev-only latency readout (`AudioContext.baseLatency` and `outputLatency`).
    - *Done when:* a USB MIDI keyboard plays the synth with velocity and sustain, survives unplug and replug, and the on-screen keyboard lights up the held keys.
-2.5. Window system. *Built 2026-12-02, awaiting hands-on testing.*
+2.5. ✅ Window system. Tested hands-on 2026-12-02.
    - Free-placement grid workspace, edge panels (left, right, bottom), and sidebar dock, with drag in and out, resize, and minimum sizes per window type.
    - Window model: `{ id, type, trackId?, x, y, w, h }`. Track windows can open more than once, global windows once. Cap of 12.
    - Layout saved to and restored from localStorage.
