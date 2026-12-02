@@ -10,6 +10,7 @@ import {
   type DrumRow,
   type DrumSource,
   type DrumTrack,
+  type InputTrack,
   MAX_BARS,
   MAX_DRUM_ROWS,
   MIN_TRIM,
@@ -86,7 +87,7 @@ function parseRows(raw: unknown): DrumRow[] {
 
 function parseTrack(raw: unknown, index: number): Track | null {
   const t = raw as (Omit<Partial<SynthTrack>, 'kind'> & Partial<Pick<DrumTrack, 'rows'>> & { kind?: unknown }) | null
-  if (!t || (t.kind !== 'synth' && t.kind !== 'drum')) return null
+  if (!t || (t.kind !== 'synth' && t.kind !== 'drum' && t.kind !== 'input')) return null
   const base = {
     id: str(t.id, newTrackId()),
     name: str(t.name, `Track ${index + 1}`, 32),
@@ -100,6 +101,18 @@ function parseTrack(raw: unknown, index: number): Track | null {
     sends: sanitize(SEND_PARAMS, t.sends),
   }
   if (t.kind === 'synth') return { ...base, kind: 'synth', synth: sanitizeSynth(t.synth) }
+  if (t.kind === 'input') {
+    const i = t as Partial<InputTrack>
+    return {
+      ...base,
+      notes: [],
+      kind: 'input',
+      monitor: i.monitor === true,
+      stereo: i.stereo === true,
+      gain: isNum(i.gain) ? clamp(i.gain, 0, 2) : 1,
+      drive: isNum(i.drive) ? clamp(i.drive, 0, 1) : 0,
+    }
+  }
   return { ...base, kind: 'drum', rows: parseRows(t.rows) }
 }
 
@@ -110,9 +123,15 @@ export function parseProject(raw: unknown): Project {
     .slice(0, MAX_TRACKS)
     .map(parseTrack)
     .filter((t): t is Track => t !== null)
-  // Ids must be unique; later duplicates are dropped.
+  // Ids must be unique, and there's at most one input track; later duplicates are dropped.
   const seen = new Set<string>()
-  const unique = tracks.filter((t) => !seen.has(t.id) && seen.add(t.id))
+  let hasInput = false
+  const unique = tracks.filter((t) => {
+    if (seen.has(t.id) || (t.kind === 'input' && hasInput)) return false
+    seen.add(t.id)
+    if (t.kind === 'input') hasInput = true
+    return true
+  })
   if (unique.length === 0) return createEmptyProject()
   return {
     version: PROJECT_VERSION,
@@ -120,7 +139,9 @@ export function parseProject(raw: unknown): Project {
     bpm: isNum(p.bpm) ? clamp(Math.round(p.bpm), MIN_BPM, MAX_BPM) : 120,
     swing: isNum(p.swing) ? clamp(p.swing, 0, 1) : 0,
     tracks: unique,
-    keysTrackId: unique.some((t) => t.id === p.keysTrackId) ? p.keysTrackId! : unique[0].id,
+    keysTrackId: unique.some((t) => t.id === p.keysTrackId && t.kind !== 'input')
+      ? p.keysTrackId!
+      : (unique.find((t) => t.kind !== 'input') ?? unique[0]).id,
     fx: sanitize(FX_PARAMS, p.fx),
   }
 }

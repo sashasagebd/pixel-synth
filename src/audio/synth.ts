@@ -28,7 +28,7 @@ export function midiToHz(note: number): number {
 const clampHz = (f: number) => Math.min(MAX_HZ, Math.max(MIN_HZ, f))
 
 /** Soft-clipping curve for the drive stage; null (bypass) at zero drive. */
-function driveCurve(amount: number): Float32Array<ArrayBuffer> | null {
+export function driveCurve(amount: number): Float32Array<ArrayBuffer> | null {
   if (amount <= 0) return null
   const k = 1 + amount * 30
   const n = 1024

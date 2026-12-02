@@ -11,14 +11,15 @@
  * (pan, sends) here without touching instruments.
  */
 
-import { type DrumRow, type DrumTrack, type Project, samplePlayback, type Track } from '../state/project'
+import { type DrumRow, type DrumTrack, type InputTrack, type Project, samplePlayback, type Track } from '../state/project'
 import { isAudible } from '../state/tracks'
 import type { Sends, SynthParams } from '../state/sound'
 import { playDrum } from './drums'
 import type { MeterReading } from './engine'
 import type { SharedFx } from './fx'
 import type { SampleBank } from './sampleBank'
-import { SubtractiveSynth } from './synth'
+import { inputDevice } from './inputDevice'
+import { driveCurve, SubtractiveSynth } from './synth'
 
 type MeterListener = (r: MeterReading) => void
 const SMOOTH = 0.01 // s, for volume/mute changes without clicks
@@ -179,6 +180,154 @@ class DrumInstrument implements Instrument {
   }
 }
 
+export type InputStatus =
+  | { state: 'off' } // audio not started or track removed
+  | { state: 'opening' }
+  | { state: 'on'; label: string; latency: number | null } // latency: the input's own, in seconds, if the browser says
+  | { state: 'error'; message: string }
+
+/**
+ * Live input (guitar, mic): the chosen device with the browser's call-style
+ * processing turned off, through level, mono/stereo and drive. The meter is
+ * before the monitor switch, so the level shows even when monitoring is off.
+ *
+ *   device -> level -> mono|stereo -> drive -> meter
+ *                                            -> monitor (0/1) -> channel
+ */
+class InputInstrument implements Instrument {
+  private readonly ctx: BaseAudioContext
+  private readonly level: GainNode
+  private readonly mono: GainNode
+  private readonly shaper: WaveShaperNode
+  private readonly monitorGain: GainNode
+  private readonly meter: AudioWorkletNode
+  private readonly meterListeners = new Set<MeterListener>()
+  private readonly statusListeners = new Set<(s: InputStatus) => void>()
+  private readonly unsubscribeDevice: () => void
+  private stream: MediaStream | null = null
+  private source: MediaStreamAudioSourceNode | null = null
+  private openedDevice: string | null = null
+  private drive = -1
+  private stereo: boolean | null = null
+  private disposed = false
+  status: InputStatus = { state: 'opening' }
+
+  constructor(ctx: BaseAudioContext, out: AudioNode, track: InputTrack) {
+    this.ctx = ctx
+    this.level = new GainNode(ctx)
+    // Mixing to one channel and back to two centres a guitar that arrives on the left only.
+    this.mono = new GainNode(ctx, { channelCount: 1, channelCountMode: 'explicit', channelInterpretation: 'speakers' })
+    this.shaper = new WaveShaperNode(ctx, { oversample: '2x' })
+    this.monitorGain = new GainNode(ctx, { gain: 0 })
+    this.meter = new AudioWorkletNode(ctx, 'meter', { numberOfOutputs: 0 })
+    this.meter.port.onmessage = (e: MessageEvent<MeterReading>) => this.meterListeners.forEach((l) => l(e.data))
+    this.mono.connect(this.shaper)
+    this.shaper.connect(this.meter)
+    this.shaper.connect(this.monitorGain).connect(out)
+    this.update(track)
+    this.unsubscribeDevice = inputDevice.subscribe(() => void this.open())
+    void this.open()
+  }
+
+  update(track: InputTrack) {
+    const now = this.ctx.currentTime
+    this.level.gain.setTargetAtTime(track.gain, now, 0.01)
+    this.monitorGain.gain.setTargetAtTime(track.monitor ? 1 : 0, now, 0.01)
+    if (track.stereo !== this.stereo) {
+      this.stereo = track.stereo
+      this.level.disconnect()
+      this.level.connect(track.stereo ? this.shaper : this.mono)
+    }
+    if (track.drive !== this.drive) {
+      this.drive = track.drive
+      this.shaper.curve = driveCurve(track.drive)
+    }
+  }
+
+  /** Opens (or re-opens) the selected device. */
+  private async open() {
+    const deviceId = inputDevice.get()
+    if (deviceId === this.openedDevice && this.stream) return
+    this.close()
+    this.setStatus({ state: 'opening' })
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          deviceId: deviceId === 'default' ? undefined : { exact: deviceId },
+          // Made for calls; they pump, gate and smear an instrument's sound.
+          echoCancellation: false,
+          noiseSuppression: false,
+          autoGainControl: false,
+          channelCount: { ideal: 2 },
+        },
+      })
+      if (this.disposed) {
+        stream.getTracks().forEach((t) => t.stop())
+        return
+      }
+      this.stream = stream
+      this.openedDevice = deviceId
+      this.source = new MediaStreamAudioSourceNode(this.ctx as AudioContext, { mediaStream: stream })
+      this.source.connect(this.level)
+      const t = stream.getAudioTracks()[0]
+      const settings = t?.getSettings() as (MediaTrackSettings & { latency?: number }) | undefined
+      this.setStatus({ state: 'on', label: t?.label || 'Input', latency: settings?.latency ?? null })
+      t?.addEventListener('ended', () => this.setStatus({ state: 'error', message: 'The input device was disconnected.' }))
+    } catch (err) {
+      const name = err instanceof DOMException ? err.name : ''
+      const message =
+        name === 'NotAllowedError'
+          ? 'Microphone permission was denied. Allow it in the site settings, then pick the device again.'
+          : name === 'NotFoundError' || name === 'OverconstrainedError'
+            ? 'That input device is not available. Pick another one.'
+            : `Couldn't open the input (${name || String(err)}).`
+      this.setStatus({ state: 'error', message })
+    }
+  }
+
+  private close() {
+    this.source?.disconnect()
+    this.source = null
+    this.stream?.getTracks().forEach((t) => t.stop())
+    this.stream = null
+    this.openedDevice = null
+  }
+
+  private setStatus(s: InputStatus) {
+    this.status = s
+    this.statusListeners.forEach((l) => l(s))
+  }
+
+  onStatus(l: (s: InputStatus) => void): () => void {
+    this.statusListeners.add(l)
+    l(this.status)
+    return () => this.statusListeners.delete(l)
+  }
+
+  onMeter(l: MeterListener): () => void {
+    this.meterListeners.add(l)
+    return () => this.meterListeners.delete(l)
+  }
+
+  dispose() {
+    this.disposed = true
+    this.unsubscribeDevice()
+    this.close()
+    this.meter.port.onmessage = null
+    this.meter.disconnect()
+    this.shaper.disconnect()
+    this.setStatus({ state: 'off' })
+  }
+
+  // Inputs aren't played with notes.
+  noteOn() {}
+  noteOff() {}
+  trigger() {}
+  setSustain() {}
+  allNotesOff() {}
+  stopTriggered() {}
+}
+
 type Slot = { kind: Track['kind']; channel: Channel; instrument: Instrument }
 
 /** Keeps one instrument + channel per track, in step with the project. */
@@ -211,6 +360,7 @@ export class TrackRack {
       if (!ids.has(id)) {
         slot.instrument.allNotesOff()
         slot.instrument.stopTriggered()
+        if (slot.instrument instanceof InputInstrument) slot.instrument.dispose()
         slot.channel.dispose()
         this.slots.delete(id)
       }
@@ -222,12 +372,15 @@ export class TrackRack {
         const instrument =
           track.kind === 'synth'
             ? new SynthInstrument(this.ctx, channel.input, track.synth)
-            : new DrumInstrument(this.ctx, channel.input, track, this.bank)
+            : track.kind === 'input'
+              ? new InputInstrument(this.ctx, channel.input, track)
+              : new DrumInstrument(this.ctx, channel.input, track, this.bank)
         slot = { kind: track.kind, channel, instrument }
         this.slots.set(track.id, slot)
       }
       if (track.kind === 'drum' && slot.instrument instanceof DrumInstrument) slot.instrument.kit = track
       if (track.kind === 'synth' && slot.instrument instanceof SynthInstrument) slot.instrument.setParams(track.synth)
+      if (track.kind === 'input' && slot.instrument instanceof InputInstrument) slot.instrument.update(track)
       slot.channel.setLevel(isAudible(project, track) ? track.volume : 0)
       slot.channel.setSends(track.sends)
     }
@@ -237,8 +390,19 @@ export class TrackRack {
     return this.slots.get(trackId)?.instrument
   }
 
+  /** Level meter for a track. For the input, it's before monitoring, so it moves even with MONITOR off. */
   onMeter(trackId: string, l: MeterListener): () => void {
-    return this.slots.get(trackId)?.channel.onMeter(l) ?? (() => {})
+    const slot = this.slots.get(trackId)
+    if (slot?.instrument instanceof InputInstrument) return slot.instrument.onMeter(l)
+    return slot?.channel.onMeter(l) ?? (() => {})
+  }
+
+  /** Status of the live input (opening, on, error), for the input track's windows. */
+  onInputStatus(trackId: string, l: (s: InputStatus) => void): () => void {
+    const inst = this.slots.get(trackId)?.instrument
+    if (inst instanceof InputInstrument) return inst.onStatus(l)
+    l({ state: 'off' })
+    return () => {}
   }
 
   stopTriggered() {
@@ -246,7 +410,10 @@ export class TrackRack {
   }
 
   dispose() {
-    for (const s of this.slots.values()) s.channel.dispose()
+    for (const s of this.slots.values()) {
+      if (s.instrument instanceof InputInstrument) s.instrument.dispose()
+      s.channel.dispose()
+    }
     this.slots.clear()
   }
 }

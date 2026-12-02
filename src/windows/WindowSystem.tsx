@@ -288,7 +288,7 @@ export function WindowSystem() {
         track={trackOf(w)}
         isKeys={trackOf(w)?.id === keysTrackId}
         subtitle={w.type === 'keyboard' && keysTrack ? ` -> ${keysTrack.name}` : undefined}
-        trackOptions={tracks}
+        trackOptions={w.type === 'sequencer' ? tracks.filter((t) => t.kind !== 'input') : tracks}
         onTrackChange={(id) => actions.setWindowTrack(w.id, id)}
         onTitleDoubleClick={() => {
           const t = trackOf(w)

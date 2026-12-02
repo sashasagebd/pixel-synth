@@ -29,6 +29,7 @@ export function notesInRange(project: Project, from: number, to: number): DueNot
     if (track.muted || (anySolo && !track.solo)) continue
     const len = trackLengthTicks(track)
     // Drum notes only play if their kit row exists and isn't muted.
+    if (track.kind === 'input') continue // live input has no notes
     const rowOk = track.kind === 'drum' ? new Set(track.rows.filter((r) => !r.muted).map((r) => r.note)) : null
     for (const note of track.notes) {
       if (note.startTick >= len || (rowOk && !rowOk.has(note.pitch))) continue

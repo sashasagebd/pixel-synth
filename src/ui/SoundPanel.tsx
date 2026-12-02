@@ -8,6 +8,7 @@ import { useState } from 'react'
 import type { Track } from '../state/project'
 import { projectStore, useProject } from '../state/projectStore'
 import { PRESETS, SEND_PARAMS, type Sends, SYNTH_PARAMS, type SynthParamKey, type SynthParams, WAVE_LABEL, WAVES } from '../state/sound'
+import { InputControls } from './InputControls'
 import { Knob } from './Knob'
 import './sound.css'
 
@@ -24,6 +25,16 @@ export function SoundPanel({ trackId }: { trackId: string }) {
   if (!track) return <p className="hint">This track no longer exists.</p>
   const update = (fn: (t: Track) => Track) => projectStore.updateTrack(track.id, fn)
   const setSend = (key: keyof Sends, v: number) => update((t) => ({ ...t, sends: { ...t.sends, [key]: v } }))
+  const sends = (
+    <section className="snd-section">
+      <h3>SENDS</h3>
+      <div className="snd-knobs">
+        {(Object.keys(SEND_PARAMS) as (keyof Sends)[]).map((key) => (
+          <Knob key={key} spec={SEND_PARAMS[key]} value={track.sends[key]} onChange={(v) => setSend(key, v)} />
+        ))}
+      </div>
+    </section>
+  )
 
   return (
     <div className="snd" style={{ ['--snd-color' as string]: `var(--px-track-${track.color})` }}>
@@ -31,19 +42,16 @@ export function SoundPanel({ trackId }: { trackId: string }) {
       {track.kind === 'synth' && (
         <SynthToolbar params={track.synth} onChange={(synth) => update((t) => (t.kind === 'synth' ? { ...t, synth } : t))} />
       )}
-      <div className="snd-sections">
-        {track.kind === 'synth' && (
-          <SynthSections params={track.synth} onChange={(synth) => update((t) => (t.kind === 'synth' ? { ...t, synth } : t))} />
-        )}
-        <section className="snd-section">
-          <h3>SENDS</h3>
-          <div className="snd-knobs">
-            {(Object.keys(SEND_PARAMS) as (keyof Sends)[]).map((key) => (
-              <Knob key={key} spec={SEND_PARAMS[key]} value={track.sends[key]} onChange={(v) => setSend(key, v)} />
-            ))}
-          </div>
-        </section>
-      </div>
+      {track.kind === 'input' ? (
+        <InputControls track={track}>{sends}</InputControls>
+      ) : (
+        <div className="snd-sections">
+          {track.kind === 'synth' && (
+            <SynthSections params={track.synth} onChange={(synth) => update((t) => (t.kind === 'synth' ? { ...t, synth } : t))} />
+          )}
+          {sends}
+        </div>
+      )}
     </div>
   )
 }

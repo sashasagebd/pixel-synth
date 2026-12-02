@@ -35,17 +35,21 @@ function nextColor(p: Project): number {
 
 /** "Synth 2", "Drums 3": the first number not already taken for that kind. */
 function nextName(p: Project, kind: Track['kind']): string {
-  const prefix = kind === 'synth' ? 'Synth' : 'Drums'
+  const prefix = kind === 'synth' ? 'Synth' : kind === 'drum' ? 'Drums' : 'Input'
   for (let n = 1; ; n++) if (!p.tracks.some((t) => t.name === `${prefix} ${n}`)) return `${prefix} ${n}`
 }
 
-export function canAddTrack(p: Project): boolean {
+export function canAddTrack(p: Project, kind?: Track['kind']): boolean {
+  if (kind === 'input' && p.tracks.some((t) => t.kind === 'input')) return false // one input at a time
   return p.tracks.length < MAX_TRACKS
 }
 
+/** Tracks that hold notes (and so have a sequencer and can be played from the keyboard). */
+export const isNoteTrack = (t: Track) => t.kind !== 'input'
+
 /** Adds a track at the end. Returns the project and the new track's id. */
 export function addTrack(p: Project, kind: Track['kind']): { project: Project; id: string | null } {
-  if (!canAddTrack(p)) return { project: p, id: null }
+  if (!canAddTrack(p, kind)) return { project: p, id: null }
   const track = createTrack(kind, nextName(p, kind), nextColor(p))
   return { project: { ...p, tracks: [...p.tracks, track] }, id: track.id }
 }
@@ -55,7 +59,13 @@ export function removeTrack(p: Project, id: string): Project {
   const index = p.tracks.findIndex((t) => t.id === id)
   if (index < 0 || p.tracks.length <= 1) return p
   const tracks = p.tracks.filter((t) => t.id !== id)
-  const keysTrackId = p.keysTrackId === id ? tracks[Math.min(index, tracks.length - 1)].id : p.keysTrackId
+  if (!tracks.some(isNoteTrack)) return p // keep at least one track that can hold notes
+  let keysTrackId = p.keysTrackId
+  if (keysTrackId === id) {
+    // Move the keyboard to the nearest note track.
+    const after = tracks.slice(index).find(isNoteTrack)
+    keysTrackId = (after ?? [...tracks].reverse().find(isNoteTrack))!.id
+  }
   return { ...p, tracks, keysTrackId }
 }
 
@@ -75,8 +85,9 @@ export const setTrackVolume = (p: Project, id: string, volume: number) =>
   mapTrack(p, id, (t) => ({ ...t, volume: Math.max(0, Math.min(1, volume)) }))
 export const toggleMute = (p: Project, id: string) => mapTrack(p, id, (t) => ({ ...t, muted: !t.muted }))
 export const toggleSolo = (p: Project, id: string) => mapTrack(p, id, (t) => ({ ...t, solo: !t.solo }))
+/** Inputs have no notes, so they can't be played from the keyboard. */
 export const setKeysTrack = (p: Project, id: string) =>
-  p.tracks.some((t) => t.id === id) && p.keysTrackId !== id ? { ...p, keysTrackId: id } : p
+  p.tracks.some((t) => t.id === id && isNoteTrack(t)) && p.keysTrackId !== id ? { ...p, keysTrackId: id } : p
 
 /** Whether a track is heard, given mute and solo across the project. */
 export function isAudible(p: Project, track: Track): boolean {

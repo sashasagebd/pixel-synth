@@ -57,6 +57,10 @@
   min-width: 6ch;
   width: auto;
 }
+.trk-spacer {
+  /* Where an input row's ♪ and SEQ would be, so columns line up. */
+  width: calc(var(--px) * 17);
+}
 .trk-kind {
   color: var(--px-dim);
 }

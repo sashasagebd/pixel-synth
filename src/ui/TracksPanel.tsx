@@ -32,7 +32,9 @@ export function TracksPanel() {
   const tracks = useProject((p) => p.tracks)
   const keysTrackId = useProject((p) => p.keysTrackId)
   const { openTrackWindow } = useWindowActions()
-  const full = !canAddTrack(projectStore.get())
+  const project = useProject((p) => p)
+  const full = !canAddTrack(project)
+  const hasInput = !canAddTrack(project, 'input') && !full
   const listRef = useRef<HTMLDivElement>(null)
 
   const add = (kind: Track['kind']) => {
@@ -42,7 +44,8 @@ export function TracksPanel() {
       id = r.id
       return r.project
     })
-    if (id) openTrackWindow('sequencer', id)
+    // New note tracks open their sequencer; an input opens its controls.
+    if (id) openTrackWindow(kind === 'input' ? 'sound' : 'sequencer', id)
   }
 
   /** Drag a row's handle up or down; rows reorder live as it passes others. */
@@ -77,6 +80,14 @@ export function TracksPanel() {
         <button className="seq-btn" disabled={full} onClick={() => add('drum')}>
           + DRUMS
         </button>
+        <button
+          className="seq-btn"
+          disabled={full || hasInput}
+          title={hasInput ? 'One live input at a time' : 'Live input: guitar, mic, line in'}
+          onClick={() => add('input')}
+        >
+          + INPUT
+        </button>
         <span className="hint">
           {tracks.length}/16{full && ' (full)'}
         </span>
@@ -87,7 +98,7 @@ export function TracksPanel() {
             key={t.id}
             track={t}
             isKeys={t.id === keysTrackId}
-            onlyTrack={tracks.length === 1}
+            onlyTrack={tracks.filter((x) => x.kind !== 'input').length === 1 && t.kind !== 'input'}
             onReorder={(e) => startReorder(e, t.id)}
             onOpen={() => openTrackWindow('sequencer', t.id)}
             onOpenSound={() => openTrackWindow('sound', t.id)}
@@ -149,7 +160,7 @@ function TrackRow({ track: t, isKeys, onlyTrack, onReorder, onOpen, onOpenSound 
           {t.name}
         </span>
       )}
-      <span className="trk-kind">{t.kind === 'synth' ? 'SYN' : 'DRM'}</span>
+      <span className="trk-kind">{t.kind === 'synth' ? 'SYN' : t.kind === 'drum' ? 'DRM' : 'IN'}</span>
       <button className="seq-btn trk-toggle" aria-pressed={t.muted} title="Mute" onClick={() => set((p) => toggleMute(p, t.id))}>
         M
       </button>
@@ -160,24 +171,30 @@ function TrackRow({ track: t, isKeys, onlyTrack, onReorder, onOpen, onOpenSound 
       <span className="trk-meter">
         <Meter source={meter} horizontal label={`${t.name} level`} />
       </span>
-      <button
-        className="seq-btn trk-keys"
-        aria-pressed={isKeys}
-        title={isKeys ? 'The keyboard plays this track' : 'Play this track from the keyboard'}
-        onClick={() => set((p) => setKeysTrack(p, t.id))}
-      >
-        ♪
-      </button>
-      <button className="seq-btn" title="Open sequencer" onClick={onOpen}>
-        SEQ
-      </button>
+      {t.kind === 'input' ? (
+        <span className="trk-spacer" aria-hidden />
+      ) : (
+        <>
+          <button
+            className="seq-btn trk-keys"
+            aria-pressed={isKeys}
+            title={isKeys ? 'The keyboard plays this track' : 'Play this track from the keyboard'}
+            onClick={() => set((p) => setKeysTrack(p, t.id))}
+          >
+            ♪
+          </button>
+          <button className="seq-btn" title="Open sequencer" onClick={onOpen}>
+            SEQ
+          </button>
+        </>
+      )}
       <button className="seq-btn" title="Open sound settings" onClick={onOpenSound}>
         SND
       </button>
       <button
         className={`seq-btn trk-delete${confirmDelete ? ' confirm' : ''}`}
         disabled={onlyTrack}
-        title={onlyTrack ? 'A project needs at least one track' : 'Delete track (click twice)'}
+        title={onlyTrack ? 'A project needs at least one synth or drum track' : 'Delete track (click twice)'}
         onClick={() => (confirmDelete ? set((p) => removeTrack(p, t.id)) : setConfirmDelete(true))}
       >
         {confirmDelete ? 'DEL?' : 'x'}

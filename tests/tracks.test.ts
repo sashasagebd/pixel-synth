@@ -21,7 +21,7 @@ import {
   toggleSolo,
 } from '../src/state/tracks.ts'
 
-const withTracks = (...kinds: ('synth' | 'drum')[]) => {
+const withTracks = (...kinds: ('synth' | 'drum' | 'input')[]) => {
   let p: Project = createEmptyProject()
   const ids = [p.tracks[0].id]
   for (const k of kinds) {
@@ -186,4 +186,41 @@ test('gate is off for new rows and can be switched on', () => {
   const row = kit(p, ids[1]).rows[0]
   assert.equal(row.gate, false)
   assert.equal(kit(setRowSampleOptions(p, ids[1], row.id, { gate: true }), ids[1]).rows[0].gate, true)
+})
+
+// --- Input track ---
+
+test('one input track at most; it cannot be the keyboard track', () => {
+  const { p, ids } = withTracks('input')
+  assert.equal(p.tracks[1].kind, 'input')
+  assert.equal(p.tracks[1].name, 'Input 1')
+  assert.equal(addTrack(p, 'input').id, null)
+  assert.equal(setKeysTrack(p, ids[1]), p)
+  const input = p.tracks[1] as Extract<typeof p.tracks[1], { kind: 'input' }>
+  assert.deepEqual([input.monitor, input.stereo], [false, false]) // monitoring starts off
+})
+
+test('the last note track cannot be removed while an input remains', () => {
+  const { p, ids } = withTracks('input')
+  assert.equal(removeTrack(p, ids[0]), p)
+  assert.equal(removeTrack(p, ids[1]).tracks.length, 1) // removing the input is fine
+})
+
+test('removing the keyboard track skips over the input', () => {
+  const { p, ids } = withTracks('input', 'synth')
+  const q = removeTrack(p, ids[0])
+  assert.equal(q.keysTrackId, ids[2])
+})
+
+test('input tracks round-trip; a second input and an input keyboard track are fixed on load', () => {
+  const { p } = withTracks('input')
+  assert.deepEqual(parseProject(JSON.parse(JSON.stringify(p))), p)
+  const bad = JSON.parse(JSON.stringify(p))
+  bad.tracks.push({ ...bad.tracks[1], id: 'second' })
+  bad.keysTrackId = bad.tracks[1].id
+  bad.tracks[1].gain = 50
+  const loaded = parseProject(bad)
+  assert.equal(loaded.tracks.filter((t) => t.kind === 'input').length, 1)
+  assert.equal(loaded.keysTrackId, p.tracks[0].id)
+  assert.equal((loaded.tracks[1] as { gain: number }).gain, 2)
 })

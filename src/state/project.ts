@@ -100,7 +100,19 @@ export function samplePlayback(row: Pick<DrumRow, 'tune' | 'start' | 'end' | 're
 
 export type DrumTrack = TrackBase & { kind: 'drum'; rows: DrumRow[] }
 
-export type Track = SynthTrack | DrumTrack
+/**
+ * Live audio input (guitar, mic). No notes or sequencer; at most one per
+ * project. The device itself is chosen per browser, not stored here.
+ */
+export type InputTrack = TrackBase & {
+  kind: 'input'
+  monitor: boolean // heard through the app? Off by default.
+  stereo: boolean // false: mixed to mono, centred
+  gain: number // input level, 0..2
+  drive: number // 0..1
+}
+
+export type Track = SynthTrack | DrumTrack | InputTrack
 
 export type Project = {
   version: typeof PROJECT_VERSION
@@ -144,7 +156,9 @@ export function drumRow(voice: DrumVoice, note = DRUM_VOICE_INFO[voice].note, na
 
 export function createTrack(kind: Track['kind'], name: string, color: number, id = newTrackId()): Track {
   const base = { id, name, color, muted: false, solo: false, volume: 0.8, resolution: '16n' as const, lengthBars: 1, notes: [], sends: defaultSends() }
-  return kind === 'synth' ? { ...base, kind, synth: defaultSynth() } : { ...base, kind, rows: DEFAULT_KIT.map((v) => drumRow(v)) }
+  if (kind === 'synth') return { ...base, kind, synth: defaultSynth() }
+  if (kind === 'input') return { ...base, kind, monitor: false, stereo: false, gain: 1, drive: 0 }
+  return { ...base, kind, rows: DEFAULT_KIT.map((v) => drumRow(v)) }
 }
 
 export function createEmptyProject(): Project {

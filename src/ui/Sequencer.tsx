@@ -81,6 +81,7 @@ export function Sequencer({ trackId }: { trackId: string }) {
   }, [playing, position, track, viewBar, stepTicks, steps])
 
   if (!track) return <p className="hint">This track no longer exists.</p>
+  if (track.kind === 'input') return <p className="hint">The live input has no sequencer. Pick another track above, or open its Sound window.</p>
 
   const update = (fn: Parameters<typeof projectStore.updateTrack>[1]) => projectStore.updateTrack(track.id, fn)
   const barStart = viewBar * BAR_TICKS

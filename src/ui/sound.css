@@ -39,6 +39,37 @@
   gap: calc(var(--px) * 2);
 }
 
+.inp {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--px) * 2);
+}
+.inp-monitor.on {
+  color: var(--px-bg);
+  background: var(--px-green);
+}
+.inp-level {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--px) * 3);
+}
+.inp-meter {
+  flex: none;
+  width: calc(var(--px) * 40);
+  height: calc(var(--px) * 4);
+}
+.inp-status.on {
+  color: var(--px-green);
+}
+.inp-status.error {
+  color: var(--px-red);
+}
+.inp-notes {
+  margin: 0;
+  padding-left: calc(var(--px) * 4);
+  color: var(--px-dim);
+}
+
 .knob {
   display: flex;
   flex-direction: column;

@@ -95,3 +95,17 @@ Record the live audio input (Milestone 6) straight into the sample library, e.g.
 
 - **Why not v1:** live input in v1 is for playing through the effects, not recording.
 - **How it fits:** record from the input node with a MediaRecorder or worklet, then save through the same path as imported samples.
+
+## Automatic feedback protection
+
+If the live input's level jumps to maximum and stays there (a mic howling through speakers), mute monitoring and say why.
+
+- **Why not v1:** a warning was chosen for now (2026-12-02); a loud, heavily driven guitar could trigger it by mistake, so it needs tuning.
+- **How it fits:** the input already has its own meter before monitoring; the check would watch it.
+
+## Several live inputs at once
+
+More than one input track, e.g. guitar and vocal mic, or each input of a multi-channel interface.
+
+- **Why not v1:** one input covers the main use; multi-channel interfaces need channel splitting and a per-track channel choice.
+- **How it fits:** input tracks already carry their own device and level; the limit of one is a rule, not a structural constraint.
