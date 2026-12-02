@@ -54,6 +54,7 @@ function loadLayout(): Layout {
   }
 }
 
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
 const within = (r: DOMRect, x: number, y: number) => x >= r.left && x < r.right && y >= r.top && y < r.bottom
 
 export function WindowSystem() {
@@ -101,11 +102,14 @@ export function WindowSystem() {
     const l = layoutRef.current
     const ws = workspaceRef.current!
     const wsRect = ws.getBoundingClientRect()
-    const overWorkspace = within(wsRect, d.x, d.y)
     const overDock = within(dockRef.current!.getBoundingClientRect(), d.x, d.y)
+    // Anywhere but the dock, the window follows the pointer, held inside the
+    // workspace's edges (e.g. over the header it sticks to the top row).
+    const px = clamp(d.x, wsRect.left, wsRect.right)
+    const py = clamp(d.y, wsRect.top, wsRect.bottom)
     const cellAt = (offX: number, offY: number) => ({
-      x: Math.round((d.x - wsRect.left + ws.scrollLeft - offX) / CELL),
-      y: Math.round((d.y - wsRect.top + ws.scrollTop - offY) / CELL),
+      x: Math.round((px - wsRect.left + ws.scrollLeft - offX) / CELL),
+      y: Math.round((py - wsRect.top + ws.scrollTop - offY) / CELL),
     })
     const a = d.action
 
@@ -124,13 +128,12 @@ export function WindowSystem() {
     if (a.kind === 'move') {
       const win = l.windows.find((w) => w.id === a.id)!
       if (overDock) return win.parked ? { layout: l, ghost } : { layout: parkWindow(l, a.id), parkHint: true, ghost }
-      if (!overWorkspace) return { layout: l, activeId: a.id, ghost }
       const next = moveWindow(l, a.id, cellAt(a.offX, a.offY), cols())
       return next === l ? { layout: l, ghost: { ...ghost, label: `${ghost.label}: ${REFUSAL_TEXT['grid-full']}` } } : { layout: next, activeId: a.id }
     }
 
     // New window from the dock: the pointer holds it by the title bar.
-    if (!overWorkspace) return { layout: l, ghost }
+    if (overDock) return { layout: l, ghost }
     const id = final ? newId() : PREVIEW_ID
     const next = openWindow(l, type, cellAt(CELL * 2, CELL), cols(), id)
     return next === l ? { layout: l, ghost } : { layout: next, activeId: id }
@@ -141,7 +144,7 @@ export function WindowSystem() {
     const ws = workspaceRef.current
     if (!ws) return
     const r = ws.getBoundingClientRect()
-    if (!within(r, d.x, d.y)) return
+    if (within(dockRef.current!.getBoundingClientRect(), d.x, d.y)) return
     const dx = d.x < r.left + EDGE_SCROLL ? -1 : d.x > r.right - EDGE_SCROLL ? 1 : 0
     const dy = d.y < r.top + EDGE_SCROLL ? -1 : d.y > r.bottom - EDGE_SCROLL ? 1 : 0
     if (dx === 0 && dy === 0) return
