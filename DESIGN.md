@@ -137,7 +137,7 @@ The interface is a set of windows that the user arranges.
    - Existing UI moved into windows: Keyboard, Master meter, MIDI devices.
    - Settings window with the palette and font picker as a real feature: lazy-loaded fonts, choice saved.
    - *Done when:* a user can drag windows between dock and grid, resize them, reload and get the same layout, and change palette and font from Settings. Added size stays under 10 KB gzipped, not counting optional fonts.
-3. Single-track step sequencer with selectable resolution, built as a track window. *Built 2026-12-02, awaiting hands-on testing.* Decided 2026-12-02:
+3. ✅ Single-track step sequencer with selectable resolution, built as a track window. Tested hands-on 2026-12-02. Decided 2026-12-02:
    - **Steps** hold on/off, velocity (soft, normal, accent) and tie (a note can span several steps). Stored as tick-based notes (start, length, velocity), so the grid is only a view.
    - **Pitch entry:** a row per note, one octave visible with octave up/down; chords allowed. Drum tracks (Milestone 4) reuse the same grid with one row per drum sound.
    - **Pattern length:** 1 to 4 bars per track, shown one bar at a time with bar tabs. Each track loops at its own length.
