@@ -67,8 +67,10 @@ h1 {
 
 .header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
+  gap: calc(var(--px) * 3);
 }
 
 .px-button {
@@ -134,4 +136,31 @@ h1 {
 }
 .meter-label {
   color: var(--px-dim);
+}
+
+.px-select {
+  font: inherit;
+  color: var(--px-fg);
+  background: var(--px-bg);
+  border: var(--px) solid var(--px-fg);
+  padding: 0 var(--px);
+  max-width: 240px;
+}
+
+.midi-status {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--px) * 2);
+}
+.midi-light {
+  width: calc(var(--px) * 3);
+  height: calc(var(--px) * 3);
+  background: var(--px-bg);
+  border: var(--px) solid var(--px-shadow);
+}
+.midi-light.on {
+  background: var(--px-green);
+}
+.midi-error {
+  color: var(--px-red);
 }

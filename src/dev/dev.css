@@ -83,3 +83,7 @@
 .specimen-text {
   margin: 0;
 }
+
+.dev-dim {
+  color: var(--px-dim);
+}

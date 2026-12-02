@@ -5,6 +5,8 @@
 export interface SynthEngine {
   noteOn(note: number, velocity?: number, time?: number): void
   noteOff(note: number, time?: number): void
+  /** While on, note-offs are deferred until the pedal is released. */
+  setSustain(on: boolean): void
   allNotesOff(): void
 }
 
@@ -39,6 +41,8 @@ export function midiToHz(note: number): number {
 export class SubtractiveSynth implements SynthEngine {
   params: SubtractiveParams = { ...defaultSubtractiveParams }
   private voices = new Map<number, Voice>()
+  private sustainOn = false
+  private sustained = new Set<number>()
   private readonly ctx: BaseAudioContext
   private readonly out: AudioNode
 
@@ -48,11 +52,15 @@ export class SubtractiveSynth implements SynthEngine {
   }
 
   noteOn(note: number, velocity = 0.8, time = this.ctx.currentTime) {
-    this.noteOff(note, time)
+    this.sustained.delete(note)
+    this.release(note, time) // retrigger
     if (this.voices.size >= MAX_VOICES) {
       // Steal the oldest voice (Map preserves insertion order).
       const oldest = this.voices.keys().next().value
-      if (oldest !== undefined) this.noteOff(oldest, time)
+      if (oldest !== undefined) {
+        this.sustained.delete(oldest)
+        this.release(oldest, time)
+      }
     }
 
     const p = this.params
@@ -78,6 +86,21 @@ export class SubtractiveSynth implements SynthEngine {
   }
 
   noteOff(note: number, time = this.ctx.currentTime) {
+    if (this.sustainOn && this.voices.has(note)) {
+      this.sustained.add(note)
+      return
+    }
+    this.release(note, time)
+  }
+
+  setSustain(on: boolean) {
+    this.sustainOn = on
+    if (on) return
+    for (const note of this.sustained) this.release(note)
+    this.sustained.clear()
+  }
+
+  private release(note: number, time = this.ctx.currentTime) {
     const v = this.voices.get(note)
     if (!v) return
     this.voices.delete(note)
@@ -90,6 +113,8 @@ export class SubtractiveSynth implements SynthEngine {
   }
 
   allNotesOff() {
-    for (const note of [...this.voices.keys()]) this.noteOff(note)
+    this.sustainOn = false
+    this.sustained.clear()
+    for (const note of [...this.voices.keys()]) this.release(note)
   }
 }
