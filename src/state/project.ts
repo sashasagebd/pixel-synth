@@ -68,6 +68,32 @@ export type DrumRow = {
   source: DrumSource
   volume: number // 0..1
   muted: boolean
+  /** Sample options (ignored for built-in voices). */
+  tune: number // semitones, -12..12
+  start: number // trim start, 0..1 of the sample's length
+  end: number // trim end, 0..1, > start
+  reverse: boolean
+}
+
+export const SAMPLE_ROW_DEFAULTS = { tune: 0, start: 0, end: 1, reverse: false } as const
+export const MIN_TRIM = 0.01 // the kept part is at least 1% of the sample
+
+export type SamplePlayback = { offset: number; duration: number; rate: number; reversed: boolean }
+
+/**
+ * Which part of a sample a row plays, in seconds of the (possibly reversed)
+ * buffer. Reversed rows play the same trimmed region backwards, so the trim
+ * points keep meaning the same part of the sound.
+ */
+export function samplePlayback(row: Pick<DrumRow, 'tune' | 'start' | 'end' | 'reverse'>, length: number): SamplePlayback {
+  const start = Math.min(row.start, row.end)
+  const end = Math.max(row.start, row.end)
+  return {
+    offset: (row.reverse ? 1 - end : start) * length,
+    duration: (end - start) * length,
+    rate: 2 ** (row.tune / 12),
+    reversed: row.reverse,
+  }
 }
 
 export type DrumTrack = TrackBase & { kind: 'drum'; rows: DrumRow[] }
@@ -111,7 +137,7 @@ export const newTrackId = () => `t${Math.random().toString(36).slice(2, 10)}`
 export const newRowId = () => `r${Math.random().toString(36).slice(2, 10)}`
 
 export function drumRow(voice: DrumVoice, note = DRUM_VOICE_INFO[voice].note, name = DRUM_VOICE_INFO[voice].name): DrumRow {
-  return { id: newRowId(), name, note, source: { kind: 'builtin', voice }, volume: 0.8, muted: false }
+  return { id: newRowId(), name, note, source: { kind: 'builtin', voice }, volume: 0.8, muted: false, ...SAMPLE_ROW_DEFAULTS }
 }
 
 export function createTrack(kind: Track['kind'], name: string, color: number, id = newTrackId()): Track {

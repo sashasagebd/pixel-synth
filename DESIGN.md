@@ -161,7 +161,16 @@ The interface is a set of windows that the user arranges.
    - **Effects are shared, with per-track sends:** one delay and one reverb on the master, and every track has a "how much" knob for each (later also the live input). Cost doesn't grow with track count. Distortion (drive) is per track, since it shapes the sound itself.
    - **Effects window** (global, tag FX): delay time (synced to tempo, in steps), feedback and tone; reverb length and tone.
    - *Done when:* two synth tracks can sound clearly different, presets load, and sends to delay and reverb work per track, including drums.
-5. Sample import with IndexedDB storage.
+5. Sample import with IndexedDB storage. *Built 2026-12-02, awaiting hands-on testing.* Decided 2026-12-02:
+   - **Samples window** (global, tag SMP): the sample library. Import button and drop zone, a list with preview, name (rename), length, size, how many kit rows use it, delete; a storage bar showing space used.
+   - **Drag and drop** onto the Samples window (adds to the library) or onto a kit row's name in a drum sequencer (imports and assigns to that row).
+   - **Formats:** whatever the browser decodes (WAV, MP3, OGG at least). The original file is stored (smaller than decoded audio, and what export will include); audio is decoded only for samples that kits use.
+   - **Length limit 2 minutes** per sample, to keep memory in check (decoded audio is about 23 MB per stereo minute). Longer files are refused with a clear message.
+   - **Kit rows** pick a sample from the same sound menu as built-in drums. Sample rows get **tune** (plus or minus 12 semitones), **trim** (start and end) and **reverse**.
+   - **A new hit cuts off the row's previous hit,** so samples longer than the loop don't pile up.
+   - Deleting a sample that rows use asks for confirmation; those rows then show the sound as missing until another is picked.
+   - The app asks the browser to keep its storage persistent, so samples aren't cleared to free space.
+   - *Done when:* a user can import a few samples (file picker and drag and drop), build a kit from them with tune, trim and reverse, reload, and everything is still there.
 6. Audio input routed through the effects chain.
 7. Export and import of project zip files.
 8. Polish, then a demo-ready deployment on Cloudflare Pages.

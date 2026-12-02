@@ -106,7 +106,11 @@ export function App() {
   // Dev-only handle for driving the app from automated browser checks.
   useEffect(() => {
     if (!import.meta.env.DEV) return
-    Object.assign(window, { __px: { projectStore, play, stop, engine: () => engineRef.current } })
+    void Promise.all([import('./samples/library'), import('./samples/import')]).then(([lib, imp]) =>
+      Object.assign(window, {
+        __px: { projectStore, play, stop, engine: () => engineRef.current, samples: lib.sampleLibrary, importFiles: imp.importFiles },
+      }),
+    )
   }, [play, stop])
 
   /** Short audition when a step is clicked in the sequencer. */

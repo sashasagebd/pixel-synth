@@ -1,0 +1,78 @@
+/* Samples window. */
+
+.smp {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--px) * 2);
+  min-height: 100%;
+  outline: var(--px) dashed transparent;
+  outline-offset: calc(var(--px) * -1);
+}
+.smp.drag-over {
+  outline-color: var(--px-accent);
+  background: color-mix(in srgb, var(--px-accent) 10%, transparent);
+}
+.smp-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(var(--px) * 2);
+}
+.smp-messages {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.smp-messages .ok {
+  color: var(--px-green);
+}
+.smp-messages .err {
+  color: var(--px-red);
+}
+.smp-list {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--px);
+}
+.smp-row {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--px) * 2);
+  padding: var(--px);
+  background: var(--px-bg);
+}
+.smp-name,
+.smp-name-input {
+  flex: 1;
+  min-width: 6ch;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.smp-name {
+  cursor: text;
+}
+.smp-name-input {
+  width: auto;
+}
+.smp-info {
+  color: var(--px-dim);
+  min-width: 6ch;
+  text-align: right;
+}
+.smp-storage {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--px) * 2);
+  color: var(--px-dim);
+}
+.smp-storage-bar {
+  flex: 0 0 calc(var(--px) * 24);
+  height: calc(var(--px) * 3);
+  background: var(--px-bg);
+}
+.smp-storage-bar span {
+  display: block;
+  height: 100%;
+  background: var(--px-accent);
+}

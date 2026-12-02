@@ -13,6 +13,7 @@ import {
   drumRow,
   MAX_DRUM_ROWS,
   MAX_TRACKS,
+  MIN_TRIM,
   type Project,
   TRACK_COLORS,
   type Track,
@@ -133,3 +134,28 @@ export const setRowVolume = (p: Project, trackId: string, rowId: string, volume:
   mapRow(p, trackId, rowId, (r) => ({ ...r, volume: Math.max(0, Math.min(1, volume)) }))
 export const toggleRowMute = (p: Project, trackId: string, rowId: string) =>
   mapRow(p, trackId, rowId, (r) => ({ ...r, muted: !r.muted }))
+
+/** Sets sample options; trim is kept ordered with a minimum length. */
+export function setRowSampleOptions(
+  p: Project,
+  trackId: string,
+  rowId: string,
+  opts: Partial<Pick<DrumRow, 'tune' | 'start' | 'end' | 'reverse'>>,
+): Project {
+  return mapRow(p, trackId, rowId, (r) => {
+    const next = { ...r, ...opts }
+    next.tune = Math.max(-12, Math.min(12, Math.round(next.tune)))
+    next.start = Math.max(0, Math.min(1 - MIN_TRIM, next.start))
+    next.end = Math.max(next.start + MIN_TRIM, Math.min(1, next.end))
+    return next
+  })
+}
+
+/** How many kit rows use a sample, across the project. */
+export function sampleUses(p: Project, sampleId: string): number {
+  let n = 0
+  for (const t of p.tracks) {
+    if (t.kind === 'drum') for (const r of t.rows) if (r.source.kind === 'sample' && r.source.sampleId === sampleId) n++
+  }
+  return n
+}

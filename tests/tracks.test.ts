@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { notesInRange } from '../src/audio/scheduler.ts'
 import { addNote } from '../src/state/pattern.ts'
-import { BAR_TICKS, createEmptyProject, type DrumTrack, MAX_DRUM_ROWS, MAX_TRACKS, type Project } from '../src/state/project.ts'
+import { BAR_TICKS, createEmptyProject, type DrumTrack, MAX_DRUM_ROWS, MAX_TRACKS, type Project, samplePlayback } from '../src/state/project.ts'
 import { parseProject } from '../src/state/projectIO.ts'
 import {
   addRow,
@@ -13,7 +13,10 @@ import {
   removeRow,
   removeTrack,
   renameTrack,
+  sampleUses,
   setKeysTrack,
+  setRowSampleOptions,
+  setRowSource,
   toggleMute,
   toggleSolo,
 } from '../src/state/tracks.ts'
@@ -135,4 +138,45 @@ test('loading fixes a kit with duplicate note numbers and a missing keyboard tra
   })
   assert.equal(loaded.keysTrackId, 'd')
   assert.deepEqual((loaded.tracks[0] as DrumTrack).rows.map((r) => r.id), ['a'])
+})
+
+// --- Sample rows ---
+
+test('sample playback region: trim, reverse and tune', () => {
+  const row = { tune: 0, start: 0.25, end: 0.75, reverse: false }
+  assert.deepEqual(samplePlayback(row, 2), { offset: 0.5, duration: 1, rate: 1, reversed: false })
+  // Reversed: the same region (0.5..1.5 s of the original) read from the end of the reversed buffer.
+  assert.deepEqual(samplePlayback({ ...row, reverse: true }, 2), { offset: 0.5, duration: 1, rate: 1, reversed: true })
+  const asym = samplePlayback({ tune: 12, start: 0.1, end: 0.4, reverse: true }, 10)
+  assert.ok(Math.abs(asym.offset - 6) < 1e-9 && Math.abs(asym.duration - 3) < 1e-9)
+  assert.equal(asym.rate, 2) // an octave up
+})
+
+test('sample options are clamped and trim stays ordered', () => {
+  const { p, ids } = withTracks('drum')
+  const rowId = kit(p, ids[1]).rows[0].id
+  const q = setRowSampleOptions(p, ids[1], rowId, { tune: 40, start: 0.9, end: 0.2 })
+  const r = kit(q, ids[1]).rows[0]
+  assert.equal(r.tune, 12)
+  assert.ok(r.end > r.start && r.end <= 1, `${r.start}..${r.end}`)
+})
+
+test('counting how many rows use a sample', () => {
+  const { p, ids } = withTracks('drum', 'drum')
+  const use = (q: Project, trackId: string) =>
+    setRowSource(q, trackId, kit(q, trackId).rows[0].id, { kind: 'sample', sampleId: 'smp1' })
+  const q = use(use(p, ids[1]), ids[2])
+  assert.equal(sampleUses(q, 'smp1'), 2)
+  assert.equal(sampleUses(q, 'other'), 0)
+})
+
+test('loading fixes broken trim and tune values', () => {
+  const loaded = parseProject({
+    version: 1,
+    tracks: [{ kind: 'drum', id: 'd', rows: [
+      { id: 'a', name: 'A', note: 36, source: { kind: 'sample', sampleId: 's' }, tune: 99, start: 0.8, end: 0.1, reverse: 'yes' },
+    ] }],
+  })
+  const r = (loaded.tracks[0] as DrumTrack).rows[0]
+  assert.deepEqual([r.tune, r.start, r.end, r.reverse], [12, 0, 1, false])
 })

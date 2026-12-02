@@ -10,6 +10,7 @@ import { Meter } from '../ui/Meter'
 import { MidiStatus } from '../ui/MidiStatus'
 import { Sequencer } from '../ui/Sequencer'
 import { EffectsPanel } from '../ui/EffectsPanel'
+import { SamplesPanel } from '../ui/SamplesPanel'
 import { SoundPanel } from '../ui/SoundPanel'
 import { TracksPanel } from '../ui/TracksPanel'
 import type { WindowType } from './types'
@@ -117,6 +118,7 @@ const BODIES: Record<WindowType, (props: { trackId?: string }) => React.ReactNod
   sound: ({ trackId }) => (trackId ? <SoundPanel trackId={trackId} /> : <p className="hint">No tracks yet.</p>),
   tracks: TracksPanel,
   fx: EffectsPanel,
+  samples: SamplesPanel,
   keyboard: KeyboardBody,
   meter: MeterBody,
   midi: MidiBody,

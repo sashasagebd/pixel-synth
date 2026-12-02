@@ -28,8 +28,9 @@ src/
   windows/          window system: grid logic (layout.ts, store.ts), dock + workspace, window contents
   theme/            palettes and fonts; applies and saves the user's choice
   ui/               React components (keyboard, meters, knobs, MIDI status, transport,
-                    sequencer, tracks list, sound and effects panels)
+                    sequencer, tracks list, sound, effects and samples panels)
   midi/             Web MIDI input: device handling, message parsing
+  samples/          sample library: IndexedDB storage, import and validation
   dev/              dev-only helpers (computer keyboard, latency readout), stripped from production
   styles/pixel.css  base pixel-art styles and default theme
 scripts/            build tooling (bundle-size check)

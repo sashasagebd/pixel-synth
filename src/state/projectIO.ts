@@ -12,6 +12,7 @@ import {
   type DrumTrack,
   MAX_BARS,
   MAX_DRUM_ROWS,
+  MIN_TRIM,
   newRowId,
   newTrackId,
   type SynthTrack,
@@ -52,6 +53,14 @@ function parseSource(raw: unknown): DrumSource | null {
   return voice ? { kind: 'builtin', voice } : null
 }
 
+function parseTrim(r: Partial<DrumRow>) {
+  const tune = isNum(r.tune) ? clamp(Math.round(r.tune), -12, 12) : 0
+  let start = isNum(r.start) ? clamp(r.start, 0, 1) : 0
+  let end = isNum(r.end) ? clamp(r.end, 0, 1) : 1
+  if (end - start < MIN_TRIM) [start, end] = [0, 1] // nonsense trim: reset
+  return { tune, start, end, reverse: r.reverse === true }
+}
+
 function parseRows(raw: unknown): DrumRow[] {
   if (!Array.isArray(raw)) return []
   const rows: DrumRow[] = []
@@ -69,6 +78,7 @@ function parseRows(raw: unknown): DrumRow[] {
       source,
       volume: isNum(r.volume) ? clamp(r.volume, 0, 1) : 0.8,
       muted: r.muted === true,
+      ...parseTrim(r),
     })
   }
   return rows

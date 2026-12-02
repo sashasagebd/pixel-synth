@@ -11,12 +11,13 @@
  * (pan, sends) here without touching instruments.
  */
 
-import { type DrumTrack, type Project, type Track } from '../state/project'
+import { type DrumRow, type DrumTrack, type Project, samplePlayback, type Track } from '../state/project'
 import { isAudible } from '../state/tracks'
 import type { Sends, SynthParams } from '../state/sound'
 import { playDrum } from './drums'
 import type { MeterReading } from './engine'
 import type { SharedFx } from './fx'
+import type { SampleBank } from './sampleBank'
 import { SubtractiveSynth } from './synth'
 
 type MeterListener = (r: MeterReading) => void
@@ -101,19 +102,52 @@ class SynthInstrument implements Instrument {
   stopTriggered = () => this.synth.stopTriggered()
 }
 
+/** Built-in drums are synthesized hot; samples play at their own level. */
+const BUILTIN_LEVEL = 1
+const CUT_FADE = 0.005 // s: a new hit on a row fades the previous one out this fast
+
 class DrumInstrument implements Instrument {
   kit: DrumTrack
   private readonly ctx: BaseAudioContext
   private readonly out: AudioNode
-  constructor(ctx: BaseAudioContext, out: AudioNode, kit: DrumTrack) {
+  private readonly bank: SampleBank
+  /** The last sample hit per row, so the next hit can cut it off. */
+  private readonly lastHit = new Map<string, { src: AudioBufferSourceNode; gain: GainNode }>()
+
+  constructor(ctx: BaseAudioContext, out: AudioNode, kit: DrumTrack, bank: SampleBank) {
     this.ctx = ctx
     this.out = out
     this.kit = kit
+    this.bank = bank
   }
+
   trigger(pitch: number, velocity: number, time: number) {
     const row = this.kit.rows.find((r) => r.note === pitch)
-    if (!row || row.muted || row.source.kind !== 'builtin') return // samples arrive in Milestone 5
-    playDrum(this.ctx, this.out, row.source.voice, time, velocity * row.volume)
+    if (!row || row.muted) return
+    if (row.source.kind === 'builtin') playDrum(this.ctx, this.out, row.source.voice, time, velocity * row.volume * BUILTIN_LEVEL)
+    else this.playSample(row, row.source.sampleId, velocity, time)
+  }
+
+  private playSample(row: DrumRow, sampleId: string, velocity: number, time: number) {
+    const buffer = this.bank.get(sampleId, row.reverse)
+    if (!buffer) return // still loading, or the sample was deleted
+    const { offset, duration, rate } = samplePlayback(row, buffer.duration)
+
+    const prev = this.lastHit.get(row.id)
+    if (prev) {
+      prev.gain.gain.cancelAndHoldAtTime(time)
+      prev.gain.gain.setTargetAtTime(0, time, CUT_FADE)
+      prev.src.stop(time + CUT_FADE * 6)
+    }
+    const gain = new GainNode(this.ctx, { gain: velocity * row.volume })
+    const src = new AudioBufferSourceNode(this.ctx, { buffer, playbackRate: rate })
+    src.connect(gain).connect(this.out)
+    src.start(time, offset, duration)
+    src.onended = () => {
+      gain.disconnect()
+      if (this.lastHit.get(row.id)?.src === src) this.lastHit.delete(row.id)
+    }
+    this.lastHit.set(row.id, { src, gain })
   }
   noteOn(pitch: number, velocity: number) {
     this.trigger(pitch, velocity, this.ctx.currentTime)
@@ -132,15 +166,25 @@ export class TrackRack {
   private readonly ctx: BaseAudioContext
   private readonly master: AudioNode
   private readonly fx: SharedFx
+  readonly bank: SampleBank
 
-  constructor(ctx: BaseAudioContext, master: AudioNode, fx: SharedFx) {
+  constructor(ctx: BaseAudioContext, master: AudioNode, fx: SharedFx, bank: SampleBank) {
     this.ctx = ctx
     this.master = master
     this.fx = fx
+    this.bank = bank
   }
 
   /** Creates, updates and removes track audio to match the project. Cheap to call on every change. */
   sync(project: Project) {
+    // Decode samples that kits use (in the background); free ones no longer used.
+    const used = new Set<string>()
+    for (const t of project.tracks) {
+      if (t.kind === 'drum') for (const r of t.rows) if (r.source.kind === 'sample') used.add(r.source.sampleId)
+    }
+    for (const id of used) void this.bank.load(id)
+    this.bank.keepOnly(used)
+
     const ids = new Set(project.tracks.map((t) => t.id))
     for (const [id, slot] of this.slots) {
       if (!ids.has(id)) {
@@ -157,7 +201,7 @@ export class TrackRack {
         const instrument =
           track.kind === 'synth'
             ? new SynthInstrument(this.ctx, channel.input, track.synth)
-            : new DrumInstrument(this.ctx, channel.input, track)
+            : new DrumInstrument(this.ctx, channel.input, track, this.bank)
         slot = { kind: track.kind, channel, instrument }
         this.slots.set(track.id, slot)
       }

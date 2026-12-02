@@ -174,10 +174,32 @@
   border-left: var(--px) solid var(--seq-color);
 }
 .seq-row-name {
-  width: 10ch;
+  width: 14ch;
 }
 .seq-row-vol {
   min-width: 3ch;
   text-align: center;
   color: var(--px-fg);
+}
+
+.seq-row-label.drop {
+  outline: 2px dashed var(--px-fg);
+  outline-offset: -2px;
+}
+.seq-row-label.missing {
+  color: var(--px-red);
+}
+.seq-row-editor {
+  --snd-color: var(--seq-color);
+}
+.seq-sample-opts {
+  flex-basis: 100%;
+  display: flex;
+  align-items: center;
+  gap: calc(var(--px) * 2);
+}
+.seq-drop-error {
+  margin: 0;
+  color: var(--px-red);
+  cursor: pointer;
 }

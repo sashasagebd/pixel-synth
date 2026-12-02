@@ -81,3 +81,17 @@ v1 has one shared delay and one shared reverb with a per-track send amount. If t
 - Per-track reverb was considered and rejected for v1: reverb is the most expensive effect in the browser, and many of them hurt responsiveness.
 
 **Why not v1:** shared effects with sends are light (cost doesn't grow with track count), keep mixes cohesive, and keep the editor small. Decided 2026-12-02.
+
+## Audio tracks on a song timeline
+
+Long recordings (a full guitar part, vocals) placed on a timeline that plays through a whole song, instead of loop patterns of up to 4 bars.
+
+- **Why not v1:** needs an arrangement view (song timeline) and streaming or chunked playback for long audio; samples are capped at 2 minutes and play from kit rows. Came up 2026-12-02: a user may want to drop in a whole-song guitar part.
+- **How it fits:** a new track kind (`audio`) with clips positioned in ticks on a timeline; the tick-based timing model already supports it.
+
+## Record live input into a sample
+
+Record the live audio input (Milestone 6) straight into the sample library, e.g. to capture a guitar riff and loop it.
+
+- **Why not v1:** live input in v1 is for playing through the effects, not recording.
+- **How it fits:** record from the input node with a MediaRecorder or worklet, then save through the same path as imported samples.

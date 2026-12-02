@@ -10,9 +10,13 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { useApp } from '../app/context'
 import { addNote, cycleVelocity, noteCovering, noteStartingIn, pitchRange, removeNote, resizeNote, setLengthBars, setResolution, stepsPerBar, VELOCITY } from '../state/pattern'
-import { BAR_TICKS, DRUM_VOICE_INFO, DRUM_VOICES, type DrumTrack, MAX_BARS, type StepResolution, TICKS_PER_STEP, trackLengthTicks } from '../state/project'
+import { BAR_TICKS, DRUM_VOICE_INFO, DRUM_VOICES, type DrumRow, type DrumSource, type DrumTrack, MAX_BARS, type StepResolution, TICKS_PER_STEP, trackLengthTicks } from '../state/project'
 import { projectStore, useProject } from '../state/projectStore'
-import { addRow, canAddRow, moveRow, removeRow, renameRow, setRowSource, setRowVolume, toggleRowMute } from '../state/tracks'
+import { addRow, canAddRow, moveRow, removeRow, renameRow, setRowSampleOptions, setRowSource, setRowVolume, toggleRowMute } from '../state/tracks'
+import { type ParamSpec } from '../state/sound'
+import { formatDuration, sampleLibrary, useSamples } from '../samples/library'
+import { hasFiles, importFiles } from '../samples/import'
+import { Knob } from './Knob'
 import { onFrame } from './frameLoop'
 import './sequencer.css'
 
@@ -33,7 +37,7 @@ const velocityClass = (v: number) => (v >= VELOCITY.accent - 0.01 ? 'accent' : v
 type Gesture = { pitch: number; startStep: number; noteId: string; existed: boolean; lastStep: number }
 
 /** One grid row: a pitch on synth tracks, a kit sound on drum tracks. */
-type Row = { pitch: number; label: string; black: boolean; rowId?: string; muted?: boolean }
+type Row = { pitch: number; label: string; black: boolean; rowId?: string; muted?: boolean; missing?: boolean }
 
 export function Sequencer({ trackId }: { trackId: string }) {
   const { playing, position, preview } = useApp()
@@ -41,6 +45,9 @@ export function Sequencer({ trackId }: { trackId: string }) {
   const [bar, setBar] = useState(0)
   const [base, setBase] = useState(48) // lowest visible pitch (C3)
   const [editingRow, setEditingRow] = useState<string | null>(null)
+  const [dropRow, setDropRow] = useState<string | null>(null)
+  const [dropError, setDropError] = useState<string | null>(null)
+  const samples = useSamples()
   const gridRef = useRef<HTMLDivElement>(null)
   const playheadRef = useRef<HTMLDivElement>(null)
   const tabsRef = useRef<HTMLDivElement>(null)
@@ -128,7 +135,14 @@ export function Sequencer({ trackId }: { trackId: string }) {
 
   const isDrum = track.kind === 'drum'
   const rows: Row[] = isDrum
-    ? track.rows.map((r) => ({ pitch: r.note, label: r.name, black: false, rowId: r.id, muted: r.muted }))
+    ? track.rows.map((r) => ({
+        pitch: r.note,
+        label: r.name,
+        black: false,
+        rowId: r.id,
+        muted: r.muted,
+        missing: r.source.kind === 'sample' && !samples.some((x) => x.id === (r.source as { sampleId: string }).sampleId),
+      }))
     : Array.from({ length: 12 }, (_, i) => base + 11 - i).map((p) => ({ pitch: p, label: noteName(p), black: BLACK.has(p % 12) }))
   const range = pitchRange(track)
   const stepsPerBeat = steps / 4
@@ -180,6 +194,11 @@ export function Sequencer({ trackId }: { trackId: string }) {
         )}
       </div>
 
+      {dropError && (
+        <p className="seq-drop-error" role="status" onClick={() => setDropError(null)}>
+          {dropError}
+        </p>
+      )}
       {isDrum && editRow && <DrumRowEditor kit={track} rowId={editRow.id} onClose={() => setEditingRow(null)} />}
 
       <div className="seq-body" onContextMenu={(e) => e.preventDefault()}>
@@ -197,11 +216,28 @@ export function Sequencer({ trackId }: { trackId: string }) {
             isDrum ? (
               <button
                 key={r.rowId}
-                className={`seq-row-label${r.muted ? ' muted' : ''}${editingRow === r.rowId ? ' editing' : ''}`}
-                title="Edit this row"
+                className={`seq-row-label${r.muted ? ' muted' : ''}${editingRow === r.rowId ? ' editing' : ''}${dropRow === r.rowId ? ' drop' : ''}${r.missing ? ' missing' : ''}`}
+                title={r.missing ? 'Sample missing: click to pick another sound' : 'Edit this row (or drop an audio file here)'}
                 onClick={() => setEditingRow((id) => (id === r.rowId ? null : r.rowId!))}
+                onDragOver={(e) => {
+                  if (!hasFiles(e)) return
+                  e.preventDefault()
+                  setDropRow(r.rowId!)
+                }}
+                onDragLeave={() => setDropRow(null)}
+                onDrop={async (e) => {
+                  if (!hasFiles(e)) return
+                  e.preventDefault()
+                  setDropRow(null)
+                  // Import the first file and put it on this row.
+                  const { added, errors } = await importFiles([...e.dataTransfer.files].slice(0, 1))
+                  setDropError(errors[0] ?? null)
+                  if (added[0]) {
+                    projectStore.set((p) => assignSound(p, track.id, r.rowId!, { kind: 'sample', sampleId: added[0].id }))
+                  }
+                }}
               >
-                {r.label}
+                {r.missing ? `? ${r.label}` : r.label}
               </button>
             ) : (
               <span key={r.pitch} className={r.black ? 'black' : undefined}>
@@ -260,11 +296,65 @@ export function Sequencer({ trackId }: { trackId: string }) {
 }
 
 /** Edits one kit row: name, sound, volume, mute, order, delete. */
+/** Select value for a sound: "b:kick" or "s:<sampleId>". */
+const soundValue = (s: DrumSource) => (s.kind === 'builtin' ? `b:${s.voice}` : `s:${s.sampleId}`)
+
+function parseSoundValue(v: string): DrumSource | null {
+  if (v.startsWith('s:')) return { kind: 'sample', sampleId: v.slice(2) }
+  const voice = DRUM_VOICES.find((x) => `b:${x}` === v)
+  return voice ? { kind: 'builtin', voice } : null
+}
+
+/** The name a row would have by default for a sound. */
+function soundName(s: DrumSource): string | undefined {
+  return s.kind === 'builtin' ? DRUM_VOICE_INFO[s.voice].name : sampleLibrary.find(s.sampleId)?.name
+}
+
+/**
+ * Puts a sound on a row. If the row still had its old sound's default name,
+ * it takes the new sound's name; a name the user typed is kept.
+ */
+function assignSound(p: Parameters<typeof setRowSource>[0], trackId: string, rowId: string, source: DrumSource) {
+  const kit = p.tracks.find((t) => t.id === trackId)
+  const row = kit?.kind === 'drum' ? kit.rows.find((r) => r.id === rowId) : undefined
+  let next = setRowSource(p, trackId, rowId, source)
+  const newName = soundName(source)
+  if (row && newName && row.name === soundName(row.source)) next = renameRow(next, trackId, rowId, newName)
+  return next
+}
+
+const TUNE: ParamSpec = { label: 'TUNE', min: -12, max: 12, default: 0, scale: 'linear', step: 1, format: (v) => (v > 0 ? `+${v}` : `${v}`) }
+const trimSpec = (label: string, def: number, length: number): ParamSpec => ({
+  label,
+  min: 0,
+  max: 1,
+  default: def,
+  scale: 'linear',
+  format: (v) => formatDuration(v * length),
+})
+
+function SampleOptions({ kit, row, length }: { kit: DrumTrack; row: DrumRow; length: number }) {
+  const set = (opts: Parameters<typeof setRowSampleOptions>[3]) => projectStore.set((p) => setRowSampleOptions(p, kit.id, row.id, opts))
+  return (
+    <div className="seq-sample-opts">
+      <Knob spec={TUNE} value={row.tune} onChange={(tune) => set({ tune })} />
+      <Knob spec={trimSpec('START', 0, length)} value={row.start} onChange={(start) => set({ start })} />
+      <Knob spec={trimSpec('END', 1, length)} value={row.end} onChange={(end) => set({ end })} />
+      <button className="seq-btn" aria-pressed={row.reverse} title="Play backwards" onClick={() => set({ reverse: !row.reverse })}>
+        REV
+      </button>
+    </div>
+  )
+}
+
 function DrumRowEditor({ kit, rowId, onClose }: { kit: DrumTrack; rowId: string; onClose: () => void }) {
+  const samples = useSamples()
   const row = kit.rows.find((r) => r.id === rowId)
   if (!row) return null
   const index = kit.rows.indexOf(row)
   const set = projectStore.set
+  const sample = row.source.kind === 'sample' ? samples.find((x) => x.id === (row.source as { sampleId: string }).sampleId) : undefined
+  const missing = row.source.kind === 'sample' && !sample
   return (
     <div className="seq-row-editor">
       <input
@@ -279,17 +369,32 @@ function DrumRowEditor({ kit, rowId, onClose }: { kit: DrumTrack; rowId: string;
       <select
         className="px-select"
         aria-label="Sound"
-        value={row.source.kind === 'builtin' ? row.source.voice : ''}
+        value={soundValue(row.source)}
         onChange={(e) => {
-          const voice = DRUM_VOICES.find((v) => v === e.target.value)
-          if (voice) set((p) => setRowSource(p, kit.id, row.id, { kind: 'builtin', voice }))
+          const source = parseSoundValue(e.target.value)
+          if (source) set((p) => assignSound(p, kit.id, row.id, source))
         }}
       >
-        {DRUM_VOICES.map((v) => (
-          <option key={v} value={v}>
-            {DRUM_VOICE_INFO[v].name}
-          </option>
-        ))}
+        <optgroup label="Built-in">
+          {DRUM_VOICES.map((v) => (
+            <option key={v} value={`b:${v}`}>
+              {DRUM_VOICE_INFO[v].name}
+            </option>
+          ))}
+        </optgroup>
+        <optgroup label="Samples">
+          {samples.map((x) => (
+            <option key={x.id} value={`s:${x.id}`}>
+              {x.name}
+            </option>
+          ))}
+          {missing && <option value={soundValue(row.source)}>(missing)</option>}
+          {samples.length === 0 && (
+            <option value="" disabled>
+              (import in the Samples window)
+            </option>
+          )}
+        </optgroup>
       </select>
       <span className="seq-group" aria-label="Row volume">
         VOL
@@ -329,6 +434,7 @@ function DrumRowEditor({ kit, rowId, onClose }: { kit: DrumTrack; rowId: string;
       <button className="seq-btn" title="Close" onClick={onClose}>
         x
       </button>
+      {sample && <SampleOptions kit={kit} row={row} length={sample.duration} />}
     </div>
   )
 }

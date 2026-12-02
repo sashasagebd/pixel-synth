@@ -1,6 +1,7 @@
 import meterWorkletUrl from './worklets/meter.worklet.ts?worker&url'
 import type { Project } from '../state/project'
 import { SharedFx } from './fx'
+import { SampleBank } from './sampleBank'
 import { TrackRack } from './tracks'
 
 export type MeterReading = { peak: number; rms: number }
@@ -28,6 +29,25 @@ export class AudioEngine {
     this.fx = new SharedFx(ctx, this.master)
   }
 
+  private previewing: AudioBufferSourceNode | null = null
+
+  /** Plays a library sample once on the master (stops any preview already playing). */
+  async previewSample(id: string) {
+    this.previewing?.stop()
+    const buffer = await this.tracks.bank.load(id)
+    if (!buffer) return
+    const src = new AudioBufferSourceNode(this.ctx, { buffer })
+    src.connect(this.master)
+    src.start()
+    src.onended = () => src.disconnect()
+    this.previewing = src
+  }
+
+  stopPreview() {
+    this.previewing?.stop()
+    this.previewing = null
+  }
+
   /** Brings all audio in line with the project (tracks, sounds, mix, effects). Cheap; call on every change. */
   sync(project: Project) {
     this.tracks.sync(project)
@@ -39,7 +59,7 @@ export class AudioEngine {
     const ctx = new AudioContext({ latencyHint })
     const engine = new AudioEngine(ctx)
     await engine.initMeter()
-    engine.tracks = new TrackRack(ctx, engine.master, engine.fx)
+    engine.tracks = new TrackRack(ctx, engine.master, engine.fx, new SampleBank(ctx))
     await ctx.resume()
     return engine
   }
