@@ -1,5 +1,5 @@
 // Palettes and fonts the user can choose from in Settings.
-// Sweetie 16 + Departure Mono are the defaults and match the values in
+// Sweetie 16 + Silkscreen are the defaults and match the values in
 // styles/pixel.css. Other fonts are lazy-loaded only when selected.
 
 export type Palette = {
@@ -114,8 +114,8 @@ export type FontOption = {
 }
 
 export const FONTS: FontOption[] = [
-  { name: 'Departure Mono', family: "'Departure Mono'", size: 11, note: 'mono, 11px grid, readable' },
-  { name: 'Silkscreen', family: "'Silkscreen'", size: 16, note: 'tiny caps, very blocky', load: () => import('@fontsource/silkscreen/latin-400.css') },
+  { name: 'Silkscreen', family: "'Silkscreen'", size: 16, note: 'tiny caps, very blocky' },
+  { name: 'Departure Mono', family: "'Departure Mono'", size: 11, note: 'mono, 11px grid, readable', load: () => import('./fonts/departure-mono.css') },
   { name: 'Pixelify Sans', family: "'Pixelify Sans'", size: 16, note: 'proportional, friendly', load: () => import('@fontsource/pixelify-sans/latin-400.css') },
   { name: 'Press Start 2P', family: "'Press Start 2P'", size: 8, note: 'chunky 8x8, wide', load: () => import('@fontsource/press-start-2p/latin-400.css') },
   { name: 'VT323', family: "'VT323'", size: 20, note: 'terminal / DOS feel', load: () => import('@fontsource/vt323/latin-400.css') },

@@ -115,7 +115,7 @@ export function defaultLayout(): Layout {
   return {
     version: 1,
     dockCollapsed: false,
-    windows: [at('keyboard', 0, 0), at('meter', 72, 0), at('midi', 0, 22), at('settings', 0, 0, true)],
+    windows: [at('keyboard', 0, 0), at('meter', WINDOW_SPECS.keyboard.size.w, 0), at('midi', 0, WINDOW_SPECS.keyboard.size.h), at('settings', 0, 0, true)],
   }
 }
 

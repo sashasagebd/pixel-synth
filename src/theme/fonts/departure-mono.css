@@ -1,0 +1,6 @@
+/* Loaded on demand when Departure Mono is picked in Settings. */
+@font-face {
+  font-family: 'Departure Mono';
+  src: url('../../assets/fonts/departure-mono/DepartureMono-Regular.woff2') format('woff2');
+  font-display: swap;
+}

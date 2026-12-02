@@ -97,7 +97,7 @@ A browser-based music tool that sits between a live performance instrument and a
 - Keep sprites, icons, and meters on a pixel grid so they stay crisp at any size.
 - **User-selectable palette and font** (a v1 feature, in the Settings window). The app ships one default pair plus a set of alternatives. Palettes are CSS variables. Alternative fonts are lazy-loaded only when selected, so they cost nothing until used.
 - All colors come from palette variables. Components never hard-code colors, so every palette, including the light one, works everywhere.
-- **Defaults:** Sweetie 16 palette and Departure Mono font (chosen 2026-12-02). For now all 8 palettes and 8 fonts are offered as alternatives.
+- **Defaults:** Sweetie 16 palette and Silkscreen font at 16px (chosen 2026-12-02; Silkscreen replaced Departure Mono the same day). One font for the whole UI, not separate title and text fonts. All 8 palettes and 8 fonts stay available in Settings, since unused fonts cost nothing until picked.
 
 ## Interface: windows and layout
 
@@ -155,5 +155,5 @@ A user can build a loop with synth and drum tracks on the sequencer, export it, 
 - **License.** Not decided. Options: MIT, GPL-3.0, or proprietary.
 - **Project name.** Working title only.
 - **Browser support beyond Chromium.** Revisit before any broader release.
-- ~~**Default palette and font.**~~ Resolved 2026-12-02: Sweetie 16 and Departure Mono. Open: whether all 8 alternatives of each ship in v1 or a shorter list.
+- ~~**Default palette and font.**~~ Resolved 2026-12-02: Sweetie 16 and Silkscreen, with all alternatives kept in Settings.
 - **Bundle-size budget.** Not set. Choose a target once the stack is in place.

@@ -44,7 +44,7 @@ export function Window({ win, active, placeholder, onDragStart, onResizeStart, o
       >
         <span className="win-tag">{spec.tag}</span>
         <span className="win-name">{spec.title}</span>
-        <button className="win-btn" title="Park in dock" aria-label={`Park ${spec.title}`} onClick={onPark}>
+        <button className="win-btn win-btn-park" title="Park in dock" aria-label={`Park ${spec.title}`} onClick={onPark}>
           _
         </button>
         <button className="win-btn" title="Close" aria-label={`Close ${spec.title}`} onClick={onClose}>

@@ -17,8 +17,8 @@ export type WindowSpec = {
 
 export const WINDOW_SPECS: Record<WindowType, WindowSpec> = {
   keyboard: { title: 'Keyboard', tag: 'KEY', multi: false, min: { w: 28, h: 14 }, size: { w: 72, h: 22 } },
-  meter: { title: 'Master', tag: 'MTR', multi: false, min: { w: 12, h: 14 }, size: { w: 12, h: 22 } },
-  midi: { title: 'MIDI', tag: 'MID', multi: false, min: { w: 30, h: 9 }, size: { w: 44, h: 10 } },
+  meter: { title: 'Master', tag: 'MTR', multi: false, min: { w: 13, h: 14 }, size: { w: 13, h: 22 } },
+  midi: { title: 'MIDI', tag: 'MID', multi: false, min: { w: 30, h: 11 }, size: { w: 48, h: 13 } },
   settings: { title: 'Settings', tag: 'SET', multi: false, min: { w: 36, h: 24 }, size: { w: 52, h: 44 } },
 }
 

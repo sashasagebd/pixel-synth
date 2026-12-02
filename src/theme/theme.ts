@@ -2,7 +2,7 @@ import { FONTS, PALETTES, type FontOption, type Palette } from './themes'
 
 export type ThemeChoice = { palette: string; font: string }
 
-export const DEFAULT_THEME: ThemeChoice = { palette: 'Sweetie 16', font: 'Departure Mono' }
+export const DEFAULT_THEME: ThemeChoice = { palette: 'Sweetie 16', font: 'Silkscreen' }
 
 const STORAGE_KEY = 'px-theme'
 
