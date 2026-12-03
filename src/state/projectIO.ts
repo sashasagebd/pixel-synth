@@ -31,6 +31,7 @@ import {
   MAX_PATTERNS,
   type Pattern,
 } from './project.ts'
+import { parseSong } from './song.ts'
 import { FX_PARAMS, sanitize, sanitizeSynth, SEND_PARAMS } from './sound.ts'
 
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
@@ -173,5 +174,6 @@ export function parseProject(raw: unknown): Project {
       : (unique.find((t) => t.kind !== 'input') ?? unique[0]).id,
     fx: sanitize(FX_PARAMS, p.fx),
     master: isNum(p.master) ? clamp(p.master, 0, 1) : DEFAULT_VOLUME,
+    song: parseSong(p.song, unique),
   }
 }

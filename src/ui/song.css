@@ -1,0 +1,145 @@
+/* Song window (src/ui/SongPanel.tsx). Lane names and the ruler stay put while scrolling. */
+.song {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--px) * 2);
+  height: 100%;
+}
+.song-toolbar {
+  /* One fixed-height line, whatever it shows, so the timeline never jumps when a clip is selected. */
+  flex: none;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: calc(var(--px) * 3);
+  height: calc(var(--px) * 7);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none; /* still scrolls (trackpad, Shift+wheel) in a very narrow window */
+  white-space: nowrap;
+}
+.song-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: var(--px-bg);
+}
+.song-canvas {
+  position: relative;
+  min-height: 100%;
+}
+.song-ruler,
+.song-lane {
+  display: flex;
+  height: calc(var(--px) * 6);
+}
+.song-ruler {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--px-bg-2);
+}
+.song-lane {
+  border-top: 2px solid var(--px-bg-2);
+}
+.song-corner,
+.song-label {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  flex: none;
+  width: 96px;
+  padding: 0 var(--px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: calc(var(--px) * 6);
+  background: var(--px-bg-2);
+}
+.song-corner {
+  color: var(--px-dim);
+  z-index: 3;
+}
+.song-label {
+  border-left: var(--px) solid var(--seq-color);
+}
+.song-bars,
+.song-area {
+  position: relative;
+  flex: 1;
+}
+.song-bars {
+  cursor: pointer;
+}
+.song-bars span {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  padding-left: 2px;
+  border-left: 2px solid var(--px-bg);
+  color: var(--px-dim);
+  line-height: calc(var(--px) * 6);
+}
+.song-bars span.major {
+  border-left-color: var(--px-dim);
+  color: var(--px-fg);
+}
+.song-bars .song-start {
+  z-index: 1;
+  width: var(--px);
+  padding: 0;
+  border: none;
+  background: var(--px-accent);
+}
+.song-area {
+  cursor: cell;
+}
+.song-clip {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  overflow: hidden;
+  background: var(--seq-color);
+  color: var(--px-shadow);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.song-clip.empty {
+  opacity: 0.45;
+}
+.song-clip.selected {
+  box-shadow: inset 0 0 0 2px var(--px-fg);
+}
+.song-clip-name {
+  position: absolute;
+  left: var(--px);
+  line-height: calc(var(--px) * 5);
+}
+/* Each extra pass of the pattern starts at a mark. */
+.song-repeat {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: color-mix(in srgb, var(--px-shadow) 45%, var(--seq-color));
+}
+.song-handle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 8px;
+  cursor: ew-resize;
+  background: color-mix(in srgb, var(--px-fg) 30%, var(--seq-color));
+}
+.song-playhead {
+  display: none;
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  z-index: 2;
+  pointer-events: none;
+  background: var(--px-fg);
+}

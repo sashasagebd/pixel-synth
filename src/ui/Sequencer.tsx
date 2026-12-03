@@ -14,6 +14,7 @@ import { useApp } from '../app/context'
 import { addNote, cycleVelocity, duplicatePattern, nextEmptyPattern, noteCovering, noteStartingIn, patternHasNotes, pitchRange, removeNote, resizeNote, selectPattern, setLengthBars, setResolution, stepsPerBar, toggleSlide, VELOCITY } from '../state/pattern'
 import { monoHidden } from '../audio/mono'
 import { BAR_TICKS, DRUM_VOICE_INFO, DRUM_VOICES, type DrumRow, type DrumSource, type DrumTrack, MAX_BARS, MAX_PATTERNS, patternLetter, type StepResolution, TICKS_PER_STEP, trackLengthTicks } from '../state/project'
+import { clipAt } from '../state/song'
 import { projectStore, useProject } from '../state/projectStore'
 import { addRow, canAddRow, moveRow, removeRow, renameRow, setRowSampleOptions, setRowSource, setRowVolume, toggleRowMute } from '../state/tracks'
 import { type ParamSpec } from '../state/sound'
@@ -46,6 +47,7 @@ type Row = { pitch: number; label: string; black: boolean; rowId?: string; muted
 export function Sequencer({ trackId }: { trackId: string }) {
   const { playing, position, preview } = useApp()
   const track = useProject((p) => p.tracks.find((t) => t.id === trackId))
+  const song = useProject((p) => p.song)
   const [bar, setBar] = useState(0)
   const [base, setBase] = useState(48) // lowest visible pitch (C3)
   const [editingRow, setEditingRow] = useState<string | null>(null)
@@ -73,7 +75,17 @@ export function Sequencer({ trackId }: { trackId: string }) {
       return
     }
     return onFrame(() => {
-      const tick = position() % trackLengthTicks(track)
+      // SONG mode: follow the clip playing on this track, if it uses the pattern shown here.
+      let tick = position() % trackLengthTicks(track)
+      if (song.mode === 'song') {
+        const clip = clipAt(song, track.id, position())
+        if (!clip || clip.pattern !== track.pattern) {
+          head.style.display = 'none'
+          clearTabs()
+          return
+        }
+        tick = (position() - clip.startBar * BAR_TICKS) % trackLengthTicks(track)
+      }
       const playingBar = Math.floor(tick / BAR_TICKS)
       const step = Math.floor((tick % BAR_TICKS) / stepTicks)
       head.style.display = playingBar === viewBar ? 'block' : 'none'
@@ -82,7 +94,7 @@ export function Sequencer({ trackId }: { trackId: string }) {
       clearTabs()
       tabsRef.current?.querySelector(`[data-bar="${playingBar}"]`)?.classList.add('playing')
     })
-  }, [playing, position, track, viewBar, stepTicks, steps])
+  }, [playing, position, track, song, viewBar, stepTicks, steps])
 
   if (!track) return <p className="hint">This track no longer exists.</p>
   if (track.kind === 'input') return <p className="hint">The live input has no sequencer. Pick another track above, or open its Sound window.</p>

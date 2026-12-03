@@ -144,7 +144,18 @@ export type Project = {
   fx: FxSettings
   /** Master level, 0..1 (the Mixer's MASTER fader). */
   master: number
+  /** The arrangement (Milestone 13b): pattern clips, the start marker, and LOOP or SONG playback. */
+  song: Song
 }
+
+/**
+ * A pattern placed on a track's lane: from `startBar`, `bars` long. The
+ * pattern repeats to fill it (or is cut short if the clip is shorter).
+ */
+export type Clip = { id: string; trackId: string; pattern: number; startBar: number; bars: number }
+export type Song = { clips: Clip[]; startBar: number; mode: 'loop' | 'song' }
+export const MAX_SONG_BARS = 999
+export const emptySong = (): Song => ({ clips: [], startBar: 0, mode: 'loop' })
 
 export const DEFAULT_VOLUME = 0.8 // tracks and master
 
@@ -185,5 +196,5 @@ export function createTrack(kind: Track['kind'], name: string, color: number, id
 
 export function createEmptyProject(): Project {
   const synth = createTrack('synth', 'Synth 1', 0, 'track-1')
-  return { version: PROJECT_VERSION, name: 'Untitled', bpm: 120, swing: 0, tracks: [synth], keysTrackId: synth.id, fx: defaultFx(), master: DEFAULT_VOLUME }
+  return { version: PROJECT_VERSION, name: 'Untitled', bpm: 120, swing: 0, tracks: [synth], keysTrackId: synth.id, fx: defaultFx(), master: DEFAULT_VOLUME, song: emptySong() }
 }

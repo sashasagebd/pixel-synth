@@ -4,6 +4,7 @@ import { AudioEngine } from './audio/engine'
 import { Scheduler } from './audio/scheduler'
 import { TakeRecorder } from './audio/takeRecorder'
 import { MidiInput, MidiUnavailableError } from './midi/midi'
+import { BAR_TICKS } from './state/project'
 import { projectStore } from './state/projectStore'
 import { ProjectMenu } from './ui/ProjectMenu'
 import { TakeDialogHost } from './ui/TakeControls'
@@ -53,6 +54,11 @@ export function App() {
         (track, note, time, duration, glide) =>
           created.tracks.instrument(track.id)?.trigger(note.pitch, note.velocity, time, duration, glide),
         () => created.tracks.stopTriggered(),
+        () => {
+          // The song played to its end.
+          takesRef.current?.transportStopped()
+          setPlaying(false)
+        },
       )
       const scheduler = schedulerRef.current
       takesRef.current = new TakeRecorder(
@@ -125,7 +131,11 @@ export function App() {
     playFromRef.current = playFrom
   }, [playFrom])
 
-  const play = useCallback(() => playFrom(0), [playFrom])
+  // LOOP plays from bar 1; SONG from its start marker.
+  const play = useCallback(() => {
+    const { song } = projectStore.get()
+    return playFrom(song.mode === 'song' ? song.startBar * BAR_TICKS : 0)
+  }, [playFrom])
 
   const stop = useCallback(() => {
     playRequest.current++

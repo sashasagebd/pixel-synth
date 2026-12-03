@@ -21,6 +21,7 @@ import {
   type Track,
   type NoteEvent,
 } from './project.ts'
+import { removeTrackClips } from './song.ts'
 import { addNote, VELOCITY } from './pattern.ts'
 
 const mapTrack = (p: Project, id: string, fn: (t: Track) => Track): Project => ({
@@ -91,7 +92,7 @@ export function removeTrack(p: Project, id: string): Project {
     const after = tracks.slice(index).find(isNoteTrack)
     keysTrackId = (after ?? [...tracks].reverse().find(isNoteTrack))!.id
   }
-  return { ...p, tracks, keysTrackId }
+  return { ...p, tracks, keysTrackId, song: removeTrackClips(p.song, id) }
 }
 
 export function moveTrack(p: Project, id: string, toIndex: number): Project {

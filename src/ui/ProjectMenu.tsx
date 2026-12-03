@@ -19,6 +19,8 @@ import { renderSeconds } from '../audio/renderPlan'
 import { formatDuration } from '../samples/library'
 import { ZipError } from '../io/zip'
 import { formatBytes, ImportError } from '../samples/library'
+import { trackHasNotes } from '../state/pattern'
+import { songEndBar } from '../state/song'
 import { projectStore, useProject } from '../state/projectStore'
 import { Dialog } from './Dialog'
 import './project.css'
@@ -221,7 +223,9 @@ function AudioExportDialog({ onClose }: { onClose: (n?: Notice) => void }) {
   const [progress, setProgress] = useState<{ stage: string; fraction: number } | null>(null)
   const { total } = renderSeconds(project, loops, tail)
   const estimate = format === 'wav' ? total * 44100 * 2 * 2 : (total * 192_000) / 8
-  const hasNotes = project.tracks.some((t) => t.notes.length > 0)
+  const song = project.song.mode === 'song'
+  // What will play: in SONG mode, clips; in LOOP mode, each track's current pattern.
+  const hasNotes = song ? project.song.clips.length > 0 && project.tracks.some(trackHasNotes) : project.tracks.some((t) => t.notes.length > 0)
   const hasInput = project.tracks.some((t) => t.kind === 'input')
 
   const render = async () => {
@@ -250,13 +254,24 @@ function AudioExportDialog({ onClose }: { onClose: (n?: Notice) => void }) {
   return (
     <Dialog title="Export audio" onCancel={() => !progress && onClose()}>
       {choice('FORMAT', ['wav', 'mp3'] as AudioFormat[], format, setFormat, (f) => (f === 'wav' ? 'WAV (lossless)' : 'MP3 (192 kbps)'))}
-      {choice('REPEATS', REPEATS, loops, setLoops, (n) => `${n}x`)}
+      {song ? (
+        <div className="dlg-row">
+          <span className="dlg-label">SONG</span>
+          The whole song, from bar 1 ({songEndBar(project.song)} bars). Switch to LOOP to export repeats of the loop.
+        </div>
+      ) : (
+        choice('REPEATS', REPEATS, loops, setLoops, (n) => `${n}x`)
+      )}
       {choice('TAIL', TAILS, tail, setTail, (n) => `${n}s`)}
       <p className="hint">
         Length {formatDuration(total)}, about {formatBytes(estimate)}. The tail lets reverb and echoes ring out.
         {hasInput && ' The live input is not included (only recorded audio can be exported).'}
       </p>
-      {!hasNotes && <p className="dlg-warn">There are no notes yet, so the export would be silent.</p>}
+      {!hasNotes && (
+        <p className="dlg-warn">
+          {song ? 'The song has no clips with notes yet, so the export would be silent.' : 'There are no notes yet, so the export would be silent.'}
+        </p>
+      )}
       {progress ? (
         <div className="dlg-progress" role="progressbar" aria-valuenow={Math.round(progress.fraction * 100)} aria-valuemin={0} aria-valuemax={100}>
           <span className="dlg-progress-bar">

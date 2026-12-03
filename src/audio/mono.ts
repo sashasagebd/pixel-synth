@@ -8,22 +8,27 @@
  * restarting the envelopes. Wraps around the loop's end.
  */
 
-import { type NoteEvent, type Track, trackLengthTicks } from '../state/project.ts'
+import { BAR_TICKS, type NoteEvent, type Pattern, type Track } from '../state/project.ts'
 
 export type MonoNote = NoteEvent & {
   /** Glide in from the note before (it slides into this one): change pitch, don't restart. */
   glideIn?: true
   /** Held right up to the next note's start (it slides), so its end follows swing like a start. */
   holdToNext?: true
+  /** Its written length, for when a song clip ends before the next note (then it plays normally). */
+  written?: number
 }
 
 export const isMonoTrack = (t: Track): boolean => t.kind === 'synth' && t.synth.mono
 
-/** The notes a mono track plays, with lengths and glides worked out. In start order. */
-export function monoNotes(track: Track): MonoNote[] {
-  const len = trackLengthTicks(track)
+/** The notes a mono track plays (its current pattern), with lengths and glides worked out. In start order. */
+export const monoNotes = (track: Track): MonoNote[] => monoPattern({ notes: track.notes, lengthBars: track.lengthBars })
+
+/** The same for any pattern (the song plays other patterns than the current one). */
+export function monoPattern(pattern: Pattern): MonoNote[] {
+  const len = pattern.lengthBars * BAR_TICKS
   const byStart = new Map<number, NoteEvent>()
-  for (const n of track.notes) {
+  for (const n of pattern.notes) {
     if (n.startTick >= len) continue
     const kept = byStart.get(n.startTick)
     if (!kept || n.pitch > kept.pitch) byStart.set(n.startTick, n)
@@ -39,6 +44,7 @@ export function monoNotes(track: Track): MonoNote[] {
     if (n.slide) {
       out[i].durationTicks = gap
       out[i].holdToNext = true
+      out[i].written = n.durationTicks
       out[j].glideIn = true
     } else {
       out[i].durationTicks = Math.min(n.durationTicks, gap)

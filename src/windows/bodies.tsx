@@ -18,6 +18,7 @@ import type { WindowType } from './types'
 // Rarely opened, so loaded on demand.
 const AboutPanel = lazy(() => import('../ui/AboutPanel').then((m) => ({ default: m.AboutPanel })))
 const MixerPanel = lazy(() => import('../ui/MixerPanel').then((m) => ({ default: m.MixerPanel })))
+const SongPanel = lazy(() => import('../ui/SongPanel').then((m) => ({ default: m.SongPanel })))
 
 const MIN_WHITE_KEY_PX = 22
 const MAX_OCTAVES = 7
@@ -126,6 +127,11 @@ const BODIES: Record<WindowType, (props: { trackId?: string }) => React.ReactNod
   keyboard: KeyboardBody,
   meter: MeterBody,
   midi: MidiBody,
+  song: () => (
+    <Suspense fallback={<p className="hint">Loading...</p>}>
+      <SongPanel />
+    </Suspense>
+  ),
   mixer: () => (
     <Suspense fallback={<p className="hint">Loading...</p>}>
       <MixerPanel />

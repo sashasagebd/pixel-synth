@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useApp } from '../app/context'
 import { BEATS_PER_BAR, MAX_BPM, MIN_BPM, PPQ } from '../state/project'
 import { projectStore, useProject } from '../state/projectStore'
+import { setSongMode } from '../state/song'
 import { onFrame } from './frameLoop'
 import { useTake } from '../app/useTake'
 
@@ -14,6 +15,7 @@ export function Transport() {
   const take = useTake(takes)
   const tempoLocked = take.phase === 'time' // an in-time take is booked against the current tempo
   const bpm = useProject((p) => p.bpm)
+  const mode = useProject((p) => p.song.mode)
   const [bpmText, setBpmText] = useState<string | null>(null) // while typing
   const posRef = useRef<HTMLSpanElement>(null)
 
@@ -71,6 +73,24 @@ export function Transport() {
       >
         {playing ? '■ STOP' : '▶ PLAY'}
       </button>
+      <span className="seq-group" role="radiogroup" aria-label="Playback mode">
+        <button
+          className="seq-btn"
+          aria-pressed={mode === 'loop'}
+          title="LOOP: every track loops its current pattern (for writing)"
+          onClick={() => projectStore.set((p) => setSongMode(p, 'loop'))}
+        >
+          LOOP
+        </button>
+        <button
+          className="seq-btn"
+          aria-pressed={mode === 'song'}
+          title="SONG: play the arrangement in the Song window, from its start marker"
+          onClick={() => projectStore.set((p) => setSongMode(p, 'song'))}
+        >
+          SONG
+        </button>
+      </span>
       <label className="transport-bpm">
         BPM
         <input
