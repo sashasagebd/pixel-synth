@@ -7,7 +7,7 @@
  * last grid rect, so it returns at the same size when taken off a panel.
  */
 
-import { clampRect, findFreeSpot, resolveOverlaps, type Rect } from './layout.ts'
+import { clampRect, findFreeSpot, floatUp, resolveOverlaps, type Rect } from './layout.ts'
 import { MAX_OPEN_WINDOWS, WINDOW_SPECS, type WindowType } from './types.ts'
 
 export type PanelSide = 'left' | 'right' | 'bottom'
@@ -84,6 +84,17 @@ export function retargetWindows(l: Layout, trackIds: readonly string[], fallback
   if (stale.length === 0) return l
   if (!fallback) return stale.reduce(closeWindow, l)
   return { ...l, windows: l.windows.map((w) => (stale.includes(w) ? { ...w, trackId: fallback } : w)) }
+}
+
+/**
+ * TIDY UP: grid windows float straight up, keeping their x and order.
+ * Panels and parked windows don't change. Returns the same layout if
+ * nothing would move.
+ */
+export function tidyUp(l: Layout): Layout {
+  const moved = new Map(floatUp(l.windows.filter((w) => w.area === 'grid')).map((w) => [w.id, w]))
+  if (l.windows.every((w) => (moved.get(w.id)?.y ?? w.y) === w.y)) return l
+  return { ...l, windows: l.windows.map((w) => moved.get(w.id) ?? w) }
 }
 
 export function canOpen(l: Layout, type: WindowType): Refusal | null {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { clampRect, collides, findFreeSpot, resolveOverlaps } from '../src/windows/layout.ts'
+import { clampRect, collides, findFreeSpot, floatUp, resolveOverlaps } from '../src/windows/layout.ts'
 import {
   canOpen,
   closeWindow,
@@ -19,6 +19,7 @@ import {
   resizeWindow,
   retargetWindows,
   setWindowTrack,
+  tidyUp,
   type Win,
 } from '../src/windows/store.ts'
 import { MAX_OPEN_WINDOWS, WINDOW_SPECS } from '../src/windows/types.ts'
@@ -54,6 +55,62 @@ test('a dragged window overlapping another always wins (no flip-flop)', () => {
 test('pushes cascade: a pushed window pushes the next one', () => {
   const out = resolveOverlaps([r('drag', 0, 0, 10, 5), r('a', 0, 2, 10, 5), r('b', 0, 8, 10, 5)], 'drag')
   assert.deepEqual(pos(out), { drag: [0, 0], a: [0, 5], b: [0, 10] })
+})
+
+// --- TIDY UP ---
+
+test('floatUp slides each window straight up, keeping x', () => {
+  const out = floatUp([r('a', 0, 6, 10, 4), r('b', 20, 30, 10, 4), r('c', 0, 20, 10, 4)])
+  assert.deepEqual(pos(out), { a: [0, 0], b: [20, 0], c: [0, 4] })
+})
+
+test('floatUp stops at the first window above, never jumping past it', () => {
+  // c sits under b. Above b there's a 2-row gap c would fit in, but c only slides up to b.
+  const out = floatUp([r('a', 0, 0, 4, 2), r('b', 0, 10, 20, 5), r('c', 6, 30, 6, 2)])
+  assert.deepEqual(pos(out), { a: [0, 0], b: [0, 2], c: [6, 7] })
+})
+
+test('floatUp keeps vertical order within a column and leaves no overlaps', () => {
+  const items = [r('a', 0, 3, 12, 6), r('b', 8, 15, 12, 6), r('c', 2, 40, 6, 3), r('d', 30, 12, 8, 8), r('e', 16, 50, 20, 4)]
+  const out = floatUp(items)
+  for (const a of out) for (const b of out) if (a !== b) assert.ok(!collides(a, b), `${a.id} overlaps ${b.id}`)
+  for (const [i, o] of out.entries()) {
+    assert.equal(o.x, items[i].x)
+    assert.ok(o.y <= items[i].y, `${o.id} moved down`)
+  }
+  const y = Object.fromEntries(out.map((o) => [o.id, o.y]))
+  assert.ok(y.a < y.b && y.b < y.e, 'order kept where windows share columns')
+})
+
+test('floatUp leaves a window already at the top in place', () => {
+  assert.deepEqual(pos(floatUp([r('a', 5, 0, 10, 4), r('b', 5, 4, 10, 4)])), { a: [5, 0], b: [5, 4] })
+})
+
+const layoutOf = (windows: Partial<Win>[]): Layout => ({
+  version: 2,
+  dockCollapsed: false,
+  panels: { left: 30, right: 0, bottom: 0 },
+  windows: windows.map((w, i) => ({ id: `w${i}`, type: 'sequencer', area: 'grid', order: 0, x: 0, y: 0, w: 10, h: 5, ...w }) as Win),
+})
+
+test('tidyUp moves grid windows only; panels and parked windows are untouched', () => {
+  const l = layoutOf([
+    { x: 0, y: 12 },
+    { x: 40, y: 3 },
+    { type: 'tracks', area: 'left', x: 0, y: 50 },
+    { type: 'settings', area: 'parked', x: 0, y: 70 },
+  ])
+  const out = tidyUp(l)
+  assert.deepEqual(pos(out.windows), { w0: [0, 0], w1: [40, 0], w2: [0, 50], w3: [0, 70] })
+  assert.deepEqual(out.windows.map((w) => w.area), ['grid', 'grid', 'left', 'parked'])
+  noOverlaps(out)
+})
+
+test('tidyUp returns the same layout when nothing would move', () => {
+  const l = layoutOf([{ x: 0, y: 0 }, { x: 0, y: 5 }, { x: 20, y: 0 }, { type: 'settings', area: 'parked', y: 40 }])
+  assert.equal(tidyUp(l), l)
+  const once = tidyUp(layoutOf([{ x: 0, y: 9 }, { x: 0, y: 30 }]))
+  assert.equal(tidyUp(once), once, 'tidying twice changes nothing more')
 })
 
 test('findFreeSpot fills the first gap that fits', () => {

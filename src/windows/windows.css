@@ -52,6 +52,17 @@
   cursor: pointer;
   color: var(--px-dim);
 }
+.dock-tidy:hover:not(:disabled) {
+  border-color: var(--px-accent);
+}
+.dock-tidy:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+.dock-tidy.undo {
+  color: var(--px-shadow); /* readable on yellow in every palette, the light one too */
+  background: var(--px-yellow);
+}
 .dock-item:hover:not([aria-disabled='true']) {
   border-color: var(--px-accent);
 }

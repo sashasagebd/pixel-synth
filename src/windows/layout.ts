@@ -45,6 +45,23 @@ export function resolveOverlaps<T extends Rect & { id: string }>(items: readonly
   return items.map((i) => byId.get(i.id)!)
 }
 
+/**
+ * Floats every item straight up (TIDY UP): each keeps its x and slides up
+ * until it meets an item above it or the top. Items are settled top to
+ * bottom, so a whole column closes up. Expects no overlaps (the grid never
+ * has any). Returns items in their original order.
+ */
+export function floatUp<T extends Rect & { id: string }>(items: readonly T[]): T[] {
+  const placed: T[] = []
+  for (const item of [...items].sort((a, b) => a.y - b.y || a.x - b.x)) {
+    const sideBySide = (p: Rect) => p.x < item.x + item.w && item.x < p.x + p.w
+    const y = placed.filter(sideBySide).reduce((m, p) => Math.max(m, p.y + p.h), 0)
+    placed.push({ ...item, y: Math.min(item.y, y) })
+  }
+  const byId = new Map(placed.map((p) => [p.id, p]))
+  return items.map((i) => byId.get(i.id)!)
+}
+
 /** First free w×h spot, scanning rows top to bottom, then left to right. */
 export function findFreeSpot(rects: readonly Rect[], w: number, h: number, cols: number): { x: number; y: number } {
   const maxX = Math.max(0, cols - w)

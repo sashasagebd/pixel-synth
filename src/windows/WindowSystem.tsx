@@ -32,6 +32,7 @@ import {
   resizeWindow,
   retargetWindows,
   setWindowTrack,
+  tidyUp,
   type Win,
 } from './store'
 import { WINDOW_SPECS, WINDOW_TYPES, type WindowType } from './types'
@@ -43,6 +44,7 @@ const PREVIEW_ID = '__preview'
 const DRAG_THRESHOLD = 4 // px before a press becomes a drag
 const EDGE_SCROLL = 32 // px from the workspace edge where auto-scroll starts
 const EXTRA_ROWS = 24 // empty rows below the lowest window, to drop into
+const UNDO_MS = 5000 // how long TIDY UP offers UNDO
 const MIN_GRID_CELLS = 24 // panels can't squeeze the grid smaller than this
 const PAD_ARROW: Record<PanelSide, string> = { left: '<', right: '>', bottom: 'v' }
 
@@ -111,6 +113,28 @@ export function WindowSystem() {
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(layout))
   }, [layout])
+
+  // TIDY UP can be undone for a few seconds, and only until anything else
+  // changes the layout (then `layout` is no longer the tidied one).
+  const [tidyUndo, setUndo] = useState<{ before: Layout; after: Layout } | null>(null)
+  const undo = tidyUndo && tidyUndo.after === layout ? tidyUndo : null
+  useEffect(() => {
+    if (!tidyUndo) return
+    const t = setTimeout(() => setUndo(null), UNDO_MS)
+    return () => clearTimeout(t)
+  }, [tidyUndo])
+  const tidied = tidyUp(layout)
+  const tidy = () => {
+    if (undo) {
+      commit(undo.before)
+      setUndo(null)
+      return
+    }
+    if (tidied === layout) return
+    setUndo({ before: layout, after: tidied })
+    commit(tidied)
+    workspaceRef.current?.scrollTo({ top: 0 })
+  }
 
   // A window opened or restored by clicking the dock can land below
   // everything else, out of sight; scroll just enough to show it.
@@ -341,6 +365,14 @@ export function WindowSystem() {
           onClick={() => commit({ ...layout, dockCollapsed: !collapsed })}
         >
           {collapsed ? '>>' : '<< DOCK'}
+        </button>
+        <button
+          className={`dock-toggle dock-tidy${undo ? ' undo' : ''}`}
+          disabled={!undo && tidied === layout}
+          title={undo ? 'Put the windows back where they were' : tidied === layout ? 'Nothing to tidy: no gaps above windows' : 'Move all windows up to close the gaps'}
+          onClick={tidy}
+        >
+          {collapsed ? (undo ? 'UND' : 'TDY') : undo ? 'UNDO TIDY' : 'TIDY UP'}
         </button>
         {!collapsed && (
           <>
