@@ -116,3 +116,17 @@ Strips in the Mixer window for the shared delay and reverb, setting how loud eac
 
 - **Why not now:** the per-track sends cover most of it; decided 2026-12-03 while planning the Mixer window (Milestone 11).
 - **How it fits:** a return gain after each shared effect in `SharedFx`, saved with the effect settings; the strips reuse the mixer's fader and meter.
+
+## FM with true operator feedback
+
+The FM engine's modulator modulating itself sample by sample, for DX-style grit and growl.
+
+- **Why not now:** the browser's built-in nodes add about 3 ms of delay to any loop, so real feedback needs our own oscillators in an AudioWorklet, with voices, envelopes, mono and glide rebuilt on the audio thread (2-3x the work of the built-in-node engine). Decided 2026-12-03 while planning Milestone 12; the modulator WAVE gives some of the grit meanwhile.
+- **How it fits:** replaces the FM engine's insides behind the same `SynthEngine` interface and the same Sound window, adding a FEEDBACK knob.
+
+## 4-operator FM with algorithms
+
+DX7 / Ableton Operator style: four operators, each with ratio, level and envelope, and an algorithm picker for how they connect.
+
+- **Why not now:** around 25 knobs, four envelopes and an algorithm diagram don't fit compact pixel windows well and need good presets to be usable; several times the work of the 2-operator engine. Decided 2026-12-03 while planning Milestone 12.
+- **How it fits:** a third engine behind `SynthEngine`, best built on the worklet from "FM with true operator feedback".
