@@ -9,6 +9,7 @@ import { projectStore } from './state/projectStore'
 import { ProjectMenu } from './ui/ProjectMenu'
 import { TakeDialogHost } from './ui/TakeControls'
 import { Transport } from './ui/Transport'
+import { UndoButtons } from './ui/UndoButtons'
 import { WindowSystem } from './windows/WindowSystem'
 
 const BASE_NOTE = 48 // C3, for the dev-only computer keyboard
@@ -218,6 +219,7 @@ export function App() {
         <header className="app-header">
           <h1>PIXEL-SYNTH</h1>
           <ProjectMenu />
+          <UndoButtons />
           <Transport />
           <span className="spacer" />
           {engine && LatencyReadout && (

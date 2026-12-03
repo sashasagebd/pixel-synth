@@ -104,16 +104,17 @@ export async function importProject(file: File): Promise<ImportResult> {
       problems.push(e instanceof ImportError ? e.message : `${s.name}: couldn't import (${String(e)}).`)
     }
   }
-  replaceProject(remapSamples(project, map))
+  replaceProject(remapSamples(project, map), 'IMPORT')
   return { name: project.name, samplesAdded: added, samplesReused: reused, problems }
 }
 
-export function replaceProject(p: Project) {
-  projectStore.set(() => p)
+/** Replaces the whole project, as one undo step named `label`. */
+export function replaceProject(p: Project, label: string) {
+  projectStore.set(() => p, label)
 }
 
 export function newProject() {
-  replaceProject(createEmptyProject())
+  replaceProject(createEmptyProject(), 'NEW PROJECT')
 }
 
 /** Whether replacing the current project would lose anything worth asking about. */

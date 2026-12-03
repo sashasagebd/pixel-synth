@@ -1,0 +1,287 @@
+/**
+ * Undo / redo (Milestone 14). Every project change goes through
+ * `projectStore.set`, which hands the project before and after to `History`.
+ *
+ * Changes are named by comparing the two projects (`describeChange`), so no
+ * call site has to remember to label its edit, and new fields are still
+ * recorded (as EDIT). Navigation (which pattern a track shows, the keyboard
+ * track, LOOP / SONG, the song start marker) isn't a step of its own; undoing
+ * an edit restores the whole project as it was, so it comes back with it.
+ *
+ * Steps are whole-project snapshots. The project is immutable and shares
+ * unchanged parts, so a step costs little more than what changed.
+ */
+import { patternAt } from './pattern.ts'
+import { MAX_PATTERNS, patternLetter, type DrumRow, type Project, type Track } from './project.ts'
+import type { SynthParams } from './sound.ts'
+
+export type Change = { label: string; key: string }
+
+/** Deep equality for plain data; cheap when most of it is shared. */
+export function same(a: unknown, b: unknown): boolean {
+  if (a === b) return true
+  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false
+  if (Array.isArray(a) !== Array.isArray(b)) return false
+  const ka = Object.keys(a)
+  const kb = Object.keys(b)
+  if (ka.length !== kb.length) return false
+  return ka.every((k) => k in b && same((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]))
+}
+
+const PROJECT_FIELDS: Record<string, string> = { name: 'RENAME PROJECT', bpm: 'TEMPO', swing: 'SWING', master: 'MASTER LEVEL' }
+const FX_NAMES: Record<string, string> = {
+  delaySteps: 'DELAY TIME',
+  delayFeedback: 'DELAY FEEDBACK',
+  delayTone: 'DELAY TONE',
+  reverbDecay: 'REVERB SIZE',
+  reverbTone: 'REVERB TONE',
+}
+const TRACK_FIELDS: Record<string, string> = {
+  name: 'RENAME TRACK',
+  color: 'COLOR',
+  volume: 'VOLUME',
+  pan: 'PAN',
+  muted: 'MUTE',
+  solo: 'SOLO',
+  resolution: 'STEP SIZE',
+  // input tracks
+  monitor: 'MONITOR',
+  stereo: 'STEREO',
+  gain: 'INPUT LEVEL',
+  drive: 'DRIVE',
+}
+const SEND_NAMES: Record<string, string> = { delay: 'DELAY SEND', reverb: 'REVERB SEND' }
+const SYNTH_NAMES: Record<keyof SynthParams, string> = {
+  engine: 'ENGINE',
+  wave: 'WAVE',
+  fmWave: 'MOD WAVE',
+  mono: 'MONO',
+  octave: 'OCTAVE',
+  detune: 'DETUNE',
+  cutoff: 'CUTOFF',
+  resonance: 'RESONANCE',
+  envAmount: 'FILTER ENV',
+  fAttack: 'FILTER ATTACK',
+  fDecay: 'FILTER DECAY',
+  fSustain: 'FILTER SUSTAIN',
+  fRelease: 'FILTER RELEASE',
+  attack: 'ATTACK',
+  decay: 'DECAY',
+  sustain: 'SUSTAIN',
+  release: 'RELEASE',
+  drive: 'DRIVE',
+  glide: 'GLIDE',
+  ratio: 'RATIO',
+  fine: 'FINE',
+  amount: 'FM AMOUNT',
+  vel: 'FM VELOCITY',
+  mAttack: 'FM ATTACK',
+  mDecay: 'FM DECAY',
+  mSustain: 'FM SUSTAIN',
+  mRelease: 'FM RELEASE',
+}
+const ROW_FIELDS: Record<string, string> = {
+  name: 'RENAME ROW',
+  note: 'ROW NOTE',
+  source: 'ROW SOUND',
+  volume: 'ROW VOLUME',
+  muted: 'ROW MUTE',
+  tune: 'TUNE',
+  start: 'TRIM',
+  end: 'TRIM',
+  reverse: 'REVERSE',
+  gate: 'GATE',
+}
+/** Track fields handled by the pattern comparison (or never changing). */
+const PATTERN_FIELDS = new Set(['id', 'kind', 'pattern', 'patterns', 'notes', 'lengthBars'])
+
+const ids = (xs: readonly { id: string }[]) => xs.map((x) => x.id)
+
+/** Added, removed or reordered items, by id. */
+function listChange(a: readonly { id: string }[], b: readonly { id: string }[], noun: string): string | null {
+  const ia = ids(a)
+  const ib = ids(b)
+  if (ib.some((id) => !ia.includes(id))) return `ADD ${noun}`
+  if (ia.some((id) => !ib.includes(id))) return `${noun === 'ROW' ? 'REMOVE' : 'DELETE'} ${noun}`
+  if (ia.some((id, i) => ib[i] !== id)) return `MOVE ${noun}`
+  return null
+}
+
+function rowChange(a: DrumRow[], b: DrumRow[]): string | null {
+  const list = listChange(a, b, 'ROW')
+  if (list) return list
+  for (const rb of b) {
+    const ra = a.find((r) => r.id === rb.id)!
+    for (const k of Object.keys(rb) as (keyof DrumRow)[]) if (!same(ra[k], rb[k])) return ROW_FIELDS[k] ?? 'EDIT KIT'
+  }
+  return null
+}
+
+function soundChange(a: SynthParams, b: SynthParams): string | null {
+  if (a.engine !== b.engine) return 'ENGINE'
+  const changed = (Object.keys(b) as (keyof SynthParams)[]).filter((k) => a[k] !== b[k])
+  if (changed.length === 0) return null
+  return changed.length === 1 ? (SYNTH_NAMES[changed[0]] ?? 'SOUND') : 'PRESET'
+}
+
+/** Pattern edits (notes, lengths, DUPLICATE), ignoring a plain switch of the current pattern. */
+function patternChange(a: Track, b: Track): string | null {
+  const switched = a.pattern !== b.pattern
+  for (let i = 0; i < MAX_PATTERNS; i++) {
+    const pa = patternAt(a, i)
+    const pb = patternAt(b, i)
+    if (same(pa.notes, pb.notes) && pa.lengthBars === pb.lengthBars) continue
+    // Switching to a letter never used gives it the length of the pattern you came from;
+    // an empty pattern's length only matters once it's edited.
+    if (switched && pa.notes.length === 0 && pb.notes.length === 0) continue
+    if (switched && i === b.pattern && pa.notes.length === 0) return 'DUPLICATE'
+    return same(pa.notes, pb.notes) ? `LENGTH ${patternLetter(i)}` : `NOTES ${patternLetter(i)}`
+  }
+  return null
+}
+
+/** What changed on one track, or null for nothing (or only a pattern switch). */
+function trackChange(a: Track, b: Track): string | null {
+  if (a.kind === 'drum' && b.kind === 'drum') {
+    const rows = rowChange(a.rows, b.rows)
+    if (rows) return rows
+  }
+  const pattern = patternChange(a, b)
+  if (pattern) return pattern
+  if (a.kind === 'synth' && b.kind === 'synth') {
+    const sound = soundChange(a.synth, b.synth)
+    if (sound) return sound
+  }
+  const ra = a as unknown as Record<string, unknown>
+  const rb = b as unknown as Record<string, unknown>
+  for (const k of Object.keys(rb)) {
+    // synth and rows were compared above; otherSound changes only with the engine.
+    if (PATTERN_FIELDS.has(k) || k === 'synth' || k === 'rows' || k === 'otherSound' || same(ra[k], rb[k])) continue
+    if (k === 'sends') {
+      const s = Object.keys(b.sends).find((s) => a.sends[s as keyof typeof a.sends] !== b.sends[s as keyof typeof b.sends])
+      return SEND_NAMES[s ?? ''] ?? 'SENDS'
+    }
+    return TRACK_FIELDS[k] ?? 'EDIT'
+  }
+  return null
+}
+
+function clipChange(a: Project['song'], b: Project['song']): string | null {
+  const list = listChange(a.clips, b.clips, 'CLIP')
+  if (list) return list
+  for (const cb of b.clips) {
+    const ca = a.clips.find((c) => c.id === cb.id)!
+    if (ca.startBar !== cb.startBar) return 'MOVE CLIP'
+    if (ca.bars !== cb.bars) return 'RESIZE CLIP'
+    if (!same(ca, cb)) return 'CLIP PATTERN'
+  }
+  return null
+}
+
+/**
+ * Names the change from `a` to `b`, or null when nothing changed but
+ * navigation. `key` tells repeated changes to the same thing apart, so one
+ * gesture (a knob drag) becomes one step.
+ */
+export function describeChange(a: Project, b: Project): Change | null {
+  if (a === b) return null
+  const tracks = listChange(a.tracks, b.tracks, 'TRACK')
+  if (tracks) return { label: tracks, key: 'tracks' }
+  for (const tb of b.tracks) {
+    const ta = a.tracks.find((t) => t.id === tb.id)!
+    if (ta === tb) continue
+    const what = trackChange(ta, tb)
+    if (what) return { label: `${what} (${tb.name.toUpperCase()})`, key: `${tb.id}:${what}` }
+  }
+  const clips = clipChange(a.song, b.song)
+  if (clips) return { label: clips, key: `song:${clips}` }
+  for (const k of Object.keys(b) as (keyof Project)[]) {
+    if (k === 'tracks' || k === 'song' || k === 'keysTrackId' || same(a[k], b[k])) continue
+    if (k === 'fx') {
+      const f = Object.keys(b.fx).find((f) => a.fx[f as keyof typeof a.fx] !== b.fx[f as keyof typeof b.fx]) ?? ''
+      return { label: FX_NAMES[f] ?? 'EFFECTS', key: `fx:${f}` }
+    }
+    const label = PROJECT_FIELDS[k] ?? 'EDIT'
+    return { label, key: label }
+  }
+  // Anything else in the song besides its clips, start marker and mode.
+  for (const k of Object.keys(b.song) as (keyof Project['song'])[]) {
+    if (k !== 'clips' && k !== 'startBar' && k !== 'mode' && !same(a.song[k], b.song[k])) return { label: 'EDIT SONG', key: 'song' }
+  }
+  return null
+}
+
+export type Entry = { before: Project; after: Project; label: string; key: string; gesture: number; time: number }
+
+/** Changes this close together (and to the same thing) merge, e.g. holding an arrow key on a knob. */
+export const MERGE_MS = 1000
+export const HISTORY_LIMIT = 100
+
+export class History {
+  private past: Entry[] = []
+  private future: Entry[] = []
+  /** After an undo or redo, the next change starts a new step. */
+  private sealed = false
+  private readonly limit: number
+  constructor(limit = HISTORY_LIMIT) {
+    this.limit = limit
+  }
+
+  /**
+   * Records the change from `before` to `after`. `gesture` counts pointer
+   * presses and `holding` is whether one is still down: changes to the same
+   * thing within one press (a drag), or within MERGE_MS without a new press
+   * (arrow keys), merge into one step. `label` names it explicitly (NEW, IMPORT).
+   */
+  record(before: Project, after: Project, gesture: number, holding: boolean, now: number, label?: string): void {
+    const change = label ? { label, key: label } : describeChange(before, after)
+    if (!change) return // nothing but navigation
+    const top = this.past.at(-1)
+    if (
+      top &&
+      !this.sealed &&
+      !label &&
+      top.after === before &&
+      top.key === change.key &&
+      top.gesture === gesture &&
+      (holding || now - top.time < MERGE_MS)
+    ) {
+      top.after = after
+      top.time = now
+      // Back where the step started (a knob turned there and back): no step at all.
+      if (!describeChange(top.before, after)) this.past.pop()
+      return
+    }
+    this.sealed = false
+    this.past.push({ before, after, ...change, gesture, time: now })
+    if (this.past.length > this.limit) this.past.shift()
+    this.future = []
+  }
+
+  /** The step to undo; the caller restores its `before`. */
+  undo(): Entry | undefined {
+    const e = this.past.pop()
+    if (e) {
+      this.future.push(e)
+      this.sealed = true
+    }
+    return e
+  }
+
+  /** The step to redo; the caller restores its `after`. */
+  redo(): Entry | undefined {
+    const e = this.future.pop()
+    if (e) {
+      this.past.push(e)
+      this.sealed = true
+    }
+    return e
+  }
+
+  get undoLabel(): string | null {
+    return this.past.at(-1)?.label ?? null
+  }
+  get redoLabel(): string | null {
+    return this.future.at(-1)?.label ?? null
+  }
+}

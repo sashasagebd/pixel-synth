@@ -5,9 +5,8 @@ import { projectStore, useProject } from '../state/projectStore'
 import { setSongMode } from '../state/song'
 import { onFrame } from './frameLoop'
 import { useTake } from '../app/useTake'
+import { isTextField } from './textField'
 
-const isTextField = (el: EventTarget | null) =>
-  el instanceof HTMLElement && (el.isContentEditable || ['INPUT', 'SELECT', 'TEXTAREA'].includes(el.tagName))
 
 /** Play/stop, tempo and position, in the header. Space toggles play/stop. */
 export function Transport() {

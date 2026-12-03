@@ -27,7 +27,7 @@ src/
     worklets/       AudioWorklet processors (audio thread)
   state/            project model (ticks, PPQ 96), patterns (A-P) and track editing, song
                     clips, sound parameters (SUB and FM engines), mixer maths, validation,
-                    project store (autosaved)
+                    project store (autosaved) and undo history
   app/              app-wide React context (engine, MIDI, notes)
   windows/          window system: grid logic (layout.ts, store.ts), dock + workspace, window contents
   theme/            palettes and fonts; applies and saves the user's choice

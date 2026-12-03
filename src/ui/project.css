@@ -87,3 +87,22 @@
   height: 100%;
   background: var(--px-accent);
 }
+
+/* UNDO / REDO (Milestone 14). The message hangs below the buttons, over the
+   workspace, so the header never shifts when it appears. */
+.undo {
+  position: relative;
+}
+.undo-msg {
+  position: absolute;
+  top: calc(100% + var(--px) * 2);
+  left: 0;
+  z-index: 50;
+  max-width: none;
+  color: var(--px-fg);
+  background: var(--px-bg-2);
+  border: var(--px) solid var(--px-fg);
+  box-shadow: var(--px) var(--px) 0 0 var(--px-shadow);
+  padding: var(--px) calc(var(--px) * 2);
+  pointer-events: none;
+}
