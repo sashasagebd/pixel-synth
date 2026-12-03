@@ -109,3 +109,10 @@ A small setting (in milliseconds) in the input window that moves in-time takes e
 
 - **Why not now:** in-time takes lined up with the beat in hands-on testing (2026-12-03), using the reported latency alone. Mentioned while planning Milestone 9.
 - **How it fits:** added to the latency in `TakeRecorder` before `takeFrames`; saved per browser like the input device, since it depends on the hardware.
+
+## FX return strips in the mixer
+
+Strips in the Mixer window for the shared delay and reverb, setting how loud each effect comes back into the mix (with a meter).
+
+- **Why not now:** the per-track sends cover most of it; decided 2026-12-03 while planning the Mixer window (Milestone 11).
+- **How it fits:** a return gain after each shared effect in `SharedFx`, saved with the effect settings; the strips reuse the mixer's fader and meter.

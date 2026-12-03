@@ -222,14 +222,20 @@ The interface is a set of windows that the user arranges.
 
 In this order; each gets its own interview before it's built. Everything else stays in [FUTURE_IDEAS.md](FUTURE_IDEAS.md).
 
-10. Slide / glide steps. *Built 2026-12-03, awaiting hands-on testing.* Decided 2026-12-03:
+10. ✅ Slide / glide steps. Tested hands-on 2026-12-03. Decided 2026-12-03:
    - **MONO switch and GLIDE knob** on synth tracks (Sound window). In mono the track plays one note at a time on a single voice; GLIDE sets how long a slide takes (in ms; default about 60 ms, the classic acid feel).
    - **Slide steps** (mono tracks only): a slide mark on a note means it **glides from this note into the next one**, TB-303 style. The marked note holds until the next note starts, and the next note doesn't restart the envelopes, so the two flow as one sound with the pitch gliding. Also across the loop's end into its first note. A slide note with nothing after it plays normally. (The direction may change to "glide into this note" later.)
    - **Editing:** a SLIDE tool button in the sequencer toolbar (shown on mono synth tracks). While it's on, clicking a note toggles its slide; turned off, editing is as before. Slide notes show a small diagonal mark. With MONO off, slide marks are kept but ignored (shown dimmed).
    - **Mono rules,** as in most software synths: last note priority from the keyboard and MIDI (the newest key wins; releasing it returns to a key still held), with **legato glide**: pressing a key while still holding another glides to it without restarting the envelope; detached notes don't glide. In the sequencer, a step with several notes plays only the highest (they start together, so a fixed rule), with the others shown dimmed.
    - Works the same in audio export (same instruments and scheduling).
    - Details settled while building (2026-12-03): MONO and GLIDE sit in a VOICE section of the Sound window (the switch reads POLY / MONO; GLIDE dims in poly), GLIDE runs 5 ms to 1 s. They're part of the sound, so presets set them; a new **Acid Bass** preset is mono. A slide note's hold follows swing, so the glide never has a gap. The sequencer and the keyboard each have their own mono voice. A glide starts from the exact pitch at that moment, even mid-glide (pitch is tracked per voice; the browser's "hold current value" doesn't anchor oscillator pitch reliably). Logic in `audio/mono.ts`.
-11. Mixer window. *Planned.* A mixing-desk view: vertical channel strips with faders, tall meters, mute/solo, and later pan and sends. Volume, mute and solo already live on the track and in the engine's channel strips, so it's another view of the same data.
+11. Mixer window. *Planned.* Decided 2026-12-03:
+   - **Mixer window** (global, tag MIX): a vertical channel strip per track, in track order, plus a **MASTER** strip at the right end. Strips have a fixed width; a narrow window scrolls sideways instead of squeezing them. The input track gets a strip like any other.
+   - **Each strip:** track color and name, **PAN** knob, **DLY** and **REV** send knobs (the same values as in the Sound window), **fader**, tall **meter**, **M** and **S**.
+   - **PAN** is new: per track, saved in the project, centred by default (equal-power panning).
+   - **Faders in dB,** top = 0 dB (the track as loud as it is, no boost), marked down to -inf. The same stored volume as today, shown differently, so projects don't change. Drag (Shift for fine), double-click to reset, arrow keys when focused, like knobs.
+   - **MASTER strip:** a master fader and meter, replacing the fixed 80% master level; saved in the project and used by audio export too.
+   - **The Tracks window keeps its volume bar and meter:** it manages tracks, the mixer mixes; both show the same values.
 12. FM synth engine. *Planned.* A second synth engine next to the subtractive one, for bell, electric-piano, metallic and glassy tones. Needs its own controls (operator ratios, modulation index, per-operator envelopes) and presets; tracks store which engine they use (project format version bump).
 13. Song timeline. *Planned; scope to be decided in its interview.* Arranging into a whole song instead of only looping patterns of up to 4 bars. Earlier notes (2026-12-02): long recordings (a full guitar part, vocals) as clips on the timeline, as a new `audio` track kind with clips positioned in ticks; samples are capped at 2 minutes and play from kit rows today, so long audio needs streaming or chunked playback.
 
