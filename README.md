@@ -46,5 +46,6 @@ Cloudflare Workers (static assets), connected to the GitHub repo: every push to 
 - Build command: `npm run build`; output directory: `dist`
 - Node version: from `.node-version` (24)
 - Headers (caching, permissions): `public/_headers`, which Workers static assets honours like Pages does
+- Deployment settings: `wrangler.jsonc` (applied on every deploy). It turns off the `workers.dev` address and branch previews; dashboard toggles alone get reset by the next deploy.
 
 HTTPS (which Pages provides) is required for Web MIDI and microphone access.

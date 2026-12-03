@@ -1,0 +1,16 @@
+// Cloudflare deployment settings, applied on every deploy (so they can't be
+// undone by a push the way dashboard toggles can). See README "Deploy".
+{
+  "name": "pixel-synth", // must match the Worker's name in the Cloudflare dashboard
+  "compatibility_date": "2026-11-01",
+  // Static site: serve the build output. public/_headers is honoured.
+  "assets": {
+    "directory": "./dist",
+  },
+  // Only the custom domain (pixel-synth.sashasagebd.com, set in the dashboard).
+  // Each address keeps its own saved projects, so one address avoids confusion.
+  "workers_dev": false,
+  // Per-branch preview addresses (*-pixel-synth.<account>.workers.dev): off, as
+  // set in the dashboard. Switch to true to test branches before they go live.
+  "preview_urls": false,
+}
