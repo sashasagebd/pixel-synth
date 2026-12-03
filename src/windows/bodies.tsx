@@ -1,7 +1,7 @@
 // The content of each window type. Each fills its window body and adapts to
 // the window's size instead of stretching.
 
-import { memo, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, memo, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useApp } from '../app/context'
 import { applyTheme, loadThemeChoice, saveThemeChoice, type ThemeChoice } from '../theme/theme'
 import { FONTS, PALETTES } from '../theme/themes'
@@ -14,6 +14,9 @@ import { SamplesPanel } from '../ui/SamplesPanel'
 import { SoundPanel } from '../ui/SoundPanel'
 import { TracksPanel } from '../ui/TracksPanel'
 import type { WindowType } from './types'
+
+// Rarely opened, so loaded on demand.
+const AboutPanel = lazy(() => import('../ui/AboutPanel').then((m) => ({ default: m.AboutPanel })))
 
 const MIN_WHITE_KEY_PX = 22
 const MAX_OCTAVES = 7
@@ -123,6 +126,11 @@ const BODIES: Record<WindowType, (props: { trackId?: string }) => React.ReactNod
   meter: MeterBody,
   midi: MidiBody,
   settings: SettingsBody,
+  about: () => (
+    <Suspense fallback={<p className="hint">Loading...</p>}>
+      <AboutPanel />
+    </Suspense>
+  ),
 }
 
 /** Memoized so dragging and resizing windows doesn't re-render their contents. */

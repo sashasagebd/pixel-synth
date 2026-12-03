@@ -4,7 +4,7 @@
  * Sizes are in grid cells (see CELL in layout.ts).
  */
 
-export type WindowType = 'sequencer' | 'sound' | 'tracks' | 'fx' | 'samples' | 'keyboard' | 'meter' | 'midi' | 'settings'
+export type WindowType = 'sequencer' | 'sound' | 'tracks' | 'fx' | 'samples' | 'keyboard' | 'meter' | 'midi' | 'settings' | 'about'
 
 export type WindowSpec = {
   title: string
@@ -25,6 +25,7 @@ export const WINDOW_SPECS: Record<WindowType, WindowSpec> = {
   meter: { title: 'Master', tag: 'MTR', multi: false, min: { w: 13, h: 14 }, size: { w: 13, h: 22 } },
   midi: { title: 'MIDI', tag: 'MID', multi: false, min: { w: 30, h: 11 }, size: { w: 48, h: 13 } },
   settings: { title: 'Settings', tag: 'SET', multi: false, min: { w: 36, h: 24 }, size: { w: 52, h: 44 } },
+  about: { title: 'About', tag: 'ABT', multi: false, min: { w: 36, h: 20 }, size: { w: 60, h: 44 } },
 }
 
 export const WINDOW_TYPES = Object.keys(WINDOW_SPECS) as WindowType[]

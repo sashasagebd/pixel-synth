@@ -107,7 +107,3 @@
 .knob:hover .knob-label {
   color: var(--px-fg);
 }
-.knob:focus-visible {
-  outline: 2px solid var(--px-fg);
-  outline-offset: 2px;
-}

@@ -1,4 +1,4 @@
-# pixel-synth (working title)
+# pixel-synth
 
 A lightweight browser synth and step sequencer with a pixel-art look. See [DESIGN.md](DESIGN.md).
 
@@ -34,6 +34,8 @@ src/
   io/               project files (zip reader/writer, export/import), WAV and MP3 encoding
   dev/              dev-only helpers (computer keyboard, latency readout), stripped from production
   styles/pixel.css  base pixel-art styles and default theme
+public/             served as-is: headers, favicon, link-preview image (preview.png),
+                    third-party license texts shown in the ABOUT window (licenses/)
 scripts/            build tooling (bundle-size check)
 tests/              unit tests
 ```
@@ -42,7 +44,7 @@ tests/              unit tests
 
 Cloudflare Workers (static assets), connected to the GitHub repo: every push to `main` deploys; other branches get preview URLs.
 
-- Live at https://pixel-synth.sashasagebd.com (test address: https://pixel-synth.sashasagebd.workers.dev)
+- Live at https://pixel-synth.sashasagebd.com (the only address; `workers.dev` is off)
 - Build command: `npm run build`; output directory: `dist`
 - Node version: from `.node-version` (24)
 - Headers (caching, permissions): `public/_headers`, which Workers static assets honours like Pages does

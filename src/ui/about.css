@@ -1,0 +1,45 @@
+/* ABOUT window */
+.about {
+  display: grid;
+  gap: calc(var(--px) * 2);
+  align-content: start;
+}
+.about h3 {
+  margin: 0;
+  font-size: inherit;
+  font-weight: normal;
+  color: var(--px-dim);
+}
+.about p {
+  margin: 0;
+}
+.about-group {
+  display: grid;
+  gap: var(--px);
+  justify-items: start;
+  padding-top: calc(var(--px) * 2);
+  border-top: var(--px) solid var(--px-bg);
+}
+.about-group ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--px);
+}
+.about a {
+  color: var(--px-accent);
+}
+.about-license {
+  justify-self: stretch;
+  margin: 0;
+  max-height: calc(var(--px) * 60);
+  overflow: auto;
+  padding: calc(var(--px) * 2);
+  background: var(--px-bg);
+  font: inherit;
+  white-space: pre-wrap;
+}
+.about-error {
+  color: var(--px-red);
+}

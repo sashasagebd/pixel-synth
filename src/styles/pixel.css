@@ -57,6 +57,13 @@ canvas {
   image-rendering: pixelated;
 }
 
+/* Keyboard focus: one hard outline everywhere (not shown for mouse clicks).
+   Low specificity, so a component can still set its own. */
+:where(:focus-visible) {
+  outline: 2px solid var(--px-fg);
+  outline-offset: 2px;
+}
+
 h1 {
   flex: none;
   white-space: nowrap;
@@ -86,6 +93,20 @@ h1 {
 .app-header .spacer {
   flex: 1;
 }
+/* Narrow screens: the header needs ~1200px. Smaller title first (still the
+   font's native size, so crisp), then wrap onto a second row rather than overlap. */
+.app-header {
+  flex-wrap: wrap;
+  row-gap: calc(var(--px) * 2);
+}
+@media (max-width: 1200px) {
+  .app-header h1 {
+    font-size: var(--px-font-size);
+  }
+  .app-header .transport {
+    margin-left: 0;
+  }
+}
 
 .px-button {
   font: inherit;
@@ -94,6 +115,7 @@ h1 {
   border: var(--px) solid var(--px-fg);
   box-shadow: var(--px) var(--px) 0 0 var(--px-shadow);
   padding: var(--px) calc(var(--px) * 3);
+  white-space: nowrap;
   cursor: pointer;
 }
 .px-button:active {
