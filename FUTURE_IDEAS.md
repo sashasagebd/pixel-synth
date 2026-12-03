@@ -130,3 +130,17 @@ DX7 / Ableton Operator style: four operators, each with ratio, level and envelop
 
 - **Why not now:** around 25 knobs, four envelopes and an algorithm diagram don't fit compact pixel windows well and need good presets to be usable; several times the work of the 2-operator engine. Decided 2026-12-03 while planning Milestone 12.
 - **How it fits:** a third engine behind `SynthEngine`, best built on the worklet from "FM with true operator feedback".
+
+## Long audio clips on the song timeline
+
+Long recordings (a full guitar part, vocals) placed as clips on the song timeline, instead of only kit samples of up to 2 minutes.
+
+- **Why not now:** the arrangement (Milestone 13) comes first; long audio needs a new `audio` track kind and streaming or chunked playback past the 2-minute sample limit. Decided 2026-12-03 to be its own milestone after 13.
+- **How it fits:** clips positioned in ticks like pattern clips; recordings from the input (Milestone 9) could land straight on a lane.
+
+## More song editing: copy/paste clips, CLEAR and named patterns
+
+Copy and paste (or Alt-drag) clips to duplicate a section; CLEAR to empty a pattern in one click; optional pattern names shown on clips ("fill", "drop").
+
+- **Why not now:** DUPLICATE covers making variations; these are conveniences once songs get longer. Considered 2026-12-03 while planning Milestone 13.
+- **How it fits:** clip selection already exists for deleting and changing a clip's pattern; names would be an optional field on patterns.
