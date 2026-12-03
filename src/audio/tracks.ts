@@ -12,6 +12,7 @@
  */
 
 import { type DrumRow, type DrumTrack, type InputTrack, type Project, samplePlayback, type Track } from '../state/project'
+import { panGains } from '../state/mix'
 import { isAudible } from '../state/tracks'
 import type { Sends, SynthParams } from '../state/sound'
 import { playDrum } from './drums'
@@ -33,25 +34,39 @@ export class Channel {
 
   private readonly delaySend: GainNode
   private readonly reverbSend: GainNode
-  private readonly panner: StereoPannerNode
+  /** Pan: the signal made stereo, then a gain per side (see panGains). */
+  private readonly panner: GainNode
+  private readonly panLeft: GainNode
+  private readonly panRight: GainNode
+  private readonly panOut: ChannelMergerNode
 
   constructor(ctx: BaseAudioContext, master: AudioNode, fx: SharedFx) {
     this.ctx = ctx
     this.input = new GainNode(ctx, { gain: 0 })
-    // Fader, then pan (equal power), then out: to the master and the sends.
-    this.panner = new StereoPannerNode(ctx, { pan: 0 })
-    this.input.connect(this.panner).connect(master)
+    // Fader, then pan, then out: to the master and the sends. The browser's own
+    // panner turns mono tracks down 3 dB at the centre; this keeps the centre at
+    // the track's level (mono becomes equal left and right; stereo stays stereo)
+    // and pans with constant power.
+    this.panner = new GainNode(ctx, { channelCount: 2, channelCountMode: 'explicit', channelInterpretation: 'speakers' })
+    const split = new ChannelSplitterNode(ctx, { numberOfOutputs: 2 })
+    this.panLeft = new GainNode(ctx, { gain: 1 })
+    this.panRight = new GainNode(ctx, { gain: 1 })
+    this.panOut = new ChannelMergerNode(ctx, { numberOfInputs: 2 })
+    this.input.connect(this.panner).connect(split)
+    split.connect(this.panLeft, 0).connect(this.panOut, 0, 0)
+    split.connect(this.panRight, 1).connect(this.panOut, 0, 1)
+    this.panOut.connect(master)
     // Post-fader, post-pan sends: muting or turning down a track also quiets
     // its echoes, and they come from where the track is panned.
     this.delaySend = new GainNode(ctx, { gain: 0 })
     this.reverbSend = new GainNode(ctx, { gain: 0 })
-    this.panner.connect(this.delaySend).connect(fx.delayIn)
-    this.panner.connect(this.reverbSend).connect(fx.reverbIn)
+    this.panOut.connect(this.delaySend).connect(fx.delayIn)
+    this.panOut.connect(this.reverbSend).connect(fx.reverbIn)
     this.meter = new AudioWorkletNode(ctx, 'meter', { numberOfOutputs: 0 })
     this.meter.port.onmessage = (e: MessageEvent<MeterReading>) => {
       for (const l of this.listeners) l(e.data)
     }
-    this.panner.connect(this.meter)
+    this.panOut.connect(this.meter)
   }
 
   setLevel(gain: number) {
@@ -59,7 +74,9 @@ export class Channel {
   }
 
   setPan(pan: number) {
-    this.panner.pan.setTargetAtTime(pan, this.ctx.currentTime, SMOOTH)
+    const { left, right } = panGains(pan)
+    this.panLeft.gain.setTargetAtTime(left, this.ctx.currentTime, SMOOTH)
+    this.panRight.gain.setTargetAtTime(right, this.ctx.currentTime, SMOOTH)
   }
 
   setSends(sends: Sends) {
@@ -75,6 +92,7 @@ export class Channel {
   dispose() {
     this.input.disconnect()
     this.panner.disconnect()
+    this.panOut.disconnect()
     this.delaySend.disconnect()
     this.reverbSend.disconnect()
     this.meter.disconnect()

@@ -46,3 +46,13 @@ export const PAN: ParamSpec = {
   scale: 'linear',
   format: (v) => (Math.abs(v) < 0.005 ? 'C' : `${v < 0 ? 'L' : 'R'}${Math.round(Math.abs(v) * 100)}`),
 }
+
+/**
+ * Left and right gains for a pan position (-1..1). Centre is unity on both
+ * sides (as loud as the track was before it could be panned); panning keeps
+ * the power constant for mono tracks, so a hard-panned side is +3 dB.
+ */
+export function panGains(pan: number): { left: number; right: number } {
+  const angle = ((Math.max(-1, Math.min(1, pan)) + 1) * Math.PI) / 4
+  return { left: Math.SQRT2 * Math.cos(angle), right: Math.SQRT2 * Math.sin(angle) }
+}

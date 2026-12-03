@@ -27,11 +27,28 @@ type Tone = {
   out: AudioNode
   oscs: OscillatorNode[]
   pitched: { param: AudioParam; factor: number }[]
-  envs: { param: AudioParam; release: number }[]
+  envs: (Shape & { release: number })[]
 }
 
-/** `pitch`: the latest glide (or steady pitch), to know the frequency at any moment. */
-type Voice = Tone & { amp: GainNode; filter: BiquadFilterNode; cutoff: number; pitch: Glide }
+/** An envelope's attack and decay, so they can be picked up again after a release is undone. */
+type Shape = { param: AudioParam; attackEnd: number; peak: number; sustain: number; decay: number; exp?: boolean }
+
+/** Continues an envelope from `t` as if it had never been released: finish the attack, then decay to sustain. */
+function resume(s: Shape, t: number) {
+  if (t < s.attackEnd) {
+    if (s.exp) s.param.exponentialRampToValueAtTime(s.peak, s.attackEnd)
+    else s.param.linearRampToValueAtTime(s.peak, s.attackEnd)
+    s.param.setTargetAtTime(s.sustain, s.attackEnd, s.decay / 3)
+  } else {
+    s.param.setTargetAtTime(s.sustain, t, s.decay / 3) // decay is memoryless: same curve from here
+  }
+}
+
+/**
+ * `pitch`: the latest glide (or steady pitch), to know the frequency at any moment.
+ * `releaseAt`: when its release is booked (Infinity if none), so a glide can undo just that.
+ */
+type Voice = Tone & { amp: GainNode; filter: BiquadFilterNode; cutoff: number; pitch: Glide; releaseAt: number; shapes: Shape[] }
 
 /** The one sounding voice of a mono part (sequencer or live), and until when it's booked to sound. */
 type MonoVoice = { voice: Voice; end: number }
@@ -185,10 +202,16 @@ export class SubtractiveSynth implements SynthEngine {
   /** Slides a sounding voice to another pitch over the GLIDE time, keeping its envelopes going. */
   private glideTo(v: Voice, note: number, time: number) {
     const target = midiToHz(note) * 2 ** this.params.octave
-    // Undo a release booked for this moment (the note being glided from was due to end here).
-    v.amp.gain.cancelAndHoldAtTime(time)
-    v.filter.frequency.cancelAndHoldAtTime(time)
-    for (const e of v.envs) e.param.cancelAndHoldAtTime(time)
+    // Undo the release booked for the note being glided from (the sequencer books it
+    // at the moment it hands over), and carry on its attack and decay as if it hadn't
+    // been released. An envelope that wasn't released is left running as it is.
+    if (v.releaseAt !== Infinity) {
+      for (const s of v.shapes) {
+        s.param.cancelAndHoldAtTime(v.releaseAt)
+        resume(s, v.releaseAt)
+      }
+      v.releaseAt = Infinity
+    }
     // Start from the exact pitch at `time` (mid-glide if the last one hasn't finished).
     const from = glideAt(v.pitch, time)
     v.pitch = { from, to: target, start: time, end: time + this.params.glide }
@@ -249,7 +272,7 @@ export class SubtractiveSynth implements SynthEngine {
         { param: mod.frequency, factor: ratio },
         { param: depth.gain, factor: ratio },
       ],
-      envs: [{ param: index.gain, release: p.mRelease }],
+      envs: [{ param: index.gain, release: p.mRelease, attackEnd: time + p.mAttack, peak, sustain: peak * p.mSustain, decay: p.mDecay }],
     }
   }
 
@@ -274,11 +297,17 @@ export class SubtractiveSynth implements SynthEngine {
 
     tone.out.connect(filter).connect(amp).connect(this.bus)
     tone.oscs[0].addEventListener('ended', () => amp.disconnect())
-    return { ...tone, amp, filter, cutoff, pitch: { from: freq, to: freq, start: time, end: time } }
+    const shapes: Shape[] = [
+      { param: amp.gain, attackEnd: time + p.attack, peak, sustain: peak * p.sustain, decay: p.decay },
+      { param: filter.frequency, attackEnd: time + p.fAttack, peak: at(1), sustain: at(p.fSustain), decay: p.fDecay, exp: true },
+      ...tone.envs,
+    ]
+    return { ...tone, amp, filter, cutoff, pitch: { from: freq, to: freq, start: time, end: time }, releaseAt: Infinity, shapes }
   }
 
   /** Fades a voice out from `time`, which may be in the future. */
   private releaseVoice(v: Voice, time: number, release = this.params.release) {
+    v.releaseAt = time
     // Holds whatever the envelopes will be at `time`, even if that's later.
     v.amp.gain.cancelAndHoldAtTime(time)
     v.amp.gain.setTargetAtTime(0, time, release / 3)

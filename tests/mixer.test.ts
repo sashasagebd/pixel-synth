@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { dbToGain, faderToGain, formatDb, gainToDb, gainToFader, PAN } from '../src/state/mix.ts'
+import { dbToGain, faderToGain, formatDb, gainToDb, gainToFader, PAN, panGains } from '../src/state/mix.ts'
 import { createEmptyProject, DEFAULT_VOLUME } from '../src/state/project.ts'
 import { parseProject } from '../src/state/projectIO.ts'
 
@@ -51,4 +51,18 @@ test('pan and master: defaults for older projects, clamped, and saved', () => {
   assert.equal(bad.tracks[0].pan, -1)
   const set = { ...p, master: 0.5, tracks: [{ ...p.tracks[0], pan: 0.25 }] }
   assert.deepEqual(parseProject(JSON.parse(JSON.stringify(set))), set)
+})
+
+test('pan law: centre is unity on both sides, power stays constant, hard pan is +3 dB on one side', () => {
+  const c = panGains(0)
+  near(c.left, 1)
+  near(c.right, 1)
+  for (const p of [-1, -0.6, -0.2, 0.3, 0.8, 1]) {
+    const g = panGains(p)
+    near(g.left ** 2 + g.right ** 2, 2, 1e-12)
+  }
+  near(panGains(-1).left, Math.SQRT2)
+  near(panGains(-1).right, 0, 1e-12)
+  near(panGains(1).right, Math.SQRT2)
+  near(panGains(5).right, Math.SQRT2, 1e-12) // clamped
 })
