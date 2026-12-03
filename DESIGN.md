@@ -1,271 +1,134 @@
-# Music Tool — Design (working title)
+# pixel-synth: design
 
-Status (2026-12-03): v1 is done and live; milestones 9 to 13 came after v1 (see Milestones). Open questions are listed at the end.
+Status (2026-12-03): v1 and milestones 9 to 13 are done, tested hands-on, and live at https://pixel-synth.sashasagebd.com. Milestones 14 to 23 are planned (see Next milestones).
+
+This file holds what still steers new work: principles, the technical approach, binding decisions and the plan. The full write-ups of finished milestones, with the reasoning behind each detail, are in [HISTORY.md](HISTORY.md). Deferred ideas are in [FUTURE_IDEAS.md](FUTURE_IDEAS.md).
 
 ## Summary
 
-A browser-based music tool that sits between a live performance instrument and a compact multi-track sequencer. Built with React, Vite, and TypeScript, using the Web Audio API directly. Hosted as a static site on Cloudflare (Workers static assets).
+A browser-based music tool between a live performance instrument and a compact groovebox: synth and drum tracks on a step sequencer, patterns arranged into a song, live audio input through the same effects. Built with React, Vite and TypeScript on the Web Audio API directly. Hosted as a static site on Cloudflare (Workers static assets).
 
 ## Guiding principles
 
 - **Lightweight first.** Keeping the tool light is the top priority. Every feature should justify its cost in bundle size, memory, and CPU use. Prefer small dependencies, lazy-load anything large, and keep the audio thread free of UI work.
-- **Blocky, pixel-art visual style.** The interface uses a chunky, pixel-style look: hard edges, a limited palette, and blocky controls and meters. Keep it consistent across all screens. Avoid smooth gradients and soft shadows.
+- **Blocky, pixel-art visual style.** Hard edges, a limited palette, blocky controls and meters, consistent across all screens. No smooth gradients or soft shadows.
+- **A groovebox that does fewer things well, not a small DAW** (2026-12-03, when comparing with FL Studio). New features are measured against this.
 
 ## Goals
 
 - Play a synth live, from the on-screen keyboard or a USB MIDI keyboard.
-- Route a live audio input (guitar, mic) through the same effects chain.
-- Build multi-track loops: synth tracks and drum tracks.
-- Let users import their own sound samples for drum tracks.
-- Save and share work as exported files.
+- Route a live audio input (guitar, mic) through the same effects, and record it into samples.
+- Build multi-track loops with synth and drum tracks, and arrange them into songs.
+- Let users import their own sound samples.
+- Save and share work as exported files (project zips, WAV, MP3).
 - Run smoothly in the browser by keeping the scope compact.
 
-## Non-goals (v1)
+## Non-goals
 
-- A full DAW feature set (audio editing, automation lanes, plugin hosting).
+- Plugin hosting, unlimited tracks, a full routing matrix, or audio waveform editing.
 - Hosting or distributing copyrighted samples. Users bring their own files.
 - Cloud accounts, collaboration, or server-side storage.
 - Audio-reactive visuals beyond level meters.
-- Browsers other than Chromium (see Browser support).
 
-## Feature scope (v1)
+(v1 also excluded automation lanes; they are now planned as Milestone 20.)
 
-### Instrument
-- One subtractive synth engine with a filter envelope, followed by an effects chain: delay, reverb, distortion. The same chain processes live audio input.
-- On-screen keyboard for playing notes.
-- USB MIDI keyboard input via the Web MIDI API.
+## What's built
 
-### Live audio input
-- Accept a live audio source (USB audio interface, line-in, or microphone) through the browser's media-device APIs.
-- Route the input through the same effects chain as the synth.
-- Monitor the signal in real time.
+One line each; details in [HISTORY.md](HISTORY.md).
 
-### Sequencer and tracks
-- Multi-track project: synth tracks and drum tracks.
-- Track count is flexible, with a cap of 16 tracks.
-- Step sequencer on a fixed grid with selectable resolution: 8th notes, 16th notes, and triplets.
-- Piano-roll editing is deferred to a later version. The timing model should not depend on the step grid, so a piano roll can be added later.
-
-### Drum tracks
-- Drum sounds can be built-in synth drums or user-imported samples.
-- Users can import their own audio files (WAV, MP3, OGG) through a file picker or drag-and-drop.
-- Imported samples are stored in IndexedDB so they persist between sessions. The UI shows how much storage is in use.
-- The tool does not ship or host sample libraries.
-
-### Metering
-- Level meters per track and for the master output.
-- Meters and all other controls use the blocky, pixel-art style.
-- No other visuals in v1.
-
-### Saving and sharing
-- Export a project as a zip: a project JSON file plus a folder of any imported samples.
-- Import a project from a zip. The zip format keeps file sizes manageable compared with embedding samples in JSON.
-
-### Developer tools
-- Computer-keyboard note input exists for testing only. It is not a user-facing feature in v1.
+1. Subtractive synth on the on-screen keyboard, with a level meter.
+2. USB MIDI input (velocity, sustain pedal, hot-plugging). The sustain pedal hasn't been tried with real hardware yet.
+2.5. Window system: free-placement grid, edge panels, dock, TIDY UP, palettes and fonts.
+3. Step sequencer: chords, ties, accents, 1 to 4 bars, 8th/16th/triplet resolution, swing, own look-ahead scheduler.
+4. Multi-track projects (up to 16): synth tracks, drum kits with user-defined rows, Tracks window, keyboard track.
+4.5. Sound window with presets, shared delay and reverb with per-track sends, Effects window.
+5. Sample library in IndexedDB; sample rows with tune, trim (on a waveform), reverse, one-shot or gate.
+6. Input track: live audio through drive, delay and reverb, monitoring off by default.
+7. Project export and import as zip files.
+7.5. Audio export (WAV, MP3) by offline render.
+8. Deployment, ABOUT window, link preview, keyboard focus, narrow-screen header.
+9. Recording the live input into samples (FREE or IN TIME with count-in).
+10. MONO, GLIDE and TB-303-style slide steps.
+11. Mixer window: pan, sends, faders in dB, meters, clip lights, master strip.
+12. FM synth engine (2 operators) beside the subtractive one.
+13. Patterns A to P per track; Song window with pattern clips; LOOP / SONG playback and export.
 
 ## Technical approach
 
-- **Stack:** React, Vite, TypeScript.
-- **Audio:** Web Audio API, with an AudioWorklet for audio processing off the main thread. Musical scheduling uses our own look-ahead scheduler (Tone.js was measured and rejected for size; see Milestone 3).
-- **MIDI:** Web MIDI API. Requires a secure context (HTTPS), which the Cloudflare hosting provides.
-- **Audio input:** Browser media-device APIs, routed into the Web Audio graph.
-- **State:** Project state kept in one model that both the UI and the audio engine read from. The audio engine is the source of truth for playback timing.
-- **Persistence:** IndexedDB for imported samples. The current project autosaves to localStorage (added 2026-12-02 as a stopgap before export exists; kept afterwards so a reload never loses work). Export files remain the way to save copies and share. UI preferences (window layout, palette, font) are kept in localStorage separately; they are not part of the project file.
-- **Hosting:** Cloudflare (Workers with static assets; set up through the dashboard, which now defaults to Workers rather than Pages), built from the GitHub repo on every push to `main`, at **pixel-synth.sashasagebd.com** (decided 2026-12-02; a subdomain keeps the main domain free). Settings in README, Deploy.
-- **Checks before deploy** (decided 2026-12-02): Cloudflare's build command is `npm run check` (lint, unit tests, build, size check), so a failing check blocks the deploy and the live site keeps the previous version. No separate CI (GitHub Actions) for now: one place to look, nothing extra to maintain; worth adding if the repo goes public or gets contributors. No automated browser tests in CI: audio and UI need hands-on checks, and headless-Chrome checks are run by hand during development.
+- **Stack:** React 19, Vite, TypeScript. No UI libraries.
+- **Audio:** Web Audio API, with AudioWorklets where processing must happen on the audio thread. Our own look-ahead scheduler (`audio/scheduler.ts`): a timer in a small worker books notes about 100 ms ahead on the audio clock. Tone.js was measured and rejected for size.
+- **MIDI:** Web MIDI API (needs HTTPS).
+- **Audio input:** browser media-device APIs, routed into the Web Audio graph.
+- **State:** one project model that both the UI and the audio engine read from. The audio engine is the source of truth for playback timing.
+- **Persistence:** imported samples in IndexedDB (the app asks for persistent storage). The current project autosaves to localStorage, so a reload never loses work. UI preferences (window layout, palette, font) and hardware settings (input device) are kept in localStorage per browser, not in the project.
+- **Hosting:** Cloudflare Workers with static assets, built from GitHub on every push to `main`, at **pixel-synth.sashasagebd.com** only (`workers.dev` and branch previews off in `wrangler.jsonc`).
+- **Checks before deploy:** Cloudflare's build command is `npm run check` (lint, tests, build, size), so a failure blocks the deploy. No separate CI and no automated browser tests: audio and UI are checked by hand (headless Chrome, meters). Worth revisiting if the repo goes public or gets contributors.
 
 ## Browser support
 
-- Chromium-based browsers (Chrome, Edge) are the first target, because Web MIDI is best supported there.
-- Other browsers are not a v1 goal. Revisit before any broader release.
+Chromium (Chrome, Edge) only for now, because Web MIDI is best supported there. Other browsers are Milestone 23.
 
 ## Performance and latency
 
-- Lightweight is a hard requirement. The priorities are that the site **loads fast and stays responsive**; bundle size is a means to that, not a goal in itself.
-- **Size budget** (decided 2026-12-02): `npm run size` warns above 100 KB gzipped (JS + CSS) and fails above 150 KB. It counts the **first load** only (the entry and its static imports); files loaded on demand (MP3 encoder, alternative fonts) are reported separately. At 90 KB after Milestone 4, about 60 KB of it React. Size-saving work is deferred until it matters; options, in order of effort: load rarely used windows on demand (Settings, Tracks, Synth editor), raise the cap, or switch React for Preact (saves about 30 to 40 KB). **Warning raised to 125 KB** (2026-12-02, at 106 KB after Milestone 7.5): the extra 6 KB costs about 5 ms on broadband and assets are cached for a year, so trimming wasn't worth it; the warning should fire on real growth, not on the current state. The 150 KB hard cap stays.
-- **Latency target:** the app adds no latency beyond the browser's low-latency mode (`latencyHint: 'interactive'`), and audio-thread processing stays well inside each buffer. Total latency is mostly set by the browser, OS and audio hardware, which the app cannot control.
-- **Measured 2026-12-02** (Linux, Chrome, built-in audio, PipeWire): about 50.7 ms reported output latency by default, 42.7 ms with PipeWire's buffer forced to 128 samples. Chrome on Linux kept a 512-sample buffer regardless of the requested hint. Playing felt responsive at these numbers.
-- Measure again on Windows and macOS before release.
-- Before release, add a short "reducing latency" help note: use an audio interface; on Linux, lower PipeWire's quantum (`pw-metadata -n settings 0 clock.force-quantum 128`).
-- Dev builds accept `?latency=<seconds>` to request a specific buffer size for experiments.
-- Keep the audio thread free of UI work. Use an AudioWorklet for the processing path.
-- Avoid heavy UI frameworks or component libraries where a few lines of code will do.
+- **Size budget:** `npm run size` counts the first load (entry and static imports, JS + CSS gzipped). It warns above 125 KB and fails above 150 KB. Anything large or rarely used (MP3 encoder, alternative fonts, ABOUT, Mixer) is loaded on demand and reported separately. If space runs out, in order of effort: load more windows on demand, raise the cap, or switch React for Preact (saves 30 to 40 KB).
+- **Latency:** the app adds nothing beyond the browser's low-latency mode (`latencyHint: 'interactive'`). Measured 2026-12-02 on Linux, Chrome, PipeWire: about 51 ms output latency by default, 43 ms with a 128-sample quantum. Measure on Windows and macOS before a wider release, and add a short "reducing latency" help note then. Dev builds accept `?latency=<seconds>`.
 
 ## Visual style
 
-- Blocky, pixel-art look: hard edges, a limited color palette, and chunky controls.
-- Pixel or bitmap-style fonts only, each used at a size that keeps its pixels crisp.
-- Keep sprites, icons, and meters on a pixel grid so they stay crisp at any size.
-- **User-selectable palette and font** (a v1 feature, in the Settings window). The app ships one default pair plus a set of alternatives. Palettes are CSS variables. Alternative fonts are lazy-loaded only when selected, so they cost nothing until used.
-- All colors come from palette variables. Components never hard-code colors, so every palette, including the light one, works everywhere.
-- **Defaults:** Sweetie 16 palette and Silkscreen font at 16px (chosen 2026-12-02; Silkscreen replaced Departure Mono the same day). One font for the whole UI, not separate title and text fonts. All 8 palettes and 8 fonts stay available in Settings, since unused fonts cost nothing until picked.
+- Pixel or bitmap fonts only, at sizes that keep them crisp; one font for the whole UI. Default Sweetie 16 palette and Silkscreen at 16px; 8 palettes (one light) and 8 fonts in Settings, alternative fonts loaded only when picked.
+- All colors from palette variables; every palette must work everywhere. Rules for building UI are in CLAUDE.md.
 
-## Interface: windows and layout
+## Interface
 
-The interface is a set of windows that the user arranges.
+- **App shell:** fixed header (project menu, transport), collapsible dock on the left (open window types, parked windows, TIDY UP), and a scrolling workspace.
+- **Windows** snap to an 8px grid, never overlap (the one being dragged pushes others down), and can dock into left, right and bottom panels. At most 12 open. Contents adapt to the window's size instead of stretching. Layout is saved per browser.
+- **Track windows** (sequencer, Sound) can open more than once, each with a track picker; **global windows** (keyboard, Tracks, Mixer, Song, Effects, Samples, MIDI, Settings, ABOUT) open once. Windows of a deleted track switch to another track or close.
+- **Keyboard track:** double-click a track window's title bar; the on-screen and MIDI keyboards play that track, marked by an inverted tag.
+- **First visit** stays plain (one empty synth track, no demo or pop-up).
 
-- **App shell.** Fills the browser window with no page scroll, like a desktop app. A fixed header on top; below it the dock on the left and the workspace on the right. Only the workspace grid scrolls (both directions), and it auto-scrolls while dragging near or past its edges. A dragged window keeps following the pointer anywhere outside the dock, held inside the workspace's edges.
-- **Dock.** On the left, collapsible to a narrow strip of 3-letter tags. Two sections: *Open* lists every window type (drag one out, or click, to open it; greyed out with a reason when it can't be opened), and *Parked* holds windows dragged off the workspace (drag or click to restore).
-- **Free placement, not overlapping.** Windows snap to an 8px grid, stay where they are dropped (gaps allowed), and never overlap. The window being dragged or resized always wins: windows it lands on are pushed down, cascading if needed. (Changed 2026-12-02 from "windows float up", which made it impossible to keep a window low on the screen.)
-- **TIDY UP** (✅ tested hands-on 2026-12-03; decided 2026-12-02; was "Auto-arrange windows" in FUTURE_IDEAS.md): a button at the top of the dock (tag TDY when collapsed) that moves grid windows up once. Each window floats straight up, keeping its left/right position and its order, until it meets a window above or the top; gaps beside windows aren't filled, so the arrangement stays recognizable. Panels and parked windows don't change. A one-off action, not a mode: free placement stays the rule (an always-on gravity setting can be reconsidered later). Afterwards the button turns into UNDO for a few seconds; any other layout change cancels the undo. Disabled when nothing would move. After tidying, the workspace scrolls to the top. UNDO is dark text on yellow (`--px-shadow`, since `--px-bg` on yellow is too faint in the light palette).
-- **Edge panels.** Left, right and bottom panels hold any number of windows (including none; an empty panel is hidden). While dragging, three targets (< > v) appear at the edges: drop on one to dock there, or drop into an open panel to insert between its windows. Side panels stack windows top to bottom, the bottom panel lays them side by side, sharing space in proportion to each window's usual size. The bottom panel spans the full width under the side panels. Panel thickness is set by dragging its inner edge. Dragging a window from a panel back to the grid restores its previous grid size. Panels stay visible while the grid scrolls.
-- **Resizable.** Each window type declares a minimum size. Contents adapt to the size instead of stretching: the keyboard shows more octaves when wider, meters and step grids redraw at the new size.
-- **Window types.**
-  - *Track windows* (sequencer, synth editor, drum track) can be opened more than once. Each has a track picker in its title bar and shows the track's name and color.
-  - *Global windows* (keyboard, settings, MIDI devices, master meter) open once.
-- **Keyboard.** One keyboard window in v1. It and the MIDI keyboard play the selected track.
-- **Limits.** At most 12 open windows, grid and panels together. Parked windows don't count.
-- **Deleted tracks.** Windows showing a deleted track switch to another track, or close if no tracks are left.
-- **Persistence.** The layout is saved to localStorage and restored on load. Saved windows that point at missing tracks are handled as above.
-- **Performance.** Dragging and resizing are UI-only and never touch the audio thread. Animated windows (playheads, meters) share one `requestAnimationFrame` loop and draw to canvas.
-- **No layout library.** Built in-house with pointer events and CSS grid. Target: under 5 KB gzipped.
+## Binding decisions
 
-## Milestones
+Short versions of decisions that constrain new work. Dates and reasons are in HISTORY.md.
 
-1. ✅ Synth playable from the on-screen keyboard, with a level meter.
-2. ✅ USB MIDI input. Tested 2026-12-02 with a USB keyboard, except the sustain pedal (no pedal available; it is implemented and should be checked when one is).
-   - `src/midi/` module: request Web MIDI access, list inputs, listen to all or one chosen input.
-   - Note on/off with velocity to the synth. Treat note-on with velocity 0 as note-off.
-   - Sustain pedal (CC 64).
-   - Handle devices plugged in or removed while the app is open.
-   - Device picker and an activity light in the header (moves into the MIDI devices window in 2.5).
-   - Clear message when Web MIDI is unavailable or permission is denied.
-   - Dev-only latency readout (`AudioContext.baseLatency` and `outputLatency`).
-   - *Done when:* a USB MIDI keyboard plays the synth with velocity and sustain, survives unplug and replug, and the on-screen keyboard lights up the held keys.
-2.5. ✅ Window system. Tested hands-on 2026-12-02.
-   - Free-placement grid workspace, edge panels (left, right, bottom), and sidebar dock, with drag in and out, resize, and minimum sizes per window type.
-   - Window model: `{ id, type, trackId?, x, y, w, h }`. Track windows can open more than once, global windows once. Cap of 12.
-   - Layout saved to and restored from localStorage.
-   - Existing UI moved into windows: Keyboard, Master meter, MIDI devices.
-   - Settings window with the palette and font picker as a real feature: lazy-loaded fonts, choice saved.
-   - *Done when:* a user can drag windows between dock and grid, resize them, reload and get the same layout, and change palette and font from Settings. Added size stays under 10 KB gzipped, not counting optional fonts.
-3. ✅ Single-track step sequencer with selectable resolution, built as a track window. Tested hands-on 2026-12-02. Decided 2026-12-02:
-   - **Steps** hold on/off, velocity (soft, normal, accent) and tie (a note can span several steps). Stored as tick-based notes (start, length, velocity), so the grid is only a view.
-   - **Pitch entry:** a row per note, one octave visible with octave up/down; chords allowed. Drum tracks (Milestone 4) reuse the same grid with one row per drum sound.
-   - **Pattern length:** 1 to 4 bars per track, shown one bar at a time with bar tabs. Each track loops at its own length.
-   - **Resolution** per track: 8th, 16th, 8th-triplet, 16th-triplet.
-   - **Transport** in the header: play/stop, tempo (BPM), position. Space toggles play/stop. Play also starts audio if needed.
-   - **Scheduler:** our own look-ahead scheduler (timer in a small worker, notes booked ~100 ms ahead on the audio clock), with tempo changes during playback, swing support, and per-track loop lengths. Tone.js was measured and rejected: about 70 KB gzipped even for its scheduler alone (the app was 80 KB), and about 60 ms extra startup on a fast laptop, versus under 1 KB and about 6 ms for a prototype of our own.
-   - *Done when:* a pattern with chords, ties and accents loops in time at any tempo, tempo changes while playing don't jump the beat, and the playhead follows along.
-4. ✅ Multi-track project with synth and drum tracks, track cap of 16. Tested hands-on 2026-12-02. Decided 2026-12-02:
-   - **Drum tracks are kits** with user-defined rows: add, remove, rename and reorder rows, any sound per row (built-in now, imported samples in Milestone 5), so several hats or snares are fine. A kit costs one track. Each row has its own volume and mute. Rows map to MIDI note numbers (General MIDI drum map by default), so the keyboard can play the kit.
-   - **Built-in drum sounds** are synthesized (no samples shipped): kick, snare, clap, closed hat, open hat, tom, rim, cowbell.
-   - **Tracks window:** a list of all tracks with color, name, type, mute, solo, volume, level meter. Add synth or drum tracks, rename, reorder by dragging, delete. Volume, mute and solo live on the track (a "channel strip" in the audio engine), so a future Mixer window is just another view of the same data.
-   - **Each track has its own instrument and channel** (volume, mute, solo, meter) feeding the master bus. Each synth track gets its own synth; its sound is edited in the synth editor (Milestone 4.5).
-   - **Track windows** (sequencer) have a track picker. Opening one from the dock shows the keyboard's track. If a track is deleted, its windows switch to another track, or close if none are left.
-   - **Keyboard track:** double-click a track window's title bar to make that track the one the on-screen keyboard and MIDI keyboard play. Every window showing that track gets an inverted (light) tag, a color no track uses, and its row in the Tracks window is outlined. The Keyboard window's title shows the track it plays.
-   - **Track colors:** each track gets the next of 8 palette-matched colors, changeable in the Tracks window. Shown as a stripe under track windows' title bars, on notes in the sequencer, and in the Tracks list.
-   - *Done when:* a loop with at least two synth tracks and a drum kit plays together; mute, solo and volume work per track; the keyboard plays whichever track is selected; and a project with deleted and reordered tracks reloads correctly.
-4.5. ✅ Synth editor and effects. Tested hands-on 2026-12-02; sends start at zero by choice (each track opts in). Decided 2026-12-02:
-   - **Sound window** (track window, tag SND): for synth tracks, a knob panel with oscillator (wave, octave, detune), filter (cutoff, resonance, envelope amount), filter envelope (ADSR), amp envelope (ADSR), drive, and effect sends; for drum tracks, just the effect sends. Presets to start from. Sound settings are saved per track in the project.
-   - **Knobs:** drag up/down to turn (Shift for fine), double-click to reset, arrow keys when focused; the value shows while dragging. Drawn as a blocky arc of lit segments.
-   - **Effects are shared, with per-track sends:** one delay and one reverb on the master, and every track has a "how much" knob for each (later also the live input). Cost doesn't grow with track count. Distortion (drive) is per track, since it shapes the sound itself.
-   - **Effects window** (global, tag FX): delay time (synced to tempo, in steps), feedback and tone; reverb length and tone.
-   - *Done when:* two synth tracks can sound clearly different, presets load, and sends to delay and reverb work per track, including drums.
-5. ✅ Sample import with IndexedDB storage. Tested hands-on 2026-12-02; sample rows stay one-shot by default. Decided 2026-12-02:
-   - **Samples window** (global, tag SMP): the sample library. Import button and drop zone, a list with preview, name (rename), length, size, how many kit rows use it, delete; a storage bar showing space used.
-   - **Drag and drop** onto the Samples window (adds to the library) or onto a kit row's name in a drum sequencer (imports and assigns to that row).
-   - **Formats:** whatever the browser decodes (WAV, MP3, OGG at least). The original file is stored (smaller than decoded audio, and what export will include); audio is decoded only for samples that kits use.
-   - **Length limit 2 minutes** per sample, to keep memory in check (decoded audio is about 23 MB per stereo minute). Longer files are refused with a clear message.
-   - **Kit rows** pick a sample from the same sound menu as built-in drums. Sample rows get **tune** (plus or minus 12 semitones), **trim** and **reverse**.
-   - **Trim** is set on a waveform of the sample with two draggable handles (added 2026-12-02 after testing: trimming long samples with knobs was blind). The picture flips when reversed, and the left handle is always where playback begins.
-   - **One-shot or gate** per sample row (added 2026-12-02): one-shot (default) plays to the end of the trimmed region; gate stops when the note ends, and gated rows can be tied across steps. From a keyboard, a gated row plays while the key is held.
-   - **A new hit cuts off the row's previous hit,** so samples longer than the loop don't pile up.
-   - Deleting a sample that rows use asks for confirmation; those rows then show the sound as missing until another is picked.
-   - The app asks the browser to keep its storage persistent, so samples aren't cleared to free space.
-   - *Done when:* a user can import a few samples (file picker and drag and drop), build a kit from them with tune, trim and reverse, reload, and everything is still there.
-6. ✅ Audio input routed through the effects chain. Tested hands-on 2026-12-02 with a laptop mic and speakers (works; quality limited by the laptop mic; hearing yourself on speakers is masked by your direct voice, headphones recommended). Decided 2026-12-02:
-   - **Input track:** a third track kind (at most one), listed in the Tracks window with volume, mute, solo, meter and effect sends like any track. It has no sequencer and can't be the keyboard track.
-   - **Its Sound window:** input device picker (saved per browser, not in the project, since devices differ between computers), input level, drive, mono/stereo (mono by default: a guitar on input 1 often arrives on the left channel only), and **MONITOR**.
-   - **Monitoring is off by default** with a clear switch and a hint. The meter shows the input level either way, so you can see it working. Avoids howling and the doubled sound when an interface already monitors directly.
-   - **Feedback:** a warning to use headphones with a mic (no automatic protection for now).
-   - **Browser processing off:** echo cancellation, noise suppression and automatic gain are disabled, since they mangle instruments.
-   - **Latency** (input to output) is shown in the window; about 40 ms on the Linux setup measured earlier, which is noticeable for tight playing.
-   - *Done when:* a guitar or mic can be heard through the app with drive, delay and reverb while a loop plays, and the input level shows even with monitoring off.
-7. ✅ Export and import of project zip files. Tested hands-on 2026-12-02; zips verified readable by standard tools (unzip, Python zipfile). Decided 2026-12-02:
-   - **PROJECT menu in the header** (always visible) with the project name (rename), New project, Import .zip, Export .zip.
-   - **Export asks each time** whether to include only the samples the project uses or the whole library, showing counts and sizes; skipped when there are no samples.
-   - **Zip contents:** `project.json` (the project, plus sample names and file names) and `samples/` with the original audio files. Music only: window layout and theme stay per browser.
-   - **Import and New replace the current project** (the browser keeps one, autosaved). A dialog confirms first and offers to export the current project before replacing.
-   - **Samples on import** go into the library with the same checks as importing a file (real audio, up to 2 minutes). A sample identical to one already in the library is reused instead of stored twice.
-   - **Zip handling is built in** (the browser's own compression streams; no library). Damaged or oversized zips are refused with a clear message.
-   - *Done when:* a project with synth tracks, a kit using samples and an input track exports, then imports in a fresh browser profile and plays the same.
-7.5. ✅ Audio export (WAV and MP3). Tested hands-on 2026-12-03. Decided 2026-12-02:
-   - **PROJECT, Export audio...**: format (WAV, lossless; MP3, 192 kbps), repeats of the loop (1 to 16), and a tail (0 to 4 s) so reverb and echoes ring out. Shows length and estimated size, then progress.
-   - **Offline render:** the project plays into an offline audio context, faster than real time and silently, using the same instruments, samples, effects and mix as playback. If the mix peaks above full scale, it's turned down to fit, and the user is told.
-   - **Live input isn't included** (nothing is stored to render). Once input can be recorded into the project (see FUTURE_IDEAS.md), the recording renders like any sample. Real-time recording of a performance is a separate future idea.
-   - **MP3 encoder:** LAME (`@breezystack/lamejs`, LGPL-3.0), loaded only when exporting MP3, so it never affects page load. Every MP3 encoder is LAME-based; LGPL allows use in any project as long as the encoder stays a separate, replaceable file (it does) and its license is included.
-8. ✅ Polish, then a demo-ready deployment on Cloudflare. Tested hands-on 2026-12-03.
-   - ✅ **Deployed** 2026-12-02 at https://pixel-synth.sashasagebd.com, building from GitHub on every push to `main`. The `workers.dev` address is switched off in `wrangler.jsonc` (verified 2026-12-02: it returns 404); each address keeps its own saved projects and samples, so one address avoids confusion. Per-branch preview addresses are off too (can be switched on there to test branches).
-   - ✅ **Polish.** Tested hands-on 2026-12-03.
-     - **ABOUT window** (tag ABT, in the dock): name, build (commit and date, set at build time), copyright, and credits grouped as fonts, palettes, MP3 export and code (React, MIT). Each license text (OFL 1.1, LGPL 3.0 with the GPL 3.0 it builds on, MIT) opens inside the window, fetched from `public/licenses/` only when asked for. The window's code is loaded on demand (about 1.5 KB).
-     - **Link preview:** description and Open Graph / Twitter card tags in `index.html`, with `public/preview.png` (1200 by 630, 13 KB): a screenshot of the production build playing a short loop, with no dev-only readouts.
-     - **Keyboard focus:** one hard 2px outline in `--px-fg` on whatever has keyboard focus (not on mouse clicks), the style the knobs already used. Not the accent color: pressed buttons are filled with it, so the outline would blend in.
-     - **First visit, checked in a fresh browser profile** at 1440, 1280, 1024, 900 and 760 px wide: the header needed about 1200 px and overlapped below that. Now the title drops to the normal text size under 1200 px, and on narrower screens the header wraps onto a second row.
-   - Decided 2026-12-02:
-     - **Name stays pixel-synth.** **No license for now** (see Open questions).
-     - **ABOUT window** (global, in the dock like Settings, loaded on demand): name, version, and credits with license texts: LAME (LGPL-3.0, with where to get its source, as the LGPL requires), the 8 fonts (SIL Open Font License, each with its copyright line), and the palettes' authors. No link to the app's own source while it's unlicensed.
-     - **Link preview:** page title, a one-line description, and a pixel-art preview image (a screenshot of the app).
-     - **First visit stays as is** (one empty synth track), with no demo project or first-run hint: returning visitors whose browser lost its data shouldn't land in a crowded demo. A pull-out tutorial is in FUTURE_IDEAS.md.
-9. ✅ Record live input into a sample (after v1). Tested hands-on 2026-12-03 (takes line up with the beat; no NUDGE setting needed so far). Decided 2026-12-03:
-   - **REC in the input track's Sound window,** next to MONITOR and the input meter, with a FREE / IN TIME switch and, for in time, a length of 1, 2 or 4 bars.
-   - **What's recorded:** the input after level, mono/stereo and drive (what the input meter shows), without delay or reverb. Drive can't be added later (sample rows have no drive); delay and reverb come from the new track's own sends, so they aren't doubled and stay adjustable. Recorded whether MONITOR is on or off.
-   - **FREE:** REC starts recording at once, STOP ends it; the transport is left alone (good for one-off sounds; press PLAY yourself to play along). Stops on its own at the 2-minute sample limit.
-   - **IN TIME:** always a 1-bar count-in with a click, then exactly the chosen number of bars, then it stops by itself. From stopped, the transport starts with the count-in bar *before* bar 1 (no notes play during it) and recording starts on bar 1. While playing, the count-in is the next bar, then it waits if needed for a bar that lines up with the take's length (a 2-bar take starts on bar 1 or 3, a 4-bar take on bar 1), showing a countdown, so the take plays back where it was played. The click plays only during the count-in, and is never recorded. Tempo can't change while an in-time take is armed or recording.
-   - **Lining up with the beat:** in-time takes are shifted by the delay through the app (output latency plus the input device's reported latency, as shown in the input window), since you play along with what you hear, which reaches the recording late.
-   - **After each take, ask:** KEEP (library only), PUT ON KIT, or DISCARD. PUT ON KIT saves it to the library and adds a new drum track per take ("REC 1", "REC 2"...) with one row holding the take, a hit on step 1, and its length set to the take's bars, so it loops exactly; existing tracks never change. Uses one of the 16 tracks per take. (Asking every time may change once it's been used; see FUTURE_IDEAS.md.)
-   - **Stored as WAV** (16-bit, the audio context's sample rate, mono or stereo as the input is set), so it's lossless, exact in length, and goes into project zips and audio export like any sample.
-   - Details settled while building (2026-12-03): a recorder worklet captures exact frame ranges off the UI thread (`recorder.worklet.ts`; logic in `audio/recordPlan.ts`, `audio/takeRecorder.ts`). The click is a short square blip, higher on beat 1, booked on the audio clock. After an in-time take the loop keeps playing. A FREE take put on a kit loops at enough bars to fit it (up to 4) at the current tempo. The after-take dialog shows wherever you are (not inside the input window, so closing that window mid-take is fine), has LISTEN, and Esc or clicking outside means KEEP: a take is never lost by accident. Tempo is locked only for in-time takes. Stopping the loop cancels an in-time take with a message. `Dialog` moved to its own module (`src/ui/Dialog.tsx`).
+- **Project data** is tick-based (PPQ 96); the step grid is only a view, so a piano roll needs no new model. Bars are 4/4 (`BEATS_PER_BAR`). Everything loaded from outside goes through `parseProject`, which never throws; new fields get defaults when loaded, so older files keep working without a format version bump.
+- **Patterns:** up to 16 (A to P) per synth or drum track, each 1 to 4 bars. A track's `notes` and `lengthBars` are always the *current* pattern; the other letters live in `patterns`. Resolution and sound stay per track.
+- **Song:** saved in the project (`song`: clips, start marker, LOOP/SONG mode). Clips sit on whole bars, repeat by dragging their right edge, and don't overlap in a lane. LOOP plays each track's current pattern; SONG plays from the start marker to the end of the last clip, then stops. Playback goes through `notesInRange`.
+- **Effects:** one shared delay and one shared reverb, with a send per track (starting at zero). Drive is per track. No per-track reverb (too expensive in the browser).
+- **Mix:** volume, pan and master level are stored in the project and used by export. Pan sits after the fader and before the sends; the centre is exactly the track's level (`panGains` in `state/mix.ts`).
+- **Synth:** the tone source is pluggable (`SynthEngine`), so filter, envelopes, voices, mono and glide are one shared code path. Each engine keeps its whole sound, so switching engines and back restores everything. Presets belong to an engine.
+- **Mono and slides:** last-note priority with legato glide; a slide note glides into the next note without restarting the envelopes; in a chord step, a mono track plays the highest note.
+- **Drum kits:** rows with any sound (built-in synthesized drums or samples), mapped to General MIDI drum notes. A new hit cuts off the row's previous hit.
+- **Samples:** the original file is stored and exported; audio is decoded only for samples in use; at most 2 minutes each; identical files are stored once.
+- **Input:** at most one input track; monitoring off by default; the browser's echo cancellation, noise suppression and auto gain are off. Recorded takes are 16-bit WAV, shifted by the reported latency when IN TIME, and always followed by a KEEP / PUT ON KIT / DISCARD choice.
+- **Export:** audio export renders offline with the same instruments, samples, effects and mix as playback, and turns the mix down if it would clip. Live input isn't included. Project zips hold `project.json` and the original samples; window layout and theme are not included.
+- **License:** none for now (all rights reserved). Opening up later stays easy; closing after an open release would not be.
 
-### Next (decided 2026-12-03)
+## Next milestones (planned 2026-12-03)
 
-In this order; each gets its own interview before it's built. Everything else stays in [FUTURE_IDEAS.md](FUTURE_IDEAS.md).
+In this order, after comparing the app with FL Studio (2026-12-03): protect the work first, then speed up note entry, then quick sound wins, then the bigger editors, then the extras. Each gets its own interview before it's built; the questions listed are for that interview, not decided. Big or rarely used parts (piano roll, automation, MIDI files) load on demand.
 
-10. ✅ Slide / glide steps. Tested hands-on 2026-12-03. Decided 2026-12-03:
-   - **MONO switch and GLIDE knob** on synth tracks (Sound window). In mono the track plays one note at a time on a single voice; GLIDE sets how long a slide takes (in ms; default about 60 ms, the classic acid feel).
-   - **Slide steps** (mono tracks only): a slide mark on a note means it **glides from this note into the next one**, TB-303 style. The marked note holds until the next note starts, and the next note doesn't restart the envelopes, so the two flow as one sound with the pitch gliding. Also across the loop's end into its first note. A slide note with nothing after it plays normally. (The direction may change to "glide into this note" later.)
-   - **Editing:** a SLIDE tool button in the sequencer toolbar (shown on mono synth tracks). While it's on, clicking a note toggles its slide; turned off, editing is as before. Slide notes show a small diagonal mark. With MONO off, slide marks are kept but ignored (shown dimmed).
-   - **Mono rules,** as in most software synths: last note priority from the keyboard and MIDI (the newest key wins; releasing it returns to a key still held), with **legato glide**: pressing a key while still holding another glides to it without restarting the envelope; detached notes don't glide. In the sequencer, a step with several notes plays only the highest (they start together, so a fixed rule), with the others shown dimmed.
-   - Works the same in audio export (same instruments and scheduling).
-   - Details settled while building (2026-12-03): MONO and GLIDE sit in a VOICE section of the Sound window (the switch reads POLY / MONO; GLIDE dims in poly), GLIDE runs 5 ms to 1 s. They're part of the sound, so presets set them; a new **Acid Bass** preset is mono. A slide note's hold follows swing, so the glide never has a gap. The sequencer and the keyboard each have their own mono voice. A glide starts from the exact pitch at that moment, even mid-glide (pitch is tracked per voice; the browser's "hold current value" doesn't anchor oscillator pitch reliably). Logic in `audio/mono.ts`.
-11. ✅ Mixer window. Tested hands-on 2026-12-03. Decided 2026-12-03:
-   - **Mixer window** (global, tag MIX): a vertical channel strip per track, in track order, plus a **MASTER** strip at the right end. Strips have a fixed width; a narrow window scrolls sideways instead of squeezing them. The input track gets a strip like any other.
-   - **Each strip:** track color and name, **PAN** knob, **DLY** and **REV** send knobs (the same values as in the Sound window), **fader**, tall **meter**, **M** and **S**.
-   - **PAN** is new: per track, saved in the project, centred by default (equal-power panning).
-   - **Faders in dB,** top = 0 dB (the track as loud as it is, no boost), marked down to -inf. The same stored volume as today, shown differently, so projects don't change. Drag (Shift for fine), double-click to reset, arrow keys when focused, like knobs.
-   - **MASTER strip:** a master fader and meter, replacing the fixed 80% master level; saved in the project and used by audio export too.
-   - **The Tracks window keeps its volume bar and meter:** it manages tracks, the mixer mixes; both show the same values.
-   - Details settled while building (2026-12-03): faders spread decibels evenly from 0 dB at the top to -60 dB near the bottom (below that is silence), with marks at 0, -6, -12, -24 and -48; arrow keys move 1 dB (Shift: 0.1 dB). Each strip has a **CLIP** light that latches on a peak at full scale until clicked (the synth alone rarely gets there; loud samples can). Pan sits after the fader and before the sends, so echoes come from where the track is panned. **Pan law (fixed 2026-12-03, during Milestone 12):** the browser's own panner turned every mono track down 3 dB at the centre, which made the whole app quieter after the mixer arrived. Now the centre is exactly the track's level, as before panning existed; mono tracks pan with constant power (a hard-panned side is +3 dB), and stereo samples stay stereo (panning works as balance). `panGains` in `state/mix.ts`. Only the fader area stretches with the window. The window loads on demand. New building block: `Fader` (`src/ui/Fader.tsx`); maths in `state/mix.ts`.
-12. ✅ FM synth engine. Tested hands-on 2026-12-03. Decided 2026-12-03:
-   - **Two operators on the browser's built-in nodes:** a sine carrier whose pitch is wobbled by a modulator. FM knobs: **RATIO** (modulator speed relative to the carrier, in steps of 0.5), **FINE** (off-ratio detuning, for bells and metal), **AMOUNT** (how hard it wobbles; brighter when higher) with its own **A D S R** envelope, **VEL** (how much playing harder raises AMOUNT, like a real electric piano), and the modulator **WAVE** (sine, triangle, square, saw) in place of operator feedback for grit. True feedback and more operators are in FUTURE_IDEAS.md.
-   - **ENGINE switch (SUB / FM)** at the top of a synth track's Sound window. The knob sections change with it and the preset menu lists that engine's presets. Settings are kept per engine, so switching back restores them. No new track kind.
-   - **Shared with the subtractive engine:** OCT, the lowpass FILTER and its envelope, the AMP envelope, VOICE (MONO, GLIDE and slide steps) and DRIVE.
-   - **Presets** for FM (electric piano, bell, FM bass, pluck, metallic hit and similar).
-   - Older projects keep playing the subtractive engine (the default), so no format version bump is needed: new fields get defaults when loaded.
-   - Details settled while building (2026-12-03): **each engine keeps its whole sound** (filter and envelopes included): a synth track stores the other engine's last sound, and switching swaps them, so switching back restores everything (an FM preset can't change the SUB sound). The first switch to FM starts from **FM Init** (open filter). RATIO 0.5 to 16 in steps of 0.5, FINE +-0.5, AMOUNT 0 to 10 (the modulation index; the depth follows the modulator's frequency, so brightness is even across the keyboard and through glides). FM presets: FM Init, E.Piano, Bell, FM Bass (mono), FM Pluck, Metal Hit. In FM the wave buttons (labelled MOD) set the modulator's wave; the carrier is a sine. **Mono fix (2026-12-03):** a legato glide (keys pressed together or overlapping, or a slide during a slow attack) used to freeze the envelopes where they were, so such notes came out silent or very quiet; now a glide only undoes the release booked for the previous note and the attack and decay carry on. The synth's tone source is pluggable, so filter, envelopes, voices, mono and glide are one shared code path; the subtractive engine renders identically to before (checked against a render made before the change).
-13. Song timeline. *13a tested hands-on 2026-12-03; 13b built 2026-12-03, awaiting hands-on testing.* Decided 2026-12-03 (built in two steps, 13a then 13b):
-   - ✅ **13a, patterns** (tested hands-on 2026-12-03): each synth and drum track gets up to **16 patterns (A to P)**. A pattern holds its own **notes and length** (1 to 4 bars); step resolution and the sound stay per track. The sequencer gets a pattern picker and **DUPLICATE** (copies the current pattern into the next empty letter, the usual way to make B from A). The pattern shown in the sequencer is the one LOOP mode plays. Existing projects: their one pattern becomes pattern A. Settled while building: a track's `notes` and `lengthBars` stay the *current* pattern (so everything that plays or edits notes is unchanged) and the other letters are stored in `patterns`; older files simply have no other patterns, so **no format version bump** was needed. A letter never used starts empty, as long as the pattern you came from. Switching patterns while playing takes effect immediately. Removing a kit row removes its notes from every pattern.
-   - **13b, the Song window and SONG mode** (*built 2026-12-03, awaiting hands-on testing*): a global **Song** window with a bar ruler and a lane per track (the input track has none). **Pattern clips** are placed on a lane at whole bars; a clip starts as one pass of its pattern, and dragging its right edge makes it **repeat** (marks show each pass) or cuts it short. Clips in a lane don't overlap.
-   - **LOOP / SONG switch** next to PLAY. LOOP is today's behavior (each track loops its current pattern). SONG plays the arrangement from a **start marker** (set on the ruler) to the end of the last clip, then **stops**.
-   - **Audio export** in SONG mode renders the whole song once, plus the tail; in LOOP mode it works as now.
-   - **Long audio clips** (a whole guitar or vocal part on the timeline) are a later milestone of their own.
-   - Defaults chosen (2026-12-03): click an empty spot in a lane to place that track's current pattern; drag a clip to move it (snapped to bars, same lane); drag its right edge to repeat or shorten; select a clip and press Delete (or right-click) to remove it; a selected clip's pattern can be changed from the Song window's toolbar. Zoom buttons for the bar width; the window scrolls sideways and follows the playhead. Mono slides wrap within a clip's repeats; at a clip's end the note plays normally.
-   - Settled while building 13b (2026-12-03): notes running past a clip's end are cut there, and a clip's first pass never glides in from the clip before. The song, start marker and LOOP/SONG mode are saved in the project (`song`); older projects get an empty song in LOOP mode. Deleting a track deletes its clips. SONG stops by itself when the end passes and lets what's playing ring out. The sequencer's playhead follows the clip playing on its track in SONG mode (hidden when that clip uses another pattern). Placing a clip makes it one pass long, shortened if the next clip is nearer; dragging onto another clip stops just before it. The Song toolbar keeps one fixed height (the selected clip's pattern letters replace the hint), so the timeline never jumps. Bar numbers label every 1, 2 or 4 bars depending on zoom; the start marker is an accent line on the ruler. Pure logic in `state/song.ts`; playback in `notesInRange`.
+14. **Undo / redo.** Ctrl+Z and Ctrl+Shift+Z, plus UNDO / REDO in the header. Covers everything in the project (notes, patterns, clips, tracks, sound, mix); one drag or knob turn is one step. History is kept in memory only. Window layout, theme and the sample library aren't covered. Cheap because the project is one immutable state object.
+   - *To decide:* are knob turns undoable or only edits? How many steps to keep?
+15. **Metronome and note recording.** A CLICK switch next to PLAY (reusing the milestone 9 click; never exported). A REC button records what's played on the keyboard track (on-screen or MIDI) into its current pattern, looping and adding notes on each pass; notes snap to the track's resolution; drum kits record into their rows. One take is one undo step.
+   - *To decide:* add to the pattern or replace it? Count-in? LOOP mode only, or into song clips too? (Snapping stays on until the piano roll exists, since the step grid can't show free timing.)
+16. **Mix polish: limiter, EQ, stem export.** A master limiter in playback and export, so the mix doesn't clip. A 3-band EQ (LOW, MID, HIGH) per track. Stem export: one WAV per track, in a zip, from Export audio.
+   - *To decide:* limiter on by default (it slightly changes how existing projects sound)? EQ on the mixer strips or in the Sound window?
+17. **Piano roll.** A track window (tag PNO): full pitch range, zoom, snap (off, step, beat), draw, move, resize, box select, a velocity lane, slide marks. Edits the same pattern as the step grid; both can be open at once. Lets note recording turn snapping off.
+   - *To decide:* drum kits too? How does the step grid show notes that aren't on a step?
+18. **Editing tools.** Notes: copy and paste, duplicate a selection, transpose (+-1, +-12), shift by a step, CLEAR a pattern. Patterns: optional names, shown on clips. Song: select several clips, copy and paste, Alt-drag to duplicate, insert or delete bars.
+   - *To decide:* selection in the step grid too, or only the piano roll?
+19. **LFO.** One per synth track, in the Sound window: wave, rate (Hz or synced to steps), depth, target (pitch, cutoff, volume, pan, FM amount).
+   - *To decide:* one LFO per track (cheap, free-running) or per voice (restarts per note, costs more)? One LFO or two?
+20. **Automation.** 20a: lanes under each track in the Song window; pick a parameter (any knob, plus volume, pan, sends) and draw points over bars; plays in SONG mode and in export. 20b: record knob moves while playing.
+   - *To decide:* song-timeline automation (recommended) or per pattern, as in FL Studio? Tempo changes probably later (they complicate the scheduler and ruler).
+21. **MIDI: knob learn and MIDI files.** Right-click a knob, LEARN, turn a hardware knob; mappings saved per browser. Export the song or patterns as .mid; import .mid into patterns.
+   - *To decide:* patterns are at most 4 bars, so do longer imported parts become several patterns plus clips?
+22. **Sampler engine.** A third ENGINE choice (SUB / FM / SMP) playing one sample across the keyboard, with a root note and loop points, sharing filter, envelopes, mono and glide via `SynthEngine`.
+23. **Other browsers.** Test in Firefox and Safari; Safari has no Web MIDI, so hide MIDI there with a message, and fix what else breaks. Worth doing before sharing the link widely.
 
-## Definition of done (v1)
-
-✅ **Met 2026-12-03:** all milestones built and tested hands-on, live at https://pixel-synth.sashasagebd.com.
-
-A user can build a loop with synth and drum tracks on the sequencer, export it, and import it again. MIDI and audio input are part of the v1 scope, so they should also work by the end.
+Time signatures were considered for this list and parked in FUTURE_IDEAS.md (2026-12-03).
 
 ## Open questions
 
-- ~~**Synth depth.**~~ Resolved 2026-12-02: subtractive synth with a filter envelope, plus an effects chain (delay, reverb, distortion) shared with live audio input. FM engine moved to [FUTURE_IDEAS.md](FUTURE_IDEAS.md).
-- ~~**Scope tension.**~~ Resolved 2026-12-02: MIDI input, live audio input, sample import with IndexedDB, and zip export/import are all must-haves for v1.
-- ~~**Latency target.**~~ Resolved 2026-12-02: see Performance and latency.
-- **License.** None for now (decided 2026-12-02): all rights reserved, the default with no license file. Opening up later (MIT or GPL-3.0) stays easy; closing after an open release would not be, since released copies keep their license.
-- ~~**Project name.**~~ Resolved 2026-12-02: **pixel-synth** (already the domain, repo and package).
-- **Browser support beyond Chromium.** Revisit before any broader release.
-- ~~**Default palette and font.**~~ Resolved 2026-12-02: Sweetie 16 and Silkscreen, with all alternatives kept in Settings.
-- ~~**Bundle-size budget.**~~ Resolved 2026-12-02: warn above 100 KB (raised to 125 KB the same day), fail above 150 KB; see Performance and latency.
+- **License.** None for now (see Binding decisions).
+- **Browser support beyond Chromium.** Milestone 23.

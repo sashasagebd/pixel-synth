@@ -1,6 +1,6 @@
 # Future ideas
 
-Ideas that are out of scope for v1 but worth revisiting. See [DESIGN.md](DESIGN.md) for the current plan.
+Ideas that are out of scope for v1 but worth revisiting. See [DESIGN.md](DESIGN.md) for the current plan. Ideas that become milestones are removed from here.
 
 ## Overlapping windows
 
@@ -135,12 +135,19 @@ DX7 / Ableton Operator style: four operators, each with ratio, level and envelop
 
 Long recordings (a full guitar part, vocals) placed as clips on the song timeline, instead of only kit samples of up to 2 minutes.
 
-- **Why not now:** the arrangement (Milestone 13) comes first; long audio needs a new `audio` track kind and streaming or chunked playback past the 2-minute sample limit. Decided 2026-12-03 to be its own milestone after 13.
+- **Why not now:** the arrangement (Milestone 13) comes first; long audio needs a new `audio` track kind and streaming or chunked playback past the 2-minute sample limit. Decided 2026-12-03 to be its own milestone after 13; not in the 14 to 23 plan, so it comes after those unless moved up.
 - **How it fits:** clips positioned in ticks like pattern clips; recordings from the input (Milestone 9) could land straight on a lane.
 
-## More song editing: copy/paste clips, CLEAR and named patterns
+## Time signatures
 
-Copy and paste (or Alt-drag) clips to duplicate a section; CLEAR to empty a pattern in one click; optional pattern names shown on clips ("fill", "drop").
+Beats per bar for the whole project (3/4, 6/8, 7/8 and so on), not changing mid-song.
 
-- **Why not now:** DUPLICATE covers making variations; these are conveniences once songs get longer. Considered 2026-12-03 while planning Milestone 13.
-- **How it fits:** clip selection already exists for deleting and changing a clip's pattern; names would be an optional field on patterns.
+- **Why not now:** 4/4 is assumed in many places (`BEATS_PER_BAR`: bar lengths, the step grid, the ruler, the count-in, recording), so it's a bigger change than it looks, for music most users write in 4/4. Considered for the 2026-12-03 plan and parked.
+- **How it fits:** a project field replacing the `BEATS_PER_BAR` constant, read wherever bars are counted; older projects default to 4/4.
+
+## Per-track compressor
+
+A compressor per track (threshold, ratio, attack, release, makeup), for taming drums or making a bass sit steady.
+
+- **Why not now:** Milestone 16 adds a master limiter and a per-track EQ, which cover most of the need with fewer knobs. Decided 2026-12-03 while planning milestones 14 to 23.
+- **How it fits:** the browser's built-in compressor node as an insert in the track's channel strip, after the EQ; knobs in the Sound window or the mixer, wherever the EQ ends up.

@@ -1,13 +1,13 @@
 # pixel-synth: notes for working on this repo
 
-Browser synth + step sequencer with a pixel-art look. Plan, decisions and milestone status: `DESIGN.md`. Deferred ideas: `FUTURE_IDEAS.md`. Commands and layout: `README.md`.
+Browser synth + step sequencer with a pixel-art look. Plan, binding decisions and milestone status: `DESIGN.md`. Full write-ups of finished milestones (the why behind details): `HISTORY.md`, read only when needed. Deferred ideas: `FUTURE_IDEAS.md`. Commands and layout: `README.md`.
 
 ## Before calling work done
 
 - `npm run check` clean: lint, tests, build (with typecheck), then first-load size (warns > 125 KB gzipped, fails > 150 KB). Cloudflare runs the same command, so a failure blocks the deploy.
 - Check UI changes in a real browser (headless Chrome screenshots are fine) and audio changes by measuring meters, not just by reading code.
-- A milestone is marked `*Built <date>, awaiting hands-on testing.*` in DESIGN.md until the user has tried it; only then `✅ ... Tested hands-on <date>`.
-- Record decisions in DESIGN.md (with the date and, briefly, why). Anything deferred goes in FUTURE_IDEAS.md with "Why not v1" and "How it fits".
+- A milestone is marked `*Built <date>, awaiting hands-on testing.*` in DESIGN.md until the user has tried it; only then `✅ ... Tested hands-on <date>`. Once tested, move its full write-up to `HISTORY.md`, leave a one-line entry under "What's built", and add anything that constrains later work to "Binding decisions" (so DESIGN.md stays short).
+- Record decisions in DESIGN.md (with the date and, briefly, why). Anything deferred goes in FUTURE_IDEAS.md with "Why not now" and "How it fits"; remove an idea from there when it becomes a milestone.
 - Real design or scope choices: ask the user, with pros/cons and a recommendation. Obvious defaults: pick one and say so.
 
 ## Visual style (must match)
