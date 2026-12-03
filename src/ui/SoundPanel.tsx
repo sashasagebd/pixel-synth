@@ -7,7 +7,7 @@
 import { useState } from 'react'
 import type { Track } from '../state/project'
 import { projectStore, useProject } from '../state/projectStore'
-import { applyPreset, switchEngine, type Engine, ENGINE_LABEL, ENGINES, matchesPreset, presetsFor, SEND_PARAMS, type Sends, SYNTH_PARAMS, type SynthParamKey, type SynthParams, WAVE_LABEL, WAVES } from '../state/sound'
+import { applyPreset, switchEngine, type Engine, ENGINE_LABEL, ENGINES, matchesPreset, presetsFor, EQ_PARAMS, type Eq, SEND_PARAMS, type Sends, SYNTH_PARAMS, type SynthParamKey, type SynthParams, WAVE_LABEL, WAVES } from '../state/sound'
 import { InputControls } from './InputControls'
 import { Knob } from './Knob'
 import './sound.css'
@@ -34,15 +34,26 @@ export function SoundPanel({ trackId }: { trackId: string }) {
   if (!track) return <p className="hint">This track no longer exists.</p>
   const update = (fn: (t: Track) => Track) => projectStore.updateTrack(track.id, fn)
   const setSend = (key: keyof Sends, v: number) => update((t) => ({ ...t, sends: { ...t.sends, [key]: v } }))
+  const setEq = (key: keyof Eq, v: number) => update((t) => ({ ...t, eq: { ...t.eq, [key]: v } }))
   const sends = (
-    <section className="snd-section">
-      <h3>SENDS</h3>
-      <div className="snd-knobs">
-        {(Object.keys(SEND_PARAMS) as (keyof Sends)[]).map((key) => (
-          <Knob key={key} spec={SEND_PARAMS[key]} value={track.sends[key]} onChange={(v) => setSend(key, v)} />
-        ))}
-      </div>
-    </section>
+    <>
+      <section className="snd-section">
+        <h3>EQ</h3>
+        <div className="snd-knobs">
+          {(Object.keys(EQ_PARAMS) as (keyof Eq)[]).map((key) => (
+            <Knob key={key} spec={EQ_PARAMS[key]} value={track.eq[key]} onChange={(v) => setEq(key, v)} />
+          ))}
+        </div>
+      </section>
+      <section className="snd-section">
+        <h3>SENDS</h3>
+        <div className="snd-knobs">
+          {(Object.keys(SEND_PARAMS) as (keyof Sends)[]).map((key) => (
+            <Knob key={key} spec={SEND_PARAMS[key]} value={track.sends[key]} onChange={(v) => setSend(key, v)} />
+          ))}
+        </div>
+      </section>
+    </>
   )
 
   return (

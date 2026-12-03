@@ -14,7 +14,7 @@
 import { type DrumRow, type DrumTrack, type InputTrack, type Project, samplePlayback, type Track } from '../state/project'
 import { panGains } from '../state/mix'
 import { isAudible } from '../state/tracks'
-import type { Sends, SynthParams } from '../state/sound'
+import { EQ_HIGH_HZ, EQ_LOW_HZ, EQ_MID_Q, type Eq, type Sends, type SynthParams } from '../state/sound'
 import { playDrum } from './drums'
 import type { MeterReading } from './engine'
 import type { SharedFx } from './fx'
@@ -27,7 +27,11 @@ type MeterListener = (r: MeterReading) => void
 const SMOOTH = 0.01 // s, for volume/mute changes without clicks
 
 export class Channel {
-  readonly input: GainNode
+  /** Where the instrument plays into: the EQ, then the fader. */
+  readonly input: BiquadFilterNode
+  private readonly eqMid: BiquadFilterNode
+  private readonly eqHigh: BiquadFilterNode
+  private readonly fader: GainNode
   private readonly meter: AudioWorkletNode
   private readonly listeners = new Set<MeterListener>()
   private readonly ctx: BaseAudioContext
@@ -42,7 +46,12 @@ export class Channel {
 
   constructor(ctx: BaseAudioContext, master: AudioNode, fx: SharedFx) {
     this.ctx = ctx
-    this.input = new GainNode(ctx, { gain: 0 })
+    // EQ (Milestone 16): low shelf, movable mid, high shelf; flat (0 dB) is transparent.
+    this.input = new BiquadFilterNode(ctx, { type: 'lowshelf', frequency: EQ_LOW_HZ, gain: 0 })
+    this.eqMid = new BiquadFilterNode(ctx, { type: 'peaking', frequency: 1000, Q: EQ_MID_Q, gain: 0 })
+    this.eqHigh = new BiquadFilterNode(ctx, { type: 'highshelf', frequency: EQ_HIGH_HZ, gain: 0 })
+    this.fader = new GainNode(ctx, { gain: 0 })
+    this.input.connect(this.eqMid).connect(this.eqHigh).connect(this.fader)
     // Fader, then pan, then out: to the master and the sends. The browser's own
     // panner turns mono tracks down 3 dB at the centre; this keeps the centre at
     // the track's level (mono becomes equal left and right; stereo stays stereo)
@@ -52,7 +61,7 @@ export class Channel {
     this.panLeft = new GainNode(ctx, { gain: 1 })
     this.panRight = new GainNode(ctx, { gain: 1 })
     this.panOut = new ChannelMergerNode(ctx, { numberOfInputs: 2 })
-    this.input.connect(this.panner).connect(split)
+    this.fader.connect(this.panner).connect(split)
     split.connect(this.panLeft, 0).connect(this.panOut, 0, 0)
     split.connect(this.panRight, 1).connect(this.panOut, 0, 1)
     this.panOut.connect(master)
@@ -70,7 +79,15 @@ export class Channel {
   }
 
   setLevel(gain: number) {
-    this.input.gain.setTargetAtTime(gain, this.ctx.currentTime, SMOOTH)
+    this.fader.gain.setTargetAtTime(gain, this.ctx.currentTime, SMOOTH)
+  }
+
+  setEq(eq: Eq) {
+    const t = this.ctx.currentTime
+    this.input.gain.setTargetAtTime(eq.low, t, SMOOTH)
+    this.eqMid.gain.setTargetAtTime(eq.mid, t, SMOOTH)
+    this.eqMid.frequency.setTargetAtTime(eq.midFreq, t, SMOOTH)
+    this.eqHigh.gain.setTargetAtTime(eq.high, t, SMOOTH)
   }
 
   setPan(pan: number) {
@@ -91,6 +108,9 @@ export class Channel {
 
   dispose() {
     this.input.disconnect()
+    this.eqMid.disconnect()
+    this.eqHigh.disconnect()
+    this.fader.disconnect()
     this.panner.disconnect()
     this.panOut.disconnect()
     this.delaySend.disconnect()
@@ -470,6 +490,7 @@ export class TrackRack {
       slot.channel.setLevel(isAudible(project, track) ? track.volume : 0)
       slot.channel.setSends(track.sends)
       slot.channel.setPan(track.pan)
+      slot.channel.setEq(track.eq)
     }
   }
 

@@ -32,7 +32,7 @@ import {
   type Pattern,
 } from './project.ts'
 import { parseSong } from './song.ts'
-import { FX_PARAMS, sanitize, sanitizeSynth, SEND_PARAMS } from './sound.ts'
+import { EQ_PARAMS, FX_PARAMS, sanitize, sanitizeSynth, SEND_PARAMS } from './sound.ts'
 
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
@@ -122,6 +122,7 @@ function parseTrack(raw: unknown, index: number): Track | null {
     notes: Array.isArray(t.notes) ? t.notes.map(parseNote).filter((n): n is NoteEvent => n !== null) : [],
     ...parsePatterns(t.pattern, t.patterns),
     sends: sanitize(SEND_PARAMS, t.sends),
+    eq: sanitize(EQ_PARAMS, t.eq),
   }
   if (t.kind === 'synth') {
     const synth = sanitizeSynth(t.synth)
@@ -175,5 +176,6 @@ export function parseProject(raw: unknown): Project {
     fx: sanitize(FX_PARAMS, p.fx),
     master: isNum(p.master) ? clamp(p.master, 0, 1) : DEFAULT_VOLUME,
     song: parseSong(p.song, unique),
+    limiter: p.limiter !== false, // older projects: on
   }
 }

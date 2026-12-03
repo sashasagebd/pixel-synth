@@ -8,10 +8,10 @@ import { trackHasNotes } from '../state/pattern'
 import { parseProject } from '../state/projectIO'
 import { projectStore } from '../state/projectStore'
 import { ImportError, sampleLibrary } from '../samples/library'
-import { renderProject } from '../audio/render'
+import { renderProject, renderStems } from '../audio/render'
 import { encodeWav } from './wav'
 import { exportFileName, fileBaseName, packProject, remapSamples, type SampleToPack, unpackProject, usedSampleIds } from './projectFile'
-import { ZipError } from './zip'
+import { createZip, ZipError } from './zip'
 
 export type ExportChoice = 'used' | 'all'
 
@@ -59,6 +59,21 @@ export async function exportAudio(
   }
   download(new Blob([bytes as BlobPart], { type: format === 'wav' ? 'audio/wav' : 'audio/mpeg' }), `${fileBaseName(project.name)}.${format}`)
   return { seconds: r.seconds, normalized: r.normalized, skippedInput: r.skippedInput }
+}
+
+/**
+ * Stem export (Milestone 16): every heard track rendered on its own, as WAVs
+ * in a zip ("01 Bass.wav", ...), all the same length so they line up.
+ */
+export async function exportStems(loops: number, tail: number, onProgress: (stage: string, fraction: number) => void): Promise<AudioExportResult & { count: number }> {
+  const project = projectStore.get()
+  const r = await renderStems(project, { loops, tail, onProgress: (f) => onProgress('Rendering', f) })
+  onProgress('Packing', 0)
+  const pad = String(r.stems.length).length < 2 ? 2 : String(r.stems.length).length
+  const files = r.stems.map((s, i) => ({ name: `${String(i + 1).padStart(pad, '0')} ${fileBaseName(s.track.name)}.wav`, data: encodeWav(s.channels, r.sampleRate) }))
+  const zip = await createZip(files)
+  download(new Blob([zip as BlobPart], { type: 'application/zip' }), `${fileBaseName(project.name)} stems.zip`)
+  return { seconds: r.seconds, normalized: r.normalized, skippedInput: r.skippedInput, count: r.stems.length }
 }
 
 function download(blob: Blob, name: string) {

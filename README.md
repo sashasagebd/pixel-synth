@@ -23,8 +23,8 @@ src/
   audio/            engine (AudioContext, master bus), per-track instruments and channels
                     (with pan), synth voices (subtractive and FM; mono and glide), synthesized
                     drums, shared delay/reverb, look-ahead scheduler (LOOP and SONG), offline
-                    render, recording takes of the live input, recording the keyboard into
-                    patterns, metronome
+                    render (mix and stems), recording takes of the live input, recording the
+                    keyboard into patterns, metronome, master limiter, per-track EQ
     worklets/       AudioWorklet processors (audio thread)
   state/            project model (ticks, PPQ 96), patterns (A-P) and track editing, song
                     clips, sound parameters (SUB and FM engines), mixer maths, validation,

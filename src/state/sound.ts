@@ -75,6 +75,20 @@ export const SEND_PARAMS = {
 } satisfies Record<string, ParamSpec>
 export type Sends = Record<keyof typeof SEND_PARAMS, number>
 
+const db = (v: number) => `${v > 0 ? '+' : ''}${v.toFixed(1)}dB`
+/** Per-track EQ (Milestone 16): low shelf, a movable mid band, high shelf. Flat by default. */
+export const EQ_PARAMS = {
+  low: { label: 'LOW', min: -12, max: 12, default: 0, scale: 'linear', format: db },
+  mid: { label: 'MID', min: -12, max: 12, default: 0, scale: 'linear', format: db },
+  midFreq: { label: 'FREQ', min: 200, max: 8000, default: 1000, scale: 'log', format: hz },
+  high: { label: 'HIGH', min: -12, max: 12, default: 0, scale: 'linear', format: db },
+} satisfies Record<string, ParamSpec>
+export type Eq = Record<keyof typeof EQ_PARAMS, number>
+/** Fixed corner frequencies of the shelves, and the mid band's width. */
+export const EQ_LOW_HZ = 120
+export const EQ_HIGH_HZ = 8000
+export const EQ_MID_Q = 0.9
+
 export const FX_PARAMS = {
   delaySteps: { label: 'TIME', min: 1, max: 16, default: 3, scale: 'linear', step: 1, format: (v) => `${v}/16` },
   delayFeedback: { label: 'FDBK', min: 0, max: 0.9, default: 0.35, scale: 'linear', format: pct },
@@ -89,6 +103,7 @@ const defaults = <T extends Record<string, ParamSpec>>(specs: T) =>
 
 export const defaultSynth = (): SynthParams => ({ engine: 'sub', wave: 'sawtooth', fmWave: 'sine', mono: false, ...defaults(SYNTH_PARAMS) })
 export const defaultSends = (): Sends => defaults(SEND_PARAMS)
+export const defaultEq = (): Eq => defaults(EQ_PARAMS)
 export const defaultFx = (): FxSettings => defaults(FX_PARAMS)
 
 /** Clamps to the range and snaps to the step. */

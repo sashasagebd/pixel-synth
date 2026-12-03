@@ -107,3 +107,14 @@
 .fader:hover .fader-cap {
   background: var(--snd-color, var(--px-accent));
 }
+
+/* EQ (Milestone 16): HIGH LOW over MID FREQ. */
+.mix-eq {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+/* LIMIT: pressed when on; yellow while it's turning the mix down. */
+.seq-btn.mix-limit.limiting {
+  color: var(--px-shadow);
+  background: var(--px-yellow);
+}

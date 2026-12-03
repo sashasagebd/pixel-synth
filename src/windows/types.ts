@@ -24,7 +24,7 @@ export const WINDOW_SPECS: Record<WindowType, WindowSpec> = {
   keyboard: { title: 'Keyboard', tag: 'KEY', multi: false, min: { w: 28, h: 14 }, size: { w: 72, h: 22 } },
   meter: { title: 'Master', tag: 'MTR', multi: false, min: { w: 13, h: 14 }, size: { w: 13, h: 22 } },
   song: { title: 'Song', tag: 'SNG', multi: false, min: { w: 40, h: 16 }, size: { w: 110, h: 34 } },
-  mixer: { title: 'Mixer', tag: 'MIX', multi: false, min: { w: 30, h: 40 }, size: { w: 96, h: 56 } },
+  mixer: { title: 'Mixer', tag: 'MIX', multi: false, min: { w: 30, h: 48 }, size: { w: 96, h: 74 } },
   midi: { title: 'MIDI', tag: 'MID', multi: false, min: { w: 30, h: 11 }, size: { w: 48, h: 13 } },
   settings: { title: 'Settings', tag: 'SET', multi: false, min: { w: 36, h: 24 }, size: { w: 52, h: 44 } },
   about: { title: 'About', tag: 'ABT', multi: false, min: { w: 36, h: 20 }, size: { w: 60, h: 44 } },

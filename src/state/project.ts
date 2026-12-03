@@ -6,7 +6,7 @@
  * PPQ = 96 divides cleanly into 8ths (48), 16ths (24), 8th triplets (32) and
  * 16th triplets (16).
  */
-import { defaultFx, defaultSends, defaultSynth, type FxSettings, type Sends, type SynthParams } from './sound.ts'
+import { defaultEq, defaultFx, defaultSends, defaultSynth, type Eq, type FxSettings, type Sends, type SynthParams } from './sound.ts'
 
 export const PPQ = 96
 export const BEATS_PER_BAR = 4 // 4/4 only for now
@@ -60,6 +60,8 @@ type TrackBase = {
   patterns: (Pattern | null)[]
   /** How much of this track goes to the shared delay and reverb. */
   sends: Sends
+  /** EQ before the fader (Milestone 16). */
+  eq: Eq
 }
 
 /**
@@ -146,6 +148,8 @@ export type Project = {
   master: number
   /** The arrangement (Milestone 13b): pattern clips, the start marker, and LOOP or SONG playback. */
   song: Song
+  /** The master limiter (Milestone 16): on unless switched off. */
+  limiter: boolean
 }
 
 /**
@@ -188,7 +192,7 @@ export function drumRow(voice: DrumVoice, note = DRUM_VOICE_INFO[voice].note, na
 }
 
 export function createTrack(kind: Track['kind'], name: string, color: number, id = newTrackId()): Track {
-  const base = { id, name, color, muted: false, solo: false, volume: DEFAULT_VOLUME, pan: 0, resolution: '16n' as const, lengthBars: 1, notes: [], pattern: 0, patterns: [], sends: defaultSends() }
+  const base = { id, name, color, muted: false, solo: false, volume: DEFAULT_VOLUME, pan: 0, resolution: '16n' as const, lengthBars: 1, notes: [], pattern: 0, patterns: [], sends: defaultSends(), eq: defaultEq() }
   if (kind === 'synth') return { ...base, kind, synth: defaultSynth() }
   if (kind === 'input') return { ...base, kind, monitor: false, stereo: false, gain: 1, drive: 0 }
   return { ...base, kind, rows: DEFAULT_KIT.map((v) => drumRow(v)) }
@@ -196,5 +200,5 @@ export function createTrack(kind: Track['kind'], name: string, color: number, id
 
 export function createEmptyProject(): Project {
   const synth = createTrack('synth', 'Synth 1', 0, 'track-1')
-  return { version: PROJECT_VERSION, name: 'Untitled', bpm: 120, swing: 0, tracks: [synth], keysTrackId: synth.id, fx: defaultFx(), master: DEFAULT_VOLUME, song: emptySong() }
+  return { version: PROJECT_VERSION, name: 'Untitled', bpm: 120, swing: 0, tracks: [synth], keysTrackId: synth.id, fx: defaultFx(), master: DEFAULT_VOLUME, song: emptySong(), limiter: true }
 }

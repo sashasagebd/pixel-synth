@@ -1,5 +1,6 @@
 import meterWorkletUrl from './worklets/meter.worklet.ts?worker&url'
 import recorderWorkletUrl from './worklets/recorder.worklet.ts?worker&url'
+import limiterWorkletUrl from './worklets/limiter.worklet.ts?worker&url'
 import type { Project } from '../state/project'
 import { SharedFx } from './fx'
 import { SampleBank } from './sampleBank'
@@ -22,6 +23,10 @@ export class AudioEngine {
   readonly fx: SharedFx
   private meterNode: AudioWorkletNode | null = null
   private meterListeners = new Set<MeterListener>()
+  /** Master limiter (Milestone 16), between the master fader and the speakers. */
+  private limiter: AudioWorkletNode | null = null
+  private limiterOn = true
+  private limitListeners = new Set<(reduction: number) => void>()
 
   private constructor(ctx: AudioContext) {
     this.ctx = ctx
@@ -63,6 +68,10 @@ export class AudioEngine {
     this.tracks.sync(project)
     this.fx.sync(project.fx, project.bpm)
     this.master.gain.setTargetAtTime(project.master, this.ctx.currentTime, 0.01)
+    if (project.limiter !== this.limiterOn) {
+      this.limiterOn = project.limiter
+      this.limiter?.port.postMessage({ enabled: project.limiter })
+    }
   }
 
   /** Must be called from a user gesture (browser autoplay policy). */
@@ -76,15 +85,28 @@ export class AudioEngine {
   }
 
   private async initMeter() {
-    await Promise.all([this.ctx.audioWorklet.addModule(meterWorkletUrl), this.ctx.audioWorklet.addModule(recorderWorkletUrl)])
+    await Promise.all([meterWorkletUrl, recorderWorkletUrl, limiterWorkletUrl].map((url) => this.ctx.audioWorklet.addModule(url)))
+    const limiter = createLimiter(this.ctx)
+    limiter.port.onmessage = (e: MessageEvent<{ reduction: number }>) => {
+      for (const l of this.limitListeners) l(e.data.reduction)
+    }
+    this.master.disconnect()
+    this.master.connect(limiter).connect(this.ctx.destination)
+    this.limiter = limiter
     const node = new AudioWorkletNode(this.ctx, 'meter', {
       numberOfOutputs: 0,
     })
     node.port.onmessage = (e: MessageEvent<MeterReading>) => {
       for (const l of this.meterListeners) l(e.data)
     }
-    this.master.connect(node)
+    limiter.connect(node) // the master meter shows what reaches the speakers
     this.meterNode = node
+  }
+
+  /** The limiter's largest turn-down every ~50 ms, as a factor (1 = none), for the LIMIT light. */
+  onLimit(listener: (reduction: number) => void): () => void {
+    this.limitListeners.add(listener)
+    return () => this.limitListeners.delete(listener)
   }
 
   onMasterMeter(listener: MeterListener): () => void {
@@ -96,6 +118,21 @@ export class AudioEngine {
     this.tracks?.dispose()
     this.meterNode?.disconnect()
     this.meterListeners.clear()
+    this.limitListeners.clear()
     await this.ctx.close()
   }
 }
+
+/** The master limiter node (its module must be loaded); stereo in, stereo out. */
+export function createLimiter(ctx: BaseAudioContext, enabled = true): AudioWorkletNode {
+  return new AudioWorkletNode(ctx, 'limiter', {
+    numberOfInputs: 1,
+    numberOfOutputs: 1,
+    outputChannelCount: [2],
+    channelCount: 2,
+    channelCountMode: 'explicit',
+    processorOptions: { enabled },
+  })
+}
+
+export { limiterWorkletUrl }

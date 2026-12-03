@@ -179,3 +179,11 @@ test('changes say where they happened, so undo can show it', () => {
   h.record(p1, p2, 1, false, 0)
   assert.equal(h.undo()!.reveal?.bar, 2)
 })
+
+test('EQ and limiter changes are named', () => {
+  const p = createEmptyProject()
+  const eq = mapTrack(p, 0, (t) => ({ ...t, eq: { ...t.eq, midFreq: 2500 } }))
+  assert.equal(label(p, eq), 'MID FREQ (SYNTH 1)')
+  assert.equal(describeChange(p, eq)!.reveal?.window, 'sound')
+  assert.equal(label(p, { ...p, limiter: false }), 'LIMIT')
+})

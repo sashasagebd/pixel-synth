@@ -8,6 +8,7 @@ import { useApp } from '../app/context'
 import {
   type AudioFormat,
   exportAudio,
+  exportStems,
   type ExportChoice,
   exportOptions,
   exportProject,
@@ -15,6 +16,7 @@ import {
   importProject,
   newProject,
 } from '../io/projectActions'
+import { isAudible } from '../state/tracks'
 import { renderSeconds } from '../audio/renderPlan'
 import { formatDuration } from '../samples/library'
 import { ZipError } from '../io/zip'
@@ -217,12 +219,15 @@ const TAILS = [0, 1, 2, 4]
 /** Format, repeats and tail; then render with progress and download. */
 function AudioExportDialog({ onClose }: { onClose: (n?: Notice) => void }) {
   const project = useProject((p) => p)
+  const [what, setWhat] = useState<'mix' | 'stems'>('mix')
   const [format, setFormat] = useState<AudioFormat>('wav')
   const [loops, setLoops] = useState(4)
   const [tail, setTail] = useState(2)
   const [progress, setProgress] = useState<{ stage: string; fraction: number } | null>(null)
   const { total } = renderSeconds(project, loops, tail)
-  const estimate = format === 'wav' ? total * 44100 * 2 * 2 : (total * 192_000) / 8
+  const stemCount = project.tracks.filter((t) => t.kind !== 'input' && isAudible(project, t)).length
+  const stems = what === 'stems'
+  const estimate = stems ? stemCount * total * 44100 * 2 * 2 : format === 'wav' ? total * 44100 * 2 * 2 : (total * 192_000) / 8
   const song = project.song.mode === 'song'
   // What will play: in SONG mode, clips; in LOOP mode, each track's current pattern.
   const hasNotes = song ? project.song.clips.length > 0 && project.tracks.some(trackHasNotes) : project.tracks.some((t) => t.notes.length > 0)
@@ -231,9 +236,17 @@ function AudioExportDialog({ onClose }: { onClose: (n?: Notice) => void }) {
   const render = async () => {
     setProgress({ stage: 'Rendering', fraction: 0 })
     try {
-      const r = await exportAudio(format, loops, tail, (stage, fraction) => setProgress({ stage, fraction }))
-      const lines = [`Exported ${formatDuration(r.seconds)} of audio as ${format.toUpperCase()}.`]
-      if (r.normalized) lines.push('The mix was louder than full scale, so it was turned down to avoid distortion.')
+      const onProgress = (stage: string, fraction: number) => setProgress({ stage, fraction })
+      const lines: string[] = []
+      if (stems) {
+        const r = await exportStems(loops, tail, onProgress)
+        lines.push(`Exported ${r.count} stem${r.count === 1 ? '' : 's'} of ${formatDuration(r.seconds)} as WAV files in a zip.`)
+        if (r.normalized) lines.push('Together they were louder than full scale, so all were turned down by the same amount.')
+      } else {
+        const r = await exportAudio(format, loops, tail, onProgress)
+        lines.push(`Exported ${formatDuration(r.seconds)} of audio as ${format.toUpperCase()}.`)
+        if (r.normalized) lines.push('The mix was louder than full scale, so it was turned down to avoid distortion.')
+      }
       onClose({ tone: 'ok', lines })
     } catch (e) {
       onClose({ tone: 'err', lines: [`Audio export failed: ${String(e)}`] })
@@ -253,7 +266,15 @@ function AudioExportDialog({ onClose }: { onClose: (n?: Notice) => void }) {
 
   return (
     <Dialog title="Export audio" onCancel={() => !progress && onClose()}>
-      {choice('FORMAT', ['wav', 'mp3'] as AudioFormat[], format, setFormat, (f) => (f === 'wav' ? 'WAV (lossless)' : 'MP3 (192 kbps)'))}
+      {choice('EXPORT', ['mix', 'stems'] as const, what, setWhat, (w) => (w === 'mix' ? 'THE MIX' : 'STEMS'))}
+      {stems ? (
+        <div className="dlg-row">
+          <span className="dlg-label">FORMAT</span>
+          WAV files in a zip, one per track you can hear ({stemCount}), each with its own echoes and reverb.
+        </div>
+      ) : (
+        choice('FORMAT', ['wav', 'mp3'] as AudioFormat[], format, setFormat, (f) => (f === 'wav' ? 'WAV (lossless)' : 'MP3 (192 kbps)'))
+      )}
       {song ? (
         <div className="dlg-row">
           <span className="dlg-label">SONG</span>
@@ -267,6 +288,7 @@ function AudioExportDialog({ onClose }: { onClose: (n?: Notice) => void }) {
         Length {formatDuration(total)}, about {formatBytes(estimate)}. The tail lets reverb and echoes ring out.
         {hasInput && ' The live input is not included (only recorded audio can be exported).'}
       </p>
+      {stems && stemCount === 0 && <p className="dlg-warn">Every track is muted, so there is nothing to export.</p>}
       {!hasNotes && (
         <p className="dlg-warn">
           {song ? 'The song has no clips with notes yet, so the export would be silent.' : 'There are no notes yet, so the export would be silent.'}
@@ -281,8 +303,8 @@ function AudioExportDialog({ onClose }: { onClose: (n?: Notice) => void }) {
         </div>
       ) : (
         <div className="dlg-buttons">
-          <button className="seq-btn" autoFocus onClick={() => void render()}>
-            EXPORT {format.toUpperCase()}
+          <button className="seq-btn" autoFocus disabled={stems && stemCount === 0} onClick={() => void render()}>
+            {stems ? 'EXPORT STEMS' : `EXPORT ${format.toUpperCase()}`}
           </button>
           <button className="seq-btn" onClick={() => onClose()}>
             CANCEL

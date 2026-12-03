@@ -33,7 +33,7 @@ export function same(a: unknown, b: unknown): boolean {
   return ka.every((k) => k in b && same((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]))
 }
 
-const PROJECT_FIELDS: Record<string, string> = { name: 'RENAME PROJECT', bpm: 'TEMPO', swing: 'SWING', master: 'MASTER LEVEL' }
+const PROJECT_FIELDS: Record<string, string> = { name: 'RENAME PROJECT', bpm: 'TEMPO', swing: 'SWING', master: 'MASTER LEVEL', limiter: 'LIMIT' }
 const FX_NAMES: Record<string, string> = {
   delaySteps: 'DELAY TIME',
   delayFeedback: 'DELAY FEEDBACK',
@@ -58,6 +58,7 @@ const TRACK_FIELDS: Record<string, string> = {
 /** Track fields edited in the Sound window (the rest live in the Tracks and Mixer windows). */
 const SOUND_FIELDS = new Set(['monitor', 'stereo', 'gain', 'drive', 'sends'])
 const SEND_NAMES: Record<string, string> = { delay: 'DELAY SEND', reverb: 'REVERB SEND' }
+const EQ_NAMES: Record<string, string> = { low: 'LOW EQ', mid: 'MID EQ', midFreq: 'MID FREQ', high: 'HIGH EQ' }
 const SYNTH_NAMES: Record<keyof SynthParams, string> = {
   engine: 'ENGINE',
   wave: 'WAVE',
@@ -181,6 +182,10 @@ function trackChange(a: Track, b: Track): TrackWhat | null {
     if (k === 'sends') {
       const s = Object.keys(b.sends).find((s) => a.sends[s as keyof typeof a.sends] !== b.sends[s as keyof typeof b.sends])
       return { what: SEND_NAMES[s ?? ''] ?? 'SENDS', window: 'sound' }
+    }
+    if (k === 'eq') {
+      const e = Object.keys(b.eq).find((e) => a.eq[e as keyof typeof a.eq] !== b.eq[e as keyof typeof b.eq])
+      return { what: EQ_NAMES[e ?? ''] ?? 'EQ', window: 'sound' }
     }
     if (k === 'resolution') return { what: TRACK_FIELDS[k], window: 'sequencer' }
     return { what: TRACK_FIELDS[k] ?? 'EDIT', window: SOUND_FIELDS.has(k) ? 'sound' : undefined }

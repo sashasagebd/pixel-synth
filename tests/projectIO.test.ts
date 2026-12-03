@@ -42,3 +42,25 @@ test('out-of-range values are clamped and bad notes dropped', () => {
   assert.deepEqual([t.resolution, t.lengthBars, t.volume], ['16n', 4, 1])
   assert.deepEqual(t.notes.map((n) => [n.id, n.pitch, n.velocity]), [['ok', 127, 1]])
 })
+
+test('EQ and the limiter (Milestone 16): defaults, validation, round trip', async () => {
+  const { EQ_PARAMS } = await import('../src/state/sound.ts')
+  const p = createEmptyProject()
+  assert.equal(p.limiter, true)
+  assert.deepEqual(p.tracks[0].eq, { low: 0, mid: 0, midFreq: 1000, high: 0 })
+  // Older files have neither: flat EQ, limiter on.
+  const old = JSON.parse(JSON.stringify(p))
+  delete old.limiter
+  delete old.tracks[0].eq
+  const loaded = parseProject(old)
+  assert.equal(loaded.limiter, true)
+  assert.deepEqual(loaded.tracks[0].eq, p.tracks[0].eq)
+  // Bad values are fixed; good ones survive a round trip.
+  const bad = JSON.parse(JSON.stringify(p))
+  bad.limiter = false
+  bad.tracks[0].eq = { low: 99, mid: 'x', midFreq: 3000, high: -6 }
+  const fixed = parseProject(bad)
+  assert.equal(fixed.limiter, false)
+  assert.deepEqual(fixed.tracks[0].eq, { low: EQ_PARAMS.low.max, mid: 0, midFreq: 3000, high: -6 })
+  assert.deepEqual(parseProject(JSON.parse(JSON.stringify(fixed))), fixed)
+})
