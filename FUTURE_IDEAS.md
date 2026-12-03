@@ -130,3 +130,10 @@ Record exactly what comes out of the speakers while playing, including the live 
 
 - **Why not v1:** the offline export covers the project itself and is much faster; this is a "record a jam" feature. Considered 2026-12-02 alongside audio export.
 - **How it fits:** tap the master bus with a MediaStreamDestination or a recording worklet, then reuse the WAV and MP3 encoders from audio export.
+
+## Tutorial panel
+
+A tutorial or help panel that can be pulled out when wanted (from the dock or a header button), walking through the basics: click steps, press PLAY, add a drum kit, open the synth editor.
+
+- **Why not v1:** the first visit is kept plain on purpose (one empty synth track). Data is per browser, so returning users often arrive looking like first-timers; a demo project or pop-up hint would crowd them. Decided 2026-12-02.
+- **How it fits:** a global window type like Settings, loaded on demand, so it costs nothing until opened.

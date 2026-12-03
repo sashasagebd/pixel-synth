@@ -82,7 +82,7 @@ A browser-based music tool that sits between a live performance instrument and a
 ## Performance and latency
 
 - Lightweight is a hard requirement. The priorities are that the site **loads fast and stays responsive**; bundle size is a means to that, not a goal in itself.
-- **Size budget** (decided 2026-12-02): `npm run size` warns above 100 KB gzipped (JS + CSS) and fails above 150 KB. It counts the **first load** only (the entry and its static imports); files loaded on demand (MP3 encoder, alternative fonts) are reported separately. At 90 KB after Milestone 4, about 60 KB of it React. Size-saving work is deferred until it matters; options, in order of effort: load rarely used windows on demand (Settings, Tracks, Synth editor), raise the cap, or switch React for Preact (saves about 30 to 40 KB).
+- **Size budget** (decided 2026-12-02): `npm run size` warns above 100 KB gzipped (JS + CSS) and fails above 150 KB. It counts the **first load** only (the entry and its static imports); files loaded on demand (MP3 encoder, alternative fonts) are reported separately. At 90 KB after Milestone 4, about 60 KB of it React. Size-saving work is deferred until it matters; options, in order of effort: load rarely used windows on demand (Settings, Tracks, Synth editor), raise the cap, or switch React for Preact (saves about 30 to 40 KB). **Warning raised to 125 KB** (2026-12-02, at 106 KB after Milestone 7.5): the extra 6 KB costs about 5 ms on broadband and assets are cached for a year, so trimming wasn't worth it; the warning should fire on real growth, not on the current state. The 150 KB hard cap stays.
 - **Latency target:** the app adds no latency beyond the browser's low-latency mode (`latencyHint: 'interactive'`), and audio-thread processing stays well inside each buffer. Total latency is mostly set by the browser, OS and audio hardware, which the app cannot control.
 - **Measured 2026-12-02** (Linux, Chrome, built-in audio, PipeWire): about 50.7 ms reported output latency by default, 42.7 ms with PipeWire's buffer forced to 128 samples. Chrome on Linux kept a 512-sample buffer regardless of the requested hint. Playing felt responsive at these numbers.
 - Measure again on Windows and macOS before release.
@@ -196,7 +196,11 @@ The interface is a set of windows that the user arranges.
    - **MP3 encoder:** LAME (`@breezystack/lamejs`, LGPL-3.0), loaded only when exporting MP3, so it never affects page load. Every MP3 encoder is LAME-based; LGPL allows use in any project as long as the encoder stays a separate, replaceable file (it does) and its license is included.
 8. Polish, then a demo-ready deployment on Cloudflare.
    - ✅ **Deployed** 2026-12-02 at https://pixel-synth.sashasagebd.com, building from GitHub on every push to `main`. The `workers.dev` address is to be switched off (each address keeps its own saved projects and samples, so one address avoids confusion); per-branch preview addresses stay.
-   - **Polish (to do):** credits page with third-party licenses (LAME/LGPL for MP3 export, OFL fonts); project name and license decisions; page title and link-preview description; first-run hint; keyboard focus outlines; a final pass on the first visit with no saved data.
+   - **Polish (to do):** ABOUT window; page title and link preview; keyboard focus outlines; a final pass on the first visit with no saved data. Decided 2026-12-02:
+     - **Name stays pixel-synth.** **No license for now** (see Open questions).
+     - **ABOUT window** (global, in the dock like Settings, loaded on demand): name, version, and credits with license texts: LAME (LGPL-3.0, with where to get its source, as the LGPL requires), the 8 fonts (SIL Open Font License, each with its copyright line), and the palettes' authors. No link to the app's own source while it's unlicensed.
+     - **Link preview:** page title, a one-line description, and a pixel-art preview image (a screenshot of the app).
+     - **First visit stays as is** (one empty synth track), with no demo project or first-run hint: returning visitors whose browser lost its data shouldn't land in a crowded demo. A pull-out tutorial is in FUTURE_IDEAS.md.
 
 ## Definition of done (v1)
 
@@ -207,8 +211,8 @@ A user can build a loop with synth and drum tracks on the sequencer, export it, 
 - ~~**Synth depth.**~~ Resolved 2026-12-02: subtractive synth with a filter envelope, plus an effects chain (delay, reverb, distortion) shared with live audio input. FM engine moved to [FUTURE_IDEAS.md](FUTURE_IDEAS.md).
 - ~~**Scope tension.**~~ Resolved 2026-12-02: MIDI input, live audio input, sample import with IndexedDB, and zip export/import are all must-haves for v1.
 - ~~**Latency target.**~~ Resolved 2026-12-02: see Performance and latency.
-- **License.** Not decided. Options: MIT, GPL-3.0, or proprietary.
-- **Project name.** Working title only.
+- **License.** None for now (decided 2026-12-02): all rights reserved, the default with no license file. Opening up later (MIT or GPL-3.0) stays easy; closing after an open release would not be, since released copies keep their license.
+- ~~**Project name.**~~ Resolved 2026-12-02: **pixel-synth** (already the domain, repo and package).
 - **Browser support beyond Chromium.** Revisit before any broader release.
 - ~~**Default palette and font.**~~ Resolved 2026-12-02: Sweetie 16 and Silkscreen, with all alternatives kept in Settings.
-- ~~**Bundle-size budget.**~~ Resolved 2026-12-02: warn above 100 KB, fail above 150 KB; see Performance and latency.
+- ~~**Bundle-size budget.**~~ Resolved 2026-12-02: warn above 100 KB (raised to 125 KB the same day), fail above 150 KB; see Performance and latency.

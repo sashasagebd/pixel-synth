@@ -8,7 +8,7 @@ A lightweight browser synth and step sequencer with a pixel-art look. See [DESIG
 npm install
 npm run dev        # http://localhost:5173 (Chromium recommended)
 npm run build      # typecheck + production build to dist/
-npm run size       # gzipped first-load size vs. budget (warns > 100 KB, fails > 150 KB)
+npm run size       # gzipped first-load size vs. budget (warns > 125 KB, fails > 150 KB)
 npm run lint
 npm test           # unit tests (Node test runner)
 ```
