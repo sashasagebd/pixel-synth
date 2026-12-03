@@ -4,7 +4,7 @@ Status: draft from initial interview. Open questions are listed at the end.
 
 ## Summary
 
-A browser-based music tool that sits between a live performance instrument and a compact multi-track sequencer. Built with React, Vite, and TypeScript, using the Web Audio API directly. Hosted as a static site on Cloudflare Pages.
+A browser-based music tool that sits between a live performance instrument and a compact multi-track sequencer. Built with React, Vite, and TypeScript, using the Web Audio API directly. Hosted as a static site on Cloudflare (Workers static assets).
 
 ## Guiding principles
 
@@ -108,7 +108,7 @@ The interface is a set of windows that the user arranges.
 - **App shell.** Fills the browser window with no page scroll, like a desktop app. A fixed header on top; below it the dock on the left and the workspace on the right. Only the workspace grid scrolls (both directions), and it auto-scrolls while dragging near or past its edges. A dragged window keeps following the pointer anywhere outside the dock, held inside the workspace's edges.
 - **Dock.** On the left, collapsible to a narrow strip of 3-letter tags. Two sections: *Open* lists every window type (drag one out, or click, to open it; greyed out with a reason when it can't be opened), and *Parked* holds windows dragged off the workspace (drag or click to restore).
 - **Free placement, not overlapping.** Windows snap to an 8px grid, stay where they are dropped (gaps allowed), and never overlap. The window being dragged or resized always wins: windows it lands on are pushed down, cascading if needed. (Changed 2026-12-02 from "windows float up", which made it impossible to keep a window low on the screen.)
-- **TIDY UP** (*built 2026-12-02, awaiting hands-on testing*; decided 2026-12-02; was "Auto-arrange windows" in FUTURE_IDEAS.md): a button at the top of the dock (tag TDY when collapsed) that moves grid windows up once. Each window floats straight up, keeping its left/right position and its order, until it meets a window above or the top; gaps beside windows aren't filled, so the arrangement stays recognizable. Panels and parked windows don't change. A one-off action, not a mode: free placement stays the rule (an always-on gravity setting can be reconsidered later). Afterwards the button turns into UNDO for a few seconds; any other layout change cancels the undo. Disabled when nothing would move. After tidying, the workspace scrolls to the top. UNDO is dark text on yellow (`--px-shadow`, since `--px-bg` on yellow is too faint in the light palette).
+- **TIDY UP** (✅ tested hands-on 2026-12-03; decided 2026-12-02; was "Auto-arrange windows" in FUTURE_IDEAS.md): a button at the top of the dock (tag TDY when collapsed) that moves grid windows up once. Each window floats straight up, keeping its left/right position and its order, until it meets a window above or the top; gaps beside windows aren't filled, so the arrangement stays recognizable. Panels and parked windows don't change. A one-off action, not a mode: free placement stays the rule (an always-on gravity setting can be reconsidered later). Afterwards the button turns into UNDO for a few seconds; any other layout change cancels the undo. Disabled when nothing would move. After tidying, the workspace scrolls to the top. UNDO is dark text on yellow (`--px-shadow`, since `--px-bg` on yellow is too faint in the light palette).
 - **Edge panels.** Left, right and bottom panels hold any number of windows (including none; an empty panel is hidden). While dragging, three targets (< > v) appear at the edges: drop on one to dock there, or drop into an open panel to insert between its windows. Side panels stack windows top to bottom, the bottom panel lays them side by side, sharing space in proportion to each window's usual size. The bottom panel spans the full width under the side panels. Panel thickness is set by dragging its inner edge. Dragging a window from a panel back to the grid restores its previous grid size. Panels stay visible while the grid scrolls.
 - **Resizable.** Each window type declares a minimum size. Contents adapt to the size instead of stretching: the keyboard shows more octaves when wider, meters and step grids redraw at the new size.
 - **Window types.**
@@ -191,14 +191,14 @@ The interface is a set of windows that the user arranges.
    - **Samples on import** go into the library with the same checks as importing a file (real audio, up to 2 minutes). A sample identical to one already in the library is reused instead of stored twice.
    - **Zip handling is built in** (the browser's own compression streams; no library). Damaged or oversized zips are refused with a clear message.
    - *Done when:* a project with synth tracks, a kit using samples and an input track exports, then imports in a fresh browser profile and plays the same.
-7.5. Audio export (WAV and MP3). *Built 2026-12-02, awaiting hands-on testing.* Decided 2026-12-02:
+7.5. ✅ Audio export (WAV and MP3). Tested hands-on 2026-12-03. Decided 2026-12-02:
    - **PROJECT, Export audio...**: format (WAV, lossless; MP3, 192 kbps), repeats of the loop (1 to 16), and a tail (0 to 4 s) so reverb and echoes ring out. Shows length and estimated size, then progress.
    - **Offline render:** the project plays into an offline audio context, faster than real time and silently, using the same instruments, samples, effects and mix as playback. If the mix peaks above full scale, it's turned down to fit, and the user is told.
    - **Live input isn't included** (nothing is stored to render). Once input can be recorded into the project (see FUTURE_IDEAS.md), the recording renders like any sample. Real-time recording of a performance is a separate future idea.
    - **MP3 encoder:** LAME (`@breezystack/lamejs`, LGPL-3.0), loaded only when exporting MP3, so it never affects page load. Every MP3 encoder is LAME-based; LGPL allows use in any project as long as the encoder stays a separate, replaceable file (it does) and its license is included.
-8. Polish, then a demo-ready deployment on Cloudflare.
+8. ✅ Polish, then a demo-ready deployment on Cloudflare. Tested hands-on 2026-12-03.
    - ✅ **Deployed** 2026-12-02 at https://pixel-synth.sashasagebd.com, building from GitHub on every push to `main`. The `workers.dev` address is switched off in `wrangler.jsonc` (verified 2026-12-02: it returns 404); each address keeps its own saved projects and samples, so one address avoids confusion. Per-branch preview addresses are off too (can be switched on there to test branches).
-   - **Polish.** *Built 2026-12-02, awaiting hands-on testing.*
+   - ✅ **Polish.** Tested hands-on 2026-12-03.
      - **ABOUT window** (tag ABT, in the dock): name, build (commit and date, set at build time), copyright, and credits grouped as fonts, palettes, MP3 export and code (React, MIT). Each license text (OFL 1.1, LGPL 3.0 with the GPL 3.0 it builds on, MIT) opens inside the window, fetched from `public/licenses/` only when asked for. The window's code is loaded on demand (about 1.5 KB).
      - **Link preview:** description and Open Graph / Twitter card tags in `index.html`, with `public/preview.png` (1200 by 630, 13 KB): a screenshot of the production build playing a short loop, with no dev-only readouts.
      - **Keyboard focus:** one hard 2px outline in `--px-fg` on whatever has keyboard focus (not on mouse clicks), the style the knobs already used. Not the accent color: pressed buttons are filled with it, so the outline would blend in.
@@ -210,6 +210,8 @@ The interface is a set of windows that the user arranges.
      - **First visit stays as is** (one empty synth track), with no demo project or first-run hint: returning visitors whose browser lost its data shouldn't land in a crowded demo. A pull-out tutorial is in FUTURE_IDEAS.md.
 
 ## Definition of done (v1)
+
+✅ **Met 2026-12-03:** all milestones built and tested hands-on, live at https://pixel-synth.sashasagebd.com.
 
 A user can build a loop with synth and drum tracks on the sequencer, export it, and import it again. MIDI and audio input are part of the v1 scope, so they should also work by the end.
 
