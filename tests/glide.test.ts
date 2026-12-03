@@ -52,9 +52,9 @@ test('toggling slide, and lengthening a slide note keeps its slide', () => {
   assert.equal('slide' in t.notes[0], false)
 })
 
-test('there is an Acid Bass preset that is mono', () => {
+test('there is an Acid Bass preset that is mono (the only mono SUB preset)', () => {
   assert.equal(PRESETS.find((p) => p.name === 'Acid Bass')?.params.mono, true)
-  assert.ok(PRESETS.filter((p) => p.name !== 'Acid Bass').every((p) => !p.params.mono))
+  assert.ok(PRESETS.filter((p) => p.name !== 'Acid Bass' && p.params.engine === 'sub').every((p) => !p.params.mono))
 })
 
 // --- What a mono track plays ---

@@ -103,7 +103,12 @@ function parseTrack(raw: unknown, index: number): Track | null {
     notes: Array.isArray(t.notes) ? t.notes.map(parseNote).filter((n): n is NoteEvent => n !== null) : [],
     sends: sanitize(SEND_PARAMS, t.sends),
   }
-  if (t.kind === 'synth') return { ...base, kind: 'synth', synth: sanitizeSynth(t.synth) }
+  if (t.kind === 'synth') {
+    const synth = sanitizeSynth(t.synth)
+    const other = t.otherSound ? sanitizeSynth(t.otherSound) : null
+    // Only keep a stored sound of the other engine.
+    return { ...base, kind: 'synth', synth, ...(other && other.engine !== synth.engine ? { otherSound: other } : {}) }
+  }
   if (t.kind === 'input') {
     const i = t as Partial<InputTrack>
     return {

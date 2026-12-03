@@ -1,4 +1,5 @@
 import { defaultSynth, type SynthParams } from '../state/sound'
+import { VELOCITY } from '../state/pattern'
 import { type Glide, glideAt } from './mono'
 
 /** What any synth engine offers, so a second engine (FM, wavetable) can slot in. */
@@ -17,8 +18,20 @@ export interface SynthEngine {
   allNotesOff(): void
 }
 
-/** `pitch`: the oscillators' latest glide (or steady pitch), to know the frequency at any moment. */
-type Voice = { oscs: OscillatorNode[]; amp: GainNode; filter: BiquadFilterNode; cutoff: number; pitch: Glide }
+/**
+ * What makes a voice's tone, before the shared filter and amp. `pitched`:
+ * params that follow the note's pitch (times `factor`), so glides move them
+ * together. `envs`: extra envelopes released with the note (FM's AMOUNT).
+ */
+type Tone = {
+  out: AudioNode
+  oscs: OscillatorNode[]
+  pitched: { param: AudioParam; factor: number }[]
+  envs: { param: AudioParam; release: number }[]
+}
+
+/** `pitch`: the latest glide (or steady pitch), to know the frequency at any moment. */
+type Voice = Tone & { amp: GainNode; filter: BiquadFilterNode; cutoff: number; pitch: Glide }
 
 /** The one sounding voice of a mono part (sequencer or live), and until when it's booked to sound. */
 type MonoVoice = { voice: Voice; end: number }
@@ -52,9 +65,10 @@ export function driveCurve(amount: number): Float32Array<ArrayBuffer> | null {
 }
 
 /**
- * Subtractive synth: two slightly detuned oscillators -> lowpass filter with
- * its own envelope -> amp envelope; all voices -> drive -> out. Settings
- * apply to notes started after a change.
+ * The synth: a tone (subtractive: two slightly detuned oscillators; or FM:
+ * a modulator and a carrier) -> lowpass filter with its own envelope -> amp
+ * envelope; all voices -> drive -> out. Settings apply to notes started
+ * after a change.
  *
  * Polyphonic by default. In mono (Milestone 10) the sequencer and the
  * keyboard each play one voice at a time: a new note cuts the last one, or
@@ -174,21 +188,21 @@ export class SubtractiveSynth implements SynthEngine {
     // Undo a release booked for this moment (the note being glided from was due to end here).
     v.amp.gain.cancelAndHoldAtTime(time)
     v.filter.frequency.cancelAndHoldAtTime(time)
+    for (const e of v.envs) e.param.cancelAndHoldAtTime(time)
     // Start from the exact pitch at `time` (mid-glide if the last one hasn't finished).
     const from = glideAt(v.pitch, time)
     v.pitch = { from, to: target, start: time, end: time + this.params.glide }
-    for (const o of v.oscs) {
-      o.frequency.cancelScheduledValues(time)
-      o.frequency.setValueAtTime(from, time)
-      o.frequency.exponentialRampToValueAtTime(target, v.pitch.end)
-      o.stop(time + 3600) // replaces the stop booked with the release; the next release books a new one
+    for (const { param, factor } of v.pitched) {
+      param.cancelScheduledValues(time)
+      param.setValueAtTime(from * factor, time)
+      param.exponentialRampToValueAtTime(target * factor, v.pitch.end)
     }
+    for (const o of v.oscs) o.stop(time + 3600) // replaces the stop booked with the release; the next release books a new one
   }
 
-  private createVoice(note: number, velocity: number, time: number): Voice {
+  /** Subtractive tone: two oscillators detuned apart for width; one when detune is zero. */
+  private subTone(freq: number, time: number): Tone {
     const p = this.params
-    const freq = midiToHz(note) * 2 ** p.octave
-    // Two oscillators detuned apart for width; one when detune is zero.
     const detunes = p.detune > 0 ? [-p.detune / 2, p.detune / 2] : [0]
     const mix = new GainNode(this.ctx, { gain: 1 / detunes.length })
     const oscs = detunes.map((detune) => {
@@ -199,6 +213,50 @@ export class SubtractiveSynth implements SynthEngine {
       o.start(time)
       return o
     })
+    return { out: mix, oscs, pitched: oscs.map((o) => ({ param: o.frequency, factor: 1 })), envs: [] }
+  }
+
+  /**
+   * FM tone (Milestone 12): a modulator at RATIO (+FINE) times the note wobbles
+   * a sine carrier's frequency. The wobble depth is the AMOUNT envelope (the
+   * modulation index) times the modulator's frequency, so brightness is the same
+   * across the keyboard. VEL lets playing harder raise AMOUNT.
+   */
+  private fmTone(freq: number, velocity: number, time: number): Tone {
+    const p = this.params
+    const ratio = Math.max(0.01, p.ratio + p.fine)
+    const carrier = new OscillatorNode(this.ctx, { type: 'sine', frequency: freq })
+    carrier.frequency.setValueAtTime(freq, time)
+    const mod = new OscillatorNode(this.ctx, { type: p.fmWave, frequency: freq * ratio })
+    mod.frequency.setValueAtTime(freq * ratio, time)
+
+    const index = new GainNode(this.ctx, { gain: 0 })
+    const peak = Math.max(0, p.amount * (1 + p.vel * (velocity / VELOCITY.normal - 1)))
+    index.gain.setValueAtTime(0, time)
+    index.gain.linearRampToValueAtTime(peak, time + p.mAttack)
+    index.gain.setTargetAtTime(peak * p.mSustain, time + p.mAttack, p.mDecay / 3)
+    const depth = new GainNode(this.ctx, { gain: freq * ratio })
+    depth.gain.setValueAtTime(freq * ratio, time)
+
+    mod.connect(index).connect(depth).connect(carrier.frequency)
+    mod.start(time)
+    carrier.start(time)
+    return {
+      out: carrier,
+      oscs: [carrier, mod],
+      pitched: [
+        { param: carrier.frequency, factor: 1 },
+        { param: mod.frequency, factor: ratio },
+        { param: depth.gain, factor: ratio },
+      ],
+      envs: [{ param: index.gain, release: p.mRelease }],
+    }
+  }
+
+  private createVoice(note: number, velocity: number, time: number): Voice {
+    const p = this.params
+    const freq = midiToHz(note) * 2 ** p.octave
+    const tone = p.engine === 'fm' ? this.fmTone(freq, velocity, time) : this.subTone(freq, time)
 
     // Filter envelope, in octaves above (or below) the cutoff.
     const cutoff = clampHz(p.cutoff)
@@ -214,9 +272,9 @@ export class SubtractiveSynth implements SynthEngine {
     amp.gain.linearRampToValueAtTime(peak, time + p.attack)
     amp.gain.setTargetAtTime(peak * p.sustain, time + p.attack, p.decay / 3)
 
-    mix.connect(filter).connect(amp).connect(this.bus)
-    oscs[0].addEventListener('ended', () => amp.disconnect())
-    return { oscs, amp, filter, cutoff, pitch: { from: freq, to: freq, start: time, end: time } }
+    tone.out.connect(filter).connect(amp).connect(this.bus)
+    tone.oscs[0].addEventListener('ended', () => amp.disconnect())
+    return { ...tone, amp, filter, cutoff, pitch: { from: freq, to: freq, start: time, end: time } }
   }
 
   /** Fades a voice out from `time`, which may be in the future. */
@@ -226,6 +284,10 @@ export class SubtractiveSynth implements SynthEngine {
     v.amp.gain.setTargetAtTime(0, time, release / 3)
     v.filter.frequency.cancelAndHoldAtTime(time)
     v.filter.frequency.setTargetAtTime(v.cutoff, time, this.params.fRelease / 3)
+    for (const e of v.envs) {
+      e.param.cancelAndHoldAtTime(time)
+      e.param.setTargetAtTime(0, time, e.release / 3)
+    }
     for (const o of v.oscs) o.stop(time + release * 2)
   }
 

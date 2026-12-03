@@ -7,18 +7,27 @@
 import { useState } from 'react'
 import type { Track } from '../state/project'
 import { projectStore, useProject } from '../state/projectStore'
-import { PRESETS, SEND_PARAMS, type Sends, SYNTH_PARAMS, type SynthParamKey, type SynthParams, WAVE_LABEL, WAVES } from '../state/sound'
+import { applyPreset, switchEngine, type Engine, ENGINE_LABEL, ENGINES, matchesPreset, presetsFor, SEND_PARAMS, type Sends, SYNTH_PARAMS, type SynthParamKey, type SynthParams, WAVE_LABEL, WAVES } from '../state/sound'
 import { InputControls } from './InputControls'
 import { Knob } from './Knob'
 import './sound.css'
 
-const SECTIONS: { title: string; keys: SynthParamKey[] }[] = [
-  { title: 'OSC', keys: ['octave', 'detune'] },
+type Section = { title: string; keys: SynthParamKey[] }
+const SHARED: Section[] = [
   { title: 'FILTER', keys: ['cutoff', 'resonance', 'envAmount'] },
   { title: 'FILTER ENV', keys: ['fAttack', 'fDecay', 'fSustain', 'fRelease'] },
   { title: 'AMP ENV', keys: ['attack', 'decay', 'sustain', 'release'] },
   { title: 'DRIVE', keys: ['drive'] },
 ]
+/** Each engine's own sections come first; the rest are shared. */
+const SECTIONS: Record<Engine, Section[]> = {
+  sub: [{ title: 'OSC', keys: ['octave', 'detune'] }, ...SHARED],
+  fm: [
+    { title: 'FM', keys: ['octave', 'ratio', 'fine', 'amount', 'vel'] },
+    { title: 'AMOUNT ENV', keys: ['mAttack', 'mDecay', 'mSustain', 'mRelease'] },
+    ...SHARED,
+  ],
+}
 
 export function SoundPanel({ trackId }: { trackId: string }) {
   const track = useProject((p) => p.tracks.find((t) => t.id === trackId))
@@ -40,7 +49,11 @@ export function SoundPanel({ trackId }: { trackId: string }) {
     <div className="snd" style={{ ['--snd-color' as string]: `var(--px-track-${track.color})` }}>
       {track.kind === 'drum' && <p className="hint">Each row's sound is set in the sequencer (click a row name).</p>}
       {track.kind === 'synth' && (
-        <SynthToolbar params={track.synth} onChange={(synth) => update((t) => (t.kind === 'synth' ? { ...t, synth } : t))} />
+        <SynthToolbar
+          params={track.synth}
+          onChange={(synth) => update((t) => (t.kind === 'synth' ? { ...t, synth } : t))}
+          onEngine={(e) => update((t) => (t.kind === 'synth' ? { ...t, ...switchEngine(t.synth, t.otherSound, e) } : t))}
+        />
       )}
       {track.kind === 'input' ? (
         <InputControls track={track}>{sends}</InputControls>
@@ -58,37 +71,58 @@ export function SoundPanel({ trackId }: { trackId: string }) {
 
 type SynthProps = { params: SynthParams; onChange: (p: SynthParams) => void }
 
-function SynthToolbar({ params, onChange }: SynthProps) {
-  // The preset menu shows a preset only while the sound still matches it.
-  const matching = PRESETS.find((p) => (Object.keys(p.params) as (keyof SynthParams)[]).every((k) => p.params[k] === params[k]))
+function SynthToolbar({ params, onChange, onEngine }: SynthProps & { onEngine: (e: Engine) => void }) {
+  // The preset menu lists this engine's presets, and shows one only while the sound still matches it.
+  const presets = presetsFor(params.engine)
+  const matching = presets.find((p) => matchesPreset(params, p))
+  const fm = params.engine === 'fm'
+  const wave = fm ? params.fmWave : params.wave
   const [lastPreset, setLastPreset] = useState<string | null>(null)
   const presetLabel = matching?.name ?? (lastPreset ? `${lastPreset} (edited)` : 'Custom')
 
   return (
     <div className="snd-toolbar">
+        <span className="seq-group" role="radiogroup" aria-label="Engine">
+          {ENGINES.map((e) => (
+            <button
+              key={e}
+              className="seq-btn"
+              aria-pressed={params.engine === e}
+              title={e === 'fm' ? 'FM: a modulator wobbles a sine (bells, electric piano, FM bass)' : 'Subtractive: oscillators through a filter'}
+              onClick={() => {
+                if (e === params.engine) return
+                setLastPreset(null)
+                onEngine(e)
+              }}
+            >
+              {ENGINE_LABEL[e]}
+            </button>
+          ))}
+        </span>
         <label className="snd-preset">
           PRESET
           <select
             className="px-select"
             value={matching?.name ?? ''}
             onChange={(e) => {
-              const p = PRESETS.find((x) => x.name === e.target.value)
+              const p = presets.find((x) => x.name === e.target.value)
               if (!p) return
               setLastPreset(p.name)
-              onChange(p.params)
+              onChange(applyPreset(params, p))
             }}
           >
             {!matching && <option value="">{presetLabel}</option>}
-            {PRESETS.map((p) => (
+            {presets.map((p) => (
               <option key={p.name} value={p.name}>
                 {p.name}
               </option>
             ))}
           </select>
         </label>
-        <span className="seq-group" role="radiogroup" aria-label="Waveform">
+        <span className="seq-group" role="radiogroup" aria-label={fm ? 'Modulator waveform' : 'Waveform'}>
+          {fm && <span className="hint" title="The modulator's wave: sine is smooth, the others add grit">MOD</span>}
           {WAVES.map((w) => (
-            <button key={w} className="seq-btn" aria-pressed={params.wave === w} onClick={() => onChange({ ...params, wave: w })}>
+            <button key={w} className="seq-btn" aria-pressed={wave === w} onClick={() => onChange(fm ? { ...params, fmWave: w } : { ...params, wave: w })}>
               {WAVE_LABEL[w]}
             </button>
           ))}
@@ -100,7 +134,7 @@ function SynthToolbar({ params, onChange }: SynthProps) {
 function SynthSections({ params, onChange }: SynthProps) {
   return (
     <>
-      {SECTIONS.map((s) => (
+      {SECTIONS[params.engine].map((s) => (
         <section key={s.title} className="snd-section">
           <h3>{s.title}</h3>
           <div className="snd-knobs">

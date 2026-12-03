@@ -51,7 +51,11 @@ type TrackBase = {
   sends: Sends
 }
 
-export type SynthTrack = TrackBase & { kind: 'synth'; synth: SynthParams }
+/**
+ * `synth`: the sound playing now. `otherSound`: the other engine's last sound
+ * (Milestone 12), so switching SUB / FM back and forth restores each whole sound.
+ */
+export type SynthTrack = TrackBase & { kind: 'synth'; synth: SynthParams; otherSound?: SynthParams }
 
 export const DRUM_VOICES = ['kick', 'snare', 'clap', 'hat-closed', 'hat-open', 'tom', 'rim', 'cowbell'] as const
 export type DrumVoice = (typeof DRUM_VOICES)[number]
