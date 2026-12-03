@@ -112,6 +112,16 @@ export function WindowSystem() {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(layout))
   }, [layout])
 
+  // A window opened or restored by clicking the dock can land below
+  // everything else, out of sight; scroll just enough to show it.
+  const reveal = useRef<string | null>(null)
+  useEffect(() => {
+    const id = reveal.current
+    if (!id) return
+    reveal.current = null
+    workspaceRef.current?.querySelector(`[data-win="${id}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [layout])
+
   /** Columns that fit in the workspace's visible width (excludes padding and scrollbar). */
   const cols = () => {
     const ws = workspaceRef.current
@@ -147,7 +157,9 @@ export function WindowSystem() {
   const actions: WindowActions = {
     openTrackWindow: (type, trackId) => {
       const l = layoutRef.current
-      commit(openWindow(l, type, nextSpot(l, WINDOW_SPECS[type].size, cols()), cols(), newId(), trackId))
+      const id = newId()
+      reveal.current = id
+      commit(openWindow(l, type, nextSpot(l, WINDOW_SPECS[type].size, cols()), cols(), id, trackId))
     },
     setWindowTrack: (windowId, trackId) => commit(setWindowTrack(layoutRef.current, windowId, trackId)),
   }
@@ -343,9 +355,12 @@ export function WindowSystem() {
                   aria-disabled={refusal !== null}
                   title={refusal ? `${spec.title}: ${REFUSAL_TEXT[refusal]}` : `Drag or click to open ${spec.title}`}
                   onPointerDown={(e) => !refusal && begin(e, { kind: 'new', type })}
-                  onClick={() =>
-                    !refusal && clicked() && commit(openWindow(layout, type, nextSpot(layout, spec.size, cols()), cols(), newId(), keysTrackId))
-                  }
+                  onClick={() => {
+                    if (refusal || !clicked()) return
+                    const id = newId()
+                    reveal.current = id
+                    commit(openWindow(layout, type, nextSpot(layout, spec.size, cols()), cols(), id, keysTrackId))
+                  }}
                 >
                   <span className="dock-tag">{spec.tag}</span>
                   <span className="dock-label">{spec.title}</span>
@@ -362,7 +377,11 @@ export function WindowSystem() {
                   className="dock-item"
                   title={`Drag or click to restore ${spec.title}`}
                   onPointerDown={(e) => begin(e, { kind: 'move', id: w.id, offX: CELL * 2, offY: CELL })}
-                  onClick={() => clicked() && commit(moveWindow(layout, w.id, nextSpot(layout, w, cols()), cols()))}
+                  onClick={() => {
+                    if (!clicked()) return
+                    reveal.current = w.id
+                    commit(moveWindow(layout, w.id, nextSpot(layout, w, cols()), cols()))
+                  }}
                 >
                   <span className="dock-tag">{spec.tag}</span>
                   <span className="dock-label">{spec.title}</span>
