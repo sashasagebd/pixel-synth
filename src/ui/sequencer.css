@@ -122,6 +122,35 @@
 .seq-cell.muted {
   opacity: 0.4;
 }
+/* Slide (mono): a three-pixel staircase rising to the right, in the corner of the note. */
+.seq-cell {
+  position: relative;
+}
+.seq-cell.slide::after {
+  content: '';
+  position: absolute;
+  left: 3px;
+  bottom: 3px;
+  width: 3px;
+  height: 3px;
+  background: var(--px-fg);
+  box-shadow:
+    3px -3px 0 var(--px-fg),
+    6px -6px 0 var(--px-fg);
+}
+.seq-cell.slide.ignored::after {
+  opacity: 0.4; /* MONO is off: kept, but not played */
+}
+/* Mono: lower notes of a chord step don't play. */
+.seq-cell.mono-hidden {
+  opacity: 0.35;
+}
+.seq-grid.slide-mode .seq-cell {
+  cursor: crosshair;
+}
+.seq-slide-hint {
+  margin: 0;
+}
 /* A tie continues the note: same color, a notch at the top so it reads as joined. */
 .seq-cell.tie {
   background: color-mix(in srgb, var(--seq-color) 70%, var(--px-bg));

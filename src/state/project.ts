@@ -32,6 +32,8 @@ export type NoteEvent = {
   durationTicks: number
   pitch: number // MIDI note number
   velocity: number // 0..1
+  /** Mono synth tracks: glide from this note into the next one (TB-303 style). Absent = false. */
+  slide?: true
 }
 
 type TrackBase = {

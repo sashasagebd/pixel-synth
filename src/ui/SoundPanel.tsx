@@ -98,14 +98,35 @@ function SynthToolbar({ params, onChange }: SynthProps) {
 }
 
 function SynthSections({ params, onChange }: SynthProps) {
-  return SECTIONS.map((s) => (
-    <section key={s.title} className="snd-section">
-      <h3>{s.title}</h3>
-      <div className="snd-knobs">
-        {s.keys.map((key) => (
-          <Knob key={key} spec={SYNTH_PARAMS[key]} value={params[key]} onChange={(v) => onChange({ ...params, [key]: v })} />
-        ))}
-      </div>
-    </section>
-  ))
+  return (
+    <>
+      {SECTIONS.map((s) => (
+        <section key={s.title} className="snd-section">
+          <h3>{s.title}</h3>
+          <div className="snd-knobs">
+            {s.keys.map((key) => (
+              <Knob key={key} spec={SYNTH_PARAMS[key]} value={params[key]} onChange={(v) => onChange({ ...params, [key]: v })} />
+            ))}
+          </div>
+        </section>
+      ))}
+      {/* One note at a time, with glide: slide steps in the sequencer, legato on the keyboard. */}
+      <section className="snd-section">
+        <h3>VOICE</h3>
+        <div className="snd-knobs">
+          <button
+            className="seq-btn snd-mono"
+            aria-pressed={params.mono}
+            title={params.mono ? 'Mono: one note at a time, with glide' : 'Poly: chords allowed. Turn on MONO for glide and slide steps.'}
+            onClick={() => onChange({ ...params, mono: !params.mono })}
+          >
+            {params.mono ? 'MONO' : 'POLY'}
+          </button>
+          <span className={params.mono ? undefined : 'snd-off'} title={params.mono ? undefined : 'Glide works in MONO'}>
+            <Knob spec={SYNTH_PARAMS.glide} value={params.glide} onChange={(glide) => onChange({ ...params, glide })} />
+          </span>
+        </div>
+      </section>
+    </>
+  )
 }

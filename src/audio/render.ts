@@ -9,7 +9,7 @@ import type { Project } from '../state/project'
 import { SharedFx } from './fx'
 import { renderSeconds } from './renderPlan'
 import { SampleBank } from './sampleBank'
-import { Clock, notesInRange, secondsPerTick, swingTick } from './scheduler'
+import { Clock, notesInRange, noteTiming, secondsPerTick } from './scheduler'
 import { TrackRack } from './tracks'
 import meterWorkletUrl from './worklets/meter.worklet.ts?worker&url'
 
@@ -56,8 +56,9 @@ export async function renderProject(
   clock.bpm = p.bpm
   const spt = secondsPerTick(p.bpm)
   const endTick = Math.round(music / spt)
-  for (const { track, note, tick } of notesInRange(p, 0, endTick)) {
-    rack.instrument(track.id)?.trigger(note.pitch, note.velocity, clock.timeOf(swingTick(tick, p.swing)), note.durationTicks * spt)
+  for (const due of notesInRange(p, 0, endTick)) {
+    const { time, duration } = noteTiming(clock, due, p.swing)
+    rack.instrument(due.track.id)?.trigger(due.note.pitch, due.note.velocity, time, duration, due.note.glideIn === true)
   }
 
   // Progress: pause the render at each tenth to report it.

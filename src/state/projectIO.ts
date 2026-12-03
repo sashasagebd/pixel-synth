@@ -44,6 +44,7 @@ function parseNote(raw: unknown): NoteEvent | null {
     durationTicks: Math.round(n.durationTicks),
     pitch: clamp(Math.round(n.pitch), 0, 127),
     velocity: clamp(n.velocity, 0, 1),
+    ...(n.slide === true ? { slide: true as const } : {}),
   }
 }
 

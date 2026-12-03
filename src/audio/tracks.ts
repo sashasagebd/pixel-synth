@@ -78,7 +78,8 @@ export class Channel {
 interface Instrument {
   noteOn(pitch: number, velocity: number): void
   noteOff(pitch: number): void
-  trigger(pitch: number, velocity: number, time: number, duration: number): void
+  /** `glide`: mono synths glide in from the previous note instead of restarting. Others ignore it. */
+  trigger(pitch: number, velocity: number, time: number, duration: number, glide?: boolean): void
   setSustain(on: boolean): void
   allNotesOff(): void
   stopTriggered(): void
@@ -98,7 +99,7 @@ class SynthInstrument implements Instrument {
   }
   noteOn = (p: number, v: number) => this.synth.noteOn(p, v)
   noteOff = (p: number) => this.synth.noteOff(p)
-  trigger = (p: number, v: number, t: number, d: number) => this.synth.trigger(p, v, t, d)
+  trigger = (p: number, v: number, t: number, d: number, glide = false) => this.synth.trigger(p, v, t, d, glide)
   setSustain = (on: boolean) => this.synth.setSustain(on)
   allNotesOff = () => this.synth.allNotesOff()
   stopTriggered = () => this.synth.stopTriggered()

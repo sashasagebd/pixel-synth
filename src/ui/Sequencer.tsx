@@ -5,11 +5,14 @@
  *
  * Click an empty step to add a note, click a note to remove it, drag right to
  * tie it across steps (synth only), right-click a note to cycle its velocity.
+ * On mono synth tracks, the SLIDE tool makes clicks toggle a note's slide
+ * (glide into the next note) instead.
  */
 
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { useApp } from '../app/context'
-import { addNote, cycleVelocity, noteCovering, noteStartingIn, pitchRange, removeNote, resizeNote, setLengthBars, setResolution, stepsPerBar, VELOCITY } from '../state/pattern'
+import { addNote, cycleVelocity, noteCovering, noteStartingIn, pitchRange, removeNote, resizeNote, setLengthBars, setResolution, stepsPerBar, toggleSlide, VELOCITY } from '../state/pattern'
+import { monoHidden } from '../audio/mono'
 import { BAR_TICKS, DRUM_VOICE_INFO, DRUM_VOICES, type DrumRow, type DrumSource, type DrumTrack, MAX_BARS, type StepResolution, TICKS_PER_STEP, trackLengthTicks } from '../state/project'
 import { projectStore, useProject } from '../state/projectStore'
 import { addRow, canAddRow, moveRow, removeRow, renameRow, setRowSampleOptions, setRowSource, setRowVolume, toggleRowMute } from '../state/tracks'
@@ -48,6 +51,7 @@ export function Sequencer({ trackId }: { trackId: string }) {
   const [editingRow, setEditingRow] = useState<string | null>(null)
   const [dropRow, setDropRow] = useState<string | null>(null)
   const [dropError, setDropError] = useState<string | null>(null)
+  const [slideTool, setSlideTool] = useState(false)
   const samples = useSamples()
   const gridRef = useRef<HTMLDivElement>(null)
   const playheadRef = useRef<HTMLDivElement>(null)
@@ -90,9 +94,18 @@ export function Sequencer({ trackId }: { trackId: string }) {
     return Math.max(0, Math.min(steps - 1, Math.floor(((clientX - r.left) / r.width) * steps)))
   }
 
+  const mono = track.kind === 'synth' && track.synth.mono
+  const slideMode = slideTool && mono // the tool only exists on mono tracks
+
   const onCellDown = (e: ReactPointerEvent, pitch: number, step: number) => {
     const tick = barStart + step * stepTicks
     const existing = noteStartingIn(track, pitch, tick, tick + stepTicks)
+    if (slideMode) {
+      // SLIDE tool: toggle the slide of the note on (or tied through) this step; empty steps do nothing.
+      const note = existing ?? noteCovering(track, pitch, tick)
+      if (e.button === 0 && note) update((t) => toggleSlide(t, note.id))
+      return
+    }
     if (e.button === 2) {
       if (existing) update((t) => cycleVelocity(t, existing.id))
       return
@@ -149,6 +162,7 @@ export function Sequencer({ trackId }: { trackId: string }) {
       }))
     : Array.from({ length: 12 }, (_, i) => base + 11 - i).map((p) => ({ pitch: p, label: noteName(p), black: BLACK.has(p % 12) }))
   const range = pitchRange(track)
+  const hidden = monoHidden(track) // lower notes of a chord step on a mono track
   const stepsPerBeat = steps / 4
   // Rows share the space but never get too thin to click; the window scrolls instead.
   const rowTemplate = { gridTemplateRows: `repeat(${rows.length}, minmax(var(--seq-row-min), 1fr))` }
@@ -197,7 +211,18 @@ export function Sequencer({ trackId }: { trackId: string }) {
             + ROW
           </button>
         )}
+        {mono && (
+          <button
+            className="seq-btn seq-slide-tool"
+            aria-pressed={slideMode}
+            title={slideMode ? 'SLIDE is on: click notes to glide them into the next note. Click here to edit notes again.' : 'Mark notes that glide into the next note'}
+            onClick={() => setSlideTool(!slideTool)}
+          >
+            SLIDE
+          </button>
+        )}
       </div>
+      {slideMode && <p className="hint seq-slide-hint">Click a note to make it glide into the next one. Click SLIDE again to add and remove notes.</p>}
 
       {dropError && (
         <p className="seq-drop-error" role="status" onClick={() => setDropError(null)}>
@@ -261,7 +286,7 @@ export function Sequencer({ trackId }: { trackId: string }) {
           </button>
         )}
         <div
-          className="seq-grid"
+          className={`seq-grid${slideMode ? ' slide-mode' : ''}`}
           ref={gridRef}
           style={{ gridTemplateColumns: `repeat(${steps}, 1fr)`, ...rowTemplate }}
           onPointerMove={onCellMove}
@@ -273,6 +298,7 @@ export function Sequencer({ trackId }: { trackId: string }) {
               const tick = barStart + step * stepTicks
               const start = noteStartingIn(track, pitch, tick, tick + stepTicks)
               const tied = !start && noteCovering(track, pitch, tick)
+              const note = start || tied || undefined
               const cls = [
                 'seq-cell',
                 black && 'black',
@@ -280,6 +306,8 @@ export function Sequencer({ trackId }: { trackId: string }) {
                 step % stepsPerBeat === 0 && 'beat',
                 start && `on ${velocityClass(start.velocity)}`,
                 tied && 'tie',
+                start && start.slide && (mono ? 'slide' : 'slide ignored'),
+                note && hidden.has(note.id) && 'mono-hidden',
               ]
                 .filter(Boolean)
                 .join(' ')
@@ -288,7 +316,7 @@ export function Sequencer({ trackId }: { trackId: string }) {
                   key={`${pitch}-${step}`}
                   className={cls}
                   onPointerDown={(e) => onCellDown(e, pitch, step)}
-                  aria-label={`${label} step ${step + 1}${start ? ' on' : ''}`}
+                  aria-label={`${label} step ${step + 1}${start ? ' on' : ''}${start?.slide ? ', slides' : ''}`}
                 />
               )
             }),

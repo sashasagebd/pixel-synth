@@ -8,13 +8,14 @@
  * picked up live. Each track loops at its own length.
  */
 
-import { PPQ, type NoteEvent, type Project, type Track, trackLengthTicks } from '../state/project.ts'
+import { PPQ, type Project, type Track, trackLengthTicks } from '../state/project.ts'
+import { isMonoTrack, type MonoNote, monoNotes } from './mono.ts'
 
 const LOOKAHEAD_S = 0.1
 const TIMER_MS = 25
 const START_DELAY_S = 0.05
 
-export type DueNote = { track: Track; note: NoteEvent; tick: number }
+export type DueNote = { track: Track; note: MonoNote; tick: number }
 
 /**
  * Every note that starts in [from, to), across loop repeats. `tick` is the
@@ -34,7 +35,8 @@ export function notesInRange(project: Project, from: number, to: number): DueNot
     // Drum notes only play if their kit row exists and isn't muted.
     if (track.kind === 'input') continue // live input has no notes
     const rowOk = track.kind === 'drum' ? new Set(track.rows.filter((r) => !r.muted).map((r) => r.note)) : null
-    for (const note of track.notes) {
+    // Mono synth tracks play one note at a time, with slides worked out.
+    for (const note of isMonoTrack(track) ? monoNotes(track) : track.notes) {
       if (note.startTick >= len || (rowOk && !rowOk.has(note.pitch))) continue
       let tick = note.startTick + Math.ceil((from - note.startTick) / len) * len
       for (; tick < to; tick += len) due.push({ track, note, tick })
@@ -50,6 +52,18 @@ export function swingTick(tick: number, swing: number): number {
 }
 
 export const secondsPerTick = (bpm: number) => 60 / bpm / PPQ
+
+/**
+ * When a due note starts and how long it lasts, in seconds. A mono note that
+ * slides is held to the next note's (swung) start, so the glide has no gap.
+ */
+export function noteTiming(clock: Clock, due: DueNote, swing: number): { time: number; duration: number } {
+  const time = clock.timeOf(swingTick(due.tick, swing))
+  const duration = due.note.holdToNext
+    ? clock.timeOf(swingTick(due.tick + due.note.durationTicks, swing)) - time
+    : due.note.durationTicks * secondsPerTick(clock.bpm)
+  return { time, duration }
+}
 
 /**
  * Maps ticks to audio-clock seconds from an anchor (a tick that happened at a
@@ -80,7 +94,8 @@ export class Clock {
 // once a second in background tabs.
 const TIMER_WORKER = `let id;onmessage=e=>{clearInterval(id);if(e.data>0)id=setInterval(()=>postMessage(0),e.data)}`
 
-export type PlayNote = (track: Track, note: NoteEvent, time: number, duration: number) => void
+/** `glide`: a mono note that glides in from the one before instead of restarting. */
+export type PlayNote = (track: Track, note: MonoNote, time: number, duration: number, glide: boolean) => void
 
 export class Scheduler {
   private readonly clock = new Clock()
@@ -152,9 +167,9 @@ export class Scheduler {
 
     const to = Math.floor(this.clock.tickAt(now + LOOKAHEAD_S))
     if (to <= this.nextTick) return
-    const spt = secondsPerTick(this.clock.bpm)
-    for (const { track, note, tick } of notesInRange(project, this.nextTick, to)) {
-      this.play(track, note, this.clock.timeOf(swingTick(tick, project.swing)), note.durationTicks * spt)
+    for (const due of notesInRange(project, this.nextTick, to)) {
+      const { time, duration } = noteTiming(this.clock, due, project.swing)
+      this.play(due.track, due.note, time, duration, due.note.glideIn === true)
     }
     this.nextTick = to
   }

@@ -70,6 +70,12 @@
 .inp-status.error {
   color: var(--px-red);
 }
+.snd-mono {
+  align-self: center;
+}
+.snd-off {
+  opacity: 0.4;
+}
 .take {
   display: flex;
   flex-wrap: wrap;

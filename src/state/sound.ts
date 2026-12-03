@@ -39,10 +39,12 @@ export const SYNTH_PARAMS = {
   sustain: { label: 'S', min: 0, max: 1, default: 0.6, scale: 'linear', format: pct },
   release: { label: 'R', min: 0.01, max: 4, default: 0.25, scale: 'log', format: ms },
   drive: { label: 'DRV', min: 0, max: 1, default: 0, scale: 'linear', format: pct },
+  glide: { label: 'GLIDE', min: 0.005, max: 1, default: 0.06, scale: 'log', format: ms },
 } satisfies Record<string, ParamSpec>
 
 export type SynthParamKey = keyof typeof SYNTH_PARAMS
-export type SynthParams = { wave: Wave } & Record<SynthParamKey, number>
+/** `mono`: one note at a time on a single voice, with glide (Milestone 10). */
+export type SynthParams = { wave: Wave; mono: boolean } & Record<SynthParamKey, number>
 
 export const SEND_PARAMS = {
   delay: { label: 'DLY', min: 0, max: 1, default: 0, scale: 'linear', format: pct },
@@ -62,7 +64,7 @@ export type FxSettings = Record<keyof typeof FX_PARAMS, number>
 const defaults = <T extends Record<string, ParamSpec>>(specs: T) =>
   Object.fromEntries(Object.entries(specs).map(([k, s]) => [k, s.default])) as Record<keyof T, number>
 
-export const defaultSynth = (): SynthParams => ({ wave: 'sawtooth', ...defaults(SYNTH_PARAMS) })
+export const defaultSynth = (): SynthParams => ({ wave: 'sawtooth', mono: false, ...defaults(SYNTH_PARAMS) })
 export const defaultSends = (): Sends => defaults(SEND_PARAMS)
 export const defaultFx = (): FxSettings => defaults(FX_PARAMS)
 
@@ -98,15 +100,16 @@ export function sanitize<T extends Record<string, ParamSpec>>(specs: T, raw: unk
 }
 
 export function sanitizeSynth(raw: unknown): SynthParams {
-  const wave = WAVES.find((w) => w === (raw as { wave?: unknown } | null)?.wave) ?? 'sawtooth'
-  return { wave, ...sanitize(SYNTH_PARAMS, raw) }
+  const r = raw as { wave?: unknown; mono?: unknown } | null
+  const wave = WAVES.find((w) => w === r?.wave) ?? 'sawtooth'
+  return { wave, mono: r?.mono === true, ...sanitize(SYNTH_PARAMS, raw) }
 }
 
 export type Preset = { name: string; params: SynthParams }
 
-const preset = (name: string, wave: Wave, p: Partial<Record<SynthParamKey, number>>): Preset => ({
+const preset = (name: string, wave: Wave, p: Partial<Record<SynthParamKey, number>>, mono = false): Preset => ({
   name,
-  params: { ...defaultSynth(), wave, ...p },
+  params: { ...defaultSynth(), wave, mono, ...p },
 })
 
 export const PRESETS: Preset[] = [
@@ -116,4 +119,5 @@ export const PRESETS: Preset[] = [
   preset('Soft Pad', 'triangle', { detune: 20, cutoff: 1400, resonance: 2, envAmount: 0.3, fAttack: 0.8, fDecay: 1.5, fSustain: 0.6, attack: 0.6, decay: 1, sustain: 0.8, release: 1.6 }),
   preset('Pluck', 'square', { detune: 5, cutoff: 900, resonance: 10, envAmount: 0.8, fDecay: 0.12, fSustain: 0, decay: 0.25, sustain: 0, release: 0.2 }),
   preset('Square Lead', 'square', { detune: 0, cutoff: 5000, resonance: 3, envAmount: 0.1, sustain: 0.7, release: 0.15 }),
+  preset('Acid Bass', 'sawtooth', { octave: -1, detune: 0, cutoff: 380, resonance: 14, envAmount: 0.75, fDecay: 0.22, fSustain: 0.05, decay: 0.4, sustain: 0.8, release: 0.06, drive: 0.3, glide: 0.06 }, true),
 ]

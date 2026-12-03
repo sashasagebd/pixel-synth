@@ -50,8 +50,8 @@ export function App() {
       schedulerRef.current = new Scheduler(
         created.ctx,
         projectStore.get,
-        (track, note, time, duration) =>
-          created.tracks.instrument(track.id)?.trigger(note.pitch, note.velocity, time, duration),
+        (track, note, time, duration, glide) =>
+          created.tracks.instrument(track.id)?.trigger(note.pitch, note.velocity, time, duration, glide),
         () => created.tracks.stopTriggered(),
       )
       const scheduler = schedulerRef.current

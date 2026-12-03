@@ -76,9 +76,25 @@ export function pitchRange(track: Track): { min: number; max: number } | null {
   return { min: Math.min(...pitches), max: Math.max(...pitches) }
 }
 
-/** Changes a note's length (keeping start, pitch and velocity). The note gets a new id. */
+/** Changes a note's length (keeping start, pitch, velocity and slide). The note gets a new id. */
 export function resizeNote(track: Track, id: string, duration: number): Track {
   const n = track.notes.find((x) => x.id === id)
   if (!n || duration === n.durationTicks) return track
-  return addNote(removeNote(track, id), n.pitch, n.startTick, Math.max(1, duration), n.velocity)
+  const next = addNote(removeNote(track, id), n.pitch, n.startTick, Math.max(1, duration), n.velocity)
+  return n.slide ? toggleSlide(next, next.notes[next.notes.length - 1].id) : next
+}
+
+/** Mono synth tracks: turns a note's slide (glide into the next note) on or off. */
+export function toggleSlide(track: Track, id: string): Track {
+  return {
+    ...track,
+    notes: track.notes.map((n) => {
+      if (n.id !== id) return n
+      if (n.slide) {
+        const { slide: _, ...rest } = n
+        return rest
+      }
+      return { ...n, slide: true }
+    }),
+  }
 }
