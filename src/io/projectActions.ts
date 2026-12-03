@@ -7,7 +7,9 @@ import { createEmptyProject, type Project } from '../state/project'
 import { parseProject } from '../state/projectIO'
 import { projectStore } from '../state/projectStore'
 import { ImportError, sampleLibrary } from '../samples/library'
-import { exportFileName, packProject, remapSamples, type SampleToPack, unpackProject, usedSampleIds } from './projectFile'
+import { renderProject } from '../audio/render'
+import { encodeWav } from './wav'
+import { exportFileName, fileBaseName, packProject, remapSamples, type SampleToPack, unpackProject, usedSampleIds } from './projectFile'
 import { ZipError } from './zip'
 
 export type ExportChoice = 'used' | 'all'
@@ -32,6 +34,30 @@ export async function exportProject(choice: ExportChoice): Promise<void> {
   }
   const zip = await packProject(project, samples)
   download(new Blob([zip as BlobPart], { type: 'application/zip' }), exportFileName(project.name))
+}
+
+export type AudioFormat = 'wav' | 'mp3'
+export type AudioExportResult = { seconds: number; normalized: boolean; skippedInput: boolean }
+
+/** Renders the project offline and downloads it as WAV or MP3. */
+export async function exportAudio(
+  format: AudioFormat,
+  loops: number,
+  tail: number,
+  onProgress: (stage: string, fraction: number) => void,
+): Promise<AudioExportResult> {
+  const project = projectStore.get()
+  const r = await renderProject(project, { loops, tail, onProgress: (f) => onProgress('Rendering', f) })
+  let bytes: Uint8Array
+  if (format === 'wav') {
+    bytes = encodeWav(r.channels, r.sampleRate)
+  } else {
+    onProgress('Loading MP3 encoder', 0)
+    const { encodeMp3 } = await import('./mp3') // only downloaded when needed
+    bytes = await encodeMp3(r.channels, r.sampleRate, 192, (f) => onProgress('Encoding MP3', f))
+  }
+  download(new Blob([bytes as BlobPart], { type: format === 'wav' ? 'audio/wav' : 'audio/mpeg' }), `${fileBaseName(project.name)}.${format}`)
+  return { seconds: r.seconds, normalized: r.normalized, skippedInput: r.skippedInput }
 }
 
 function download(blob: Blob, name: string) {

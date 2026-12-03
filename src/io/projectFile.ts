@@ -109,8 +109,12 @@ export function remapSamples(p: Project, map: ReadonlyMap<string, string>): Proj
   }
 }
 
-/** A file name for the download, from the project name. */
+/** A safe file name (without extension) from the project name. */
+export function fileBaseName(projectName: string): string {
+  return projectName.replace(/[\\/:*?"<>|]+/g, '').trim() || 'project'
+}
+
+/** A file name for the project download. */
 export function exportFileName(projectName: string): string {
-  const base = projectName.replace(/[\\/:*?"<>|]+/g, '').trim() || 'project'
-  return `${base}.pixelsynth.zip`
+  return `${fileBaseName(projectName)}.pixelsynth.zip`
 }

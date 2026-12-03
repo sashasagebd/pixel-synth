@@ -8,7 +8,7 @@ A lightweight browser synth and step sequencer with a pixel-art look. See [DESIG
 npm install
 npm run dev        # http://localhost:5173 (Chromium recommended)
 npm run build      # typecheck + production build to dist/
-npm run size       # gzipped bundle vs. budget (SIZE_BUDGET_KB, default 100)
+npm run size       # gzipped first-load size vs. budget (warns > 100 KB, fails > 150 KB)
 npm run lint
 npm test           # unit tests (Node test runner)
 ```
@@ -31,7 +31,7 @@ src/
                     sequencer, tracks list, sound, effects and samples panels)
   midi/             Web MIDI input: device handling, message parsing
   samples/          sample library: IndexedDB storage, import and validation
-  io/               project files: zip reader/writer, export/import
+  io/               project files (zip reader/writer, export/import), WAV and MP3 encoding
   dev/              dev-only helpers (computer keyboard, latency readout), stripped from production
   styles/pixel.css  base pixel-art styles and default theme
 scripts/            build tooling (bundle-size check)

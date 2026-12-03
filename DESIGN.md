@@ -82,7 +82,7 @@ A browser-based music tool that sits between a live performance instrument and a
 ## Performance and latency
 
 - Lightweight is a hard requirement. The priorities are that the site **loads fast and stays responsive**; bundle size is a means to that, not a goal in itself.
-- **Size budget** (decided 2026-12-02): `npm run size` warns above 100 KB gzipped (JS + CSS) and fails above 150 KB. At 90 KB after Milestone 4, about 60 KB of it React. Size-saving work is deferred until it matters; options, in order of effort: load rarely used windows on demand (Settings, Tracks, Synth editor), raise the cap, or switch React for Preact (saves about 30 to 40 KB).
+- **Size budget** (decided 2026-12-02): `npm run size` warns above 100 KB gzipped (JS + CSS) and fails above 150 KB. It counts the **first load** only (the entry and its static imports); files loaded on demand (MP3 encoder, alternative fonts) are reported separately. At 90 KB after Milestone 4, about 60 KB of it React. Size-saving work is deferred until it matters; options, in order of effort: load rarely used windows on demand (Settings, Tracks, Synth editor), raise the cap, or switch React for Preact (saves about 30 to 40 KB).
 - **Latency target:** the app adds no latency beyond the browser's low-latency mode (`latencyHint: 'interactive'`), and audio-thread processing stays well inside each buffer. Total latency is mostly set by the browser, OS and audio hardware, which the app cannot control.
 - **Measured 2026-12-02** (Linux, Chrome, built-in audio, PipeWire): about 50.7 ms reported output latency by default, 42.7 ms with PipeWire's buffer forced to 128 samples. Chrome on Linux kept a 512-sample buffer regardless of the requested hint. Playing felt responsive at these numbers.
 - Measure again on Windows and macOS before release.
@@ -189,6 +189,11 @@ The interface is a set of windows that the user arranges.
    - **Samples on import** go into the library with the same checks as importing a file (real audio, up to 2 minutes). A sample identical to one already in the library is reused instead of stored twice.
    - **Zip handling is built in** (the browser's own compression streams; no library). Damaged or oversized zips are refused with a clear message.
    - *Done when:* a project with synth tracks, a kit using samples and an input track exports, then imports in a fresh browser profile and plays the same.
+7.5. Audio export (WAV and MP3). *Built 2026-12-02, awaiting hands-on testing.* Decided 2026-12-02:
+   - **PROJECT, Export audio...**: format (WAV, lossless; MP3, 192 kbps), repeats of the loop (1 to 16), and a tail (0 to 4 s) so reverb and echoes ring out. Shows length and estimated size, then progress.
+   - **Offline render:** the project plays into an offline audio context, faster than real time and silently, using the same instruments, samples, effects and mix as playback. If the mix peaks above full scale, it's turned down to fit, and the user is told.
+   - **Live input isn't included** (nothing is stored to render). Once input can be recorded into the project (see FUTURE_IDEAS.md), the recording renders like any sample. Real-time recording of a performance is a separate future idea.
+   - **MP3 encoder:** LAME (`@breezystack/lamejs`, LGPL-3.0), loaded only when exporting MP3, so it never affects page load. Every MP3 encoder is LAME-based; LGPL allows use in any project as long as the encoder stays a separate, replaceable file (it does) and its license is included.
 8. Polish, then a demo-ready deployment on Cloudflare Pages.
 
 ## Definition of done (v1)

@@ -5,7 +5,18 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useApp } from '../app/context'
-import { type ExportChoice, exportOptions, exportProject, hasWork, importProject, newProject } from '../io/projectActions'
+import {
+  type AudioFormat,
+  exportAudio,
+  type ExportChoice,
+  exportOptions,
+  exportProject,
+  hasWork,
+  importProject,
+  newProject,
+} from '../io/projectActions'
+import { renderSeconds } from '../audio/renderPlan'
+import { formatDuration } from '../samples/library'
 import { ZipError } from '../io/zip'
 import { formatBytes, ImportError } from '../samples/library'
 import { projectStore, useProject } from '../state/projectStore'
@@ -22,6 +33,7 @@ export function ProjectMenu() {
   const [exporting, setExporting] = useState<null | 'choose' | 'busy'>(null)
   const [confirm, setConfirm] = useState<Pending | null>(null)
   const [notice, setNotice] = useState<Notice | null>(null)
+  const [audioDialog, setAudioDialog] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
   /** Replace waiting for "export first" to finish; dropped if the export is cancelled or fails. */
@@ -129,6 +141,9 @@ export function ProjectMenu() {
           <button role="menuitem" onClick={() => (setOpen(false), void startExport())}>
             Export .zip
           </button>
+          <button role="menuitem" onClick={() => (setOpen(false), setAudioDialog(true))}>
+            Export audio...
+          </button>
         </div>
       )}
 
@@ -152,6 +167,14 @@ export function ProjectMenu() {
         </span>
       )}
 
+      {audioDialog && (
+        <AudioExportDialog
+          onClose={(n) => {
+            setAudioDialog(false)
+            if (n) setNotice(n)
+          }}
+        />
+      )}
       {exporting === 'choose' && (
         <ExportDialog onPick={(c) => void startExport(c)} onCancel={cancelExport} />
       )}
@@ -182,6 +205,75 @@ export function ProjectMenu() {
         </Dialog>
       )}
     </div>
+  )
+}
+
+const REPEATS = [1, 2, 4, 8, 16]
+const TAILS = [0, 1, 2, 4]
+
+/** Format, repeats and tail; then render with progress and download. */
+function AudioExportDialog({ onClose }: { onClose: (n?: Notice) => void }) {
+  const project = useProject((p) => p)
+  const [format, setFormat] = useState<AudioFormat>('wav')
+  const [loops, setLoops] = useState(4)
+  const [tail, setTail] = useState(2)
+  const [progress, setProgress] = useState<{ stage: string; fraction: number } | null>(null)
+  const { total } = renderSeconds(project, loops, tail)
+  const estimate = format === 'wav' ? total * 44100 * 2 * 2 : (total * 192_000) / 8
+  const hasNotes = project.tracks.some((t) => t.notes.length > 0)
+  const hasInput = project.tracks.some((t) => t.kind === 'input')
+
+  const render = async () => {
+    setProgress({ stage: 'Rendering', fraction: 0 })
+    try {
+      const r = await exportAudio(format, loops, tail, (stage, fraction) => setProgress({ stage, fraction }))
+      const lines = [`Exported ${formatDuration(r.seconds)} of audio as ${format.toUpperCase()}.`]
+      if (r.normalized) lines.push('The mix was louder than full scale, so it was turned down to avoid distortion.')
+      onClose({ tone: 'ok', lines })
+    } catch (e) {
+      onClose({ tone: 'err', lines: [`Audio export failed: ${String(e)}`] })
+    }
+  }
+
+  const choice = <T,>(label: string, values: readonly T[], value: T, set: (v: T) => void, show: (v: T) => string) => (
+    <div className="dlg-row">
+      <span className="dlg-label">{label}</span>
+      {values.map((v) => (
+        <button key={String(v)} className="seq-btn" aria-pressed={v === value} disabled={!!progress} onClick={() => set(v)}>
+          {show(v)}
+        </button>
+      ))}
+    </div>
+  )
+
+  return (
+    <Dialog title="Export audio" onCancel={() => !progress && onClose()}>
+      {choice('FORMAT', ['wav', 'mp3'] as AudioFormat[], format, setFormat, (f) => (f === 'wav' ? 'WAV (lossless)' : 'MP3 (192 kbps)'))}
+      {choice('REPEATS', REPEATS, loops, setLoops, (n) => `${n}x`)}
+      {choice('TAIL', TAILS, tail, setTail, (n) => `${n}s`)}
+      <p className="hint">
+        Length {formatDuration(total)}, about {formatBytes(estimate)}. The tail lets reverb and echoes ring out.
+        {hasInput && ' The live input is not included (only recorded audio can be exported).'}
+      </p>
+      {!hasNotes && <p className="dlg-warn">There are no notes yet, so the export would be silent.</p>}
+      {progress ? (
+        <div className="dlg-progress" role="progressbar" aria-valuenow={Math.round(progress.fraction * 100)} aria-valuemin={0} aria-valuemax={100}>
+          <span className="dlg-progress-bar">
+            <span style={{ width: `${progress.fraction * 100}%` }} />
+          </span>
+          {progress.stage}...
+        </div>
+      ) : (
+        <div className="dlg-buttons">
+          <button className="seq-btn" autoFocus onClick={() => void render()}>
+            EXPORT {format.toUpperCase()}
+          </button>
+          <button className="seq-btn" onClick={() => onClose()}>
+            CANCEL
+          </button>
+        </div>
+      )}
+    </Dialog>
   )
 }
 

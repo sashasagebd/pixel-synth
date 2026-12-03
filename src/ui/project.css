@@ -100,3 +100,33 @@
   color: var(--px-bg);
   background: var(--px-red);
 }
+
+.dlg-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(var(--px) * 2);
+  margin-bottom: calc(var(--px) * 2);
+}
+.dlg-label {
+  width: 8ch;
+  color: var(--px-dim);
+}
+.dlg-warn {
+  color: var(--px-yellow);
+}
+.dlg-progress {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--px) * 3);
+}
+.dlg-progress-bar {
+  flex: 0 0 calc(var(--px) * 40);
+  height: calc(var(--px) * 3);
+  background: var(--px-bg);
+}
+.dlg-progress-bar span {
+  display: block;
+  height: 100%;
+  background: var(--px-accent);
+}

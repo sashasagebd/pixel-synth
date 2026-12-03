@@ -91,7 +91,7 @@ Long recordings (a full guitar part, vocals) placed on a timeline that plays thr
 
 ## Record live input into a sample
 
-Record the live audio input (Milestone 6) straight into the sample library, e.g. to capture a guitar riff and loop it.
+Record the live audio input (Milestone 6) straight into the sample library, e.g. to capture a guitar riff and loop it. Once recorded, it's stored audio, so audio export (Milestone 7.5) includes it automatically.
 
 - **Why not v1:** live input in v1 is for playing through the effects, not recording.
 - **How it fits:** record from the input node with a MediaRecorder or worklet, then save through the same path as imported samples.
@@ -123,3 +123,10 @@ A button that packs all grid windows as tightly as possible toward the top of th
 
 - **Why not v1:** placement is free (windows stay where dropped), chosen deliberately; packing is an occasional tidy-up, not a default.
 - **How it fits:** the gravity compaction from the first window-system version (Milestone 2.5) did exactly this; it can return as a one-shot action. Requested 2026-12-02.
+
+## Record a performance (real-time audio export)
+
+Record exactly what comes out of the speakers while playing, including the live input, knob tweaks and keyboard playing, to WAV or MP3.
+
+- **Why not v1:** the offline export covers the project itself and is much faster; this is a "record a jam" feature. Considered 2026-12-02 alongside audio export.
+- **How it fits:** tap the master bus with a MediaStreamDestination or a recording worklet, then reuse the WAV and MP3 encoders from audio export.
