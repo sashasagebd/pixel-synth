@@ -89,13 +89,6 @@ Long recordings (a full guitar part, vocals) placed on a timeline that plays thr
 - **Why not v1:** needs an arrangement view (song timeline) and streaming or chunked playback for long audio; samples are capped at 2 minutes and play from kit rows. Came up 2026-12-02: a user may want to drop in a whole-song guitar part.
 - **How it fits:** a new track kind (`audio`) with clips positioned in ticks on a timeline; the tick-based timing model already supports it.
 
-## Record live input into a sample
-
-Record the live audio input (Milestone 6) straight into the sample library, e.g. to capture a guitar riff and loop it. Once recorded, it's stored audio, so audio export (Milestone 7.5) includes it automatically.
-
-- **Why not v1:** live input in v1 is for playing through the effects, not recording.
-- **How it fits:** record from the input node with a MediaRecorder or worklet, then save through the same path as imported samples.
-
 ## Automatic feedback protection
 
 If the live input's level jumps to maximum and stays there (a mic howling through speakers), mute monitoring and say why.
@@ -130,3 +123,10 @@ A tutorial or help panel that can be pulled out when wanted (from the dock or a 
 
 - **Why not v1:** the first visit is kept plain on purpose (one empty synth track). Data is per browser, so returning users often arrive looking like first-timers; a demo project or pop-up hint would crowd them. Decided 2026-12-02.
 - **How it fits:** a global window type like Settings, loaded on demand, so it costs nothing until opened.
+
+## After-take choice: ask every time, or a default
+
+Milestone 9 asks after every recorded take: KEEP (library only), PUT ON KIT, or DISCARD. Once it's been used for a while, this may be better as a default (e.g. always put on a kit, with an undo or a DISCARD button on the new track) instead of a dialog every time.
+
+- **Why not v1:** start with asking, which is flexible and makes bad takes painless; decide from real use. Flagged 2026-12-03.
+- **How it fits:** a setting in the input's Sound window (AFTER A TAKE: ASK / KEEP / PUT ON KIT), with the dialog as the ASK option.
