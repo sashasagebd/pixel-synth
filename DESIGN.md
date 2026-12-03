@@ -1,6 +1,6 @@
 # pixel-synth: design
 
-Status (2026-12-03): v1 and milestones 9 to 14 are done and tested hands-on (live at https://pixel-synth.sashasagebd.com once pushed). Milestones 15 to 23 are planned (see Next milestones).
+Status (2026-12-03): v1 and milestones 9 to 15 are done and tested hands-on (live at https://pixel-synth.sashasagebd.com once pushed). Milestones 16 to 23 are planned (see Next milestones).
 
 This file holds what still steers new work: principles, the technical approach, binding decisions and the plan. The full write-ups of finished milestones, with the reasoning behind each detail, are in [HISTORY.md](HISTORY.md). Deferred ideas are in [FUTURE_IDEAS.md](FUTURE_IDEAS.md).
 
@@ -53,6 +53,7 @@ One line each; details in [HISTORY.md](HISTORY.md).
 12. FM synth engine (2 operators) beside the subtractive one.
 13. Patterns A to P per track; Song window with pattern clips; LOOP / SONG playback and export.
 14. Undo / redo (Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y and header buttons), naming what changed and showing where.
+15. Metronome (CLICK) and recording the keyboard into patterns (REC), shown live while held.
 
 ## Technical approach
 
@@ -103,22 +104,13 @@ Short versions of decisions that constrain new work. Dates and reasons are in HI
 - **Input:** at most one input track; monitoring off by default; the browser's echo cancellation, noise suppression and auto gain are off. Recorded takes are 16-bit WAV, shifted by the reported latency when IN TIME, and always followed by a KEEP / PUT ON KIT / DISCARD choice.
 - **Export:** audio export renders offline with the same instruments, samples, effects and mix as playback, and turns the mix down if it would clip. Live input isn't included. Project zips hold `project.json` and the original samples; window layout and theme are not included.
 - **Undo:** every project change goes through `projectStore.set`, which records it; never change the project another way. Steps are named by comparing the project before and after (`describeChange` in `state/history.ts`); a new field is recorded as EDIT until it gets a name there. Navigation (current pattern, keyboard track, LOOP / SONG, start marker) isn't a step but is restored with one. Things outside the project (window layout, theme, sample library) aren't undoable. Undo shows where it changed (sequencer track, bar and octave; Sound window track). Off while a take is recording.
+- **Metronome and note recording:** the scheduler books clicks with the notes (`onBeat`); a count-in before bar 1 always clicks (input takes too), otherwise only with CLICK on (saved per browser, never exported). REC writes released notes through `projectStore.set` with one undo group per loop pass (`state/noteRecording.ts` places them; `placeNote` is shared with the live preview). LOOP mode only; not alongside an input take.
 - **License:** none for now (all rights reserved). Opening up later stays easy; closing after an open release would not be.
 
 ## Next milestones (planned 2026-12-03)
 
 In this order, after comparing the app with FL Studio (2026-12-03): protect the work first, then speed up note entry, then quick sound wins, then the bigger editors, then the extras. Each gets its own interview before it's built; the questions listed are for that interview, not decided. Big or rarely used parts (piano roll, automation, MIDI files) load on demand.
 
-15. **Metronome and note recording.** *Built 2026-12-03, awaiting hands-on testing.* Decided 2026-12-03:
-   - **CLICK switch** next to PLAY: when on, it clicks on every beat (higher on beat 1, the milestone 9 count-in sound) whenever the transport plays, recording or not. Saved per browser, not in the project; never in exports. The count-in always clicks.
-   - **REC button** next to PLAY records what's played on the on-screen or MIDI keyboard into the **keyboard track's current pattern**. From stopped: a 1-bar count-in with clicks, then it plays and records from bar 1. While playing: records at once. Press REC again (or STOP) to end.
-   - **Adds to the pattern** (overdub): the loop keeps going and each pass adds what was played; nothing already there is removed. A note on the same pitch and step as an existing one replaces it, so notes never double up. Starting over is CLEAR (milestone 18) or an empty letter.
-   - **Each loop pass is one undo step,** so Ctrl+Z removes just the last pass.
-   - **LOOP mode only:** REC is greyed out in SONG mode, with a hint.
-   - **Timing:** starts snap to the nearest step of the track's resolution (a note played just before the loop starts lands on step 1); lengths round to whole steps, at least one; timing is corrected for the audio delay, as for input takes. Notes still held at the loop's end are cut there. Velocity is kept as played (the step grid shows the nearest of soft, normal, accent). The sustain pedal extends notes.
-   - **Track kinds:** drum kits record by note number into their rows (keys with no row are ignored); mono tracks record notes as played, without automatic slides.
-   - REC and input-track recording can't run at the same time.
-   - Settled while building (2026-12-03): a note is written when it's released (or when the sustain pedal lets go); **while held it shows live** in the sequencer as an outlined block in the track's color where it will land, growing until it's released (added 2026-12-03 after first testing; drawn per frame, nothing stored until release, so a held note is never also triggered by the loop). Swing is taken out before snapping, so a swung offbeat lands on its own step. A note that would run into a later note of the same pitch stops just before it, so nothing already there is removed. Notes go to the track that was the keyboard track when they were pressed. The scheduler books the clicks with the notes (`onBeat`), so they're as tight as the music; a count-in before bar 1 always clicks, also for input takes (which no longer book their own clicks there, so they're never doubled). Undo stays available while recording (to drop the last pass). The REC button shows a red dot, and turns red while recording. Logic in `state/noteRecording.ts` (pure) and `audio/noteRecorder.ts`; the click in `audio/click.ts`. First load 120.2 KB.
 16. **Mix polish: limiter, EQ, stem export.** A master limiter in playback and export, so the mix doesn't clip. A 3-band EQ (LOW, MID, HIGH) per track. Stem export: one WAV per track, in a zip, from Export audio.
    - *To decide:* limiter on by default (it slightly changes how existing projects sound)? EQ on the mixer strips or in the Sound window?
 17. **Piano roll.** A track window (tag PNO): full pitch range, zoom, snap (off, step, beat), draw, move, resize, box select, a velocity lane, slide marks. Edits the same pattern as the step grid; both can be open at once. Lets note recording turn snapping off.

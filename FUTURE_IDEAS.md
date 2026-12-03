@@ -151,3 +151,22 @@ A compressor per track (threshold, ratio, attack, release, makeup), for taming d
 
 - **Why not now:** Milestone 16 adds a master limiter and a per-track EQ, which cover most of the need with fewer knobs. Decided 2026-12-03 while planning milestones 14 to 23.
 - **How it fits:** the browser's built-in compressor node as an insert in the track's channel strip, after the EQ; knobs in the Sound window or the mixer, wherever the EQ ends up.
+
+## Tuning note recording
+
+Milestone 15 works well in first use (2026-12-03); the user flagged it for tuning later, after more real playing. Things to look at then:
+
+- **Snapping:** a QUANTIZE choice (off, or a strength) once the piano roll (milestone 17) can show notes between steps; today starts always snap to the nearest step.
+- **Timing:** MIDI messages carry their own timestamps; using them instead of the time they're handled would be a few milliseconds tighter. A latency NUDGE (as for input takes) if recordings sit slightly early or late on some setups.
+- **Feedback while recording:** the count-in isn't shown (the position reads 1.1; only the clicks tell); the sequencer could follow the playing bar while recording, so live notes on other bars are seen; a held note could be written at once instead of on release.
+- **Passes:** each loop pass is one undo step; a note held across the loop's start lands in the pass it started in.
+
+- **Why not now:** it works; these are refinements best chosen from real use. Flagged 2026-12-03.
+- **How it fits:** all in `audio/noteRecorder.ts` (timing, passes), `state/noteRecording.ts` (snapping) and the Sequencer's live drawing.
+
+## MIDI in only one tab
+
+Every open tab with the app receives MIDI, so a second tab (another copy, or the live site next to the dev site) plays along: notes on two tracks, a doubled, phasey sound. Found 2026-12-03.
+
+- **Why not now:** easy to avoid by closing the other tab; the fix has a trade-off. Ignoring MIDI in hidden tabs helps for tabs in one window, but a tab in another visible window would still listen; listening only while the window has focus would stop MIDI whenever another app is focused.
+- **How it fits:** a check in App's MIDI handler (`document.hidden`), or a same-site BroadcastChannel so only the most recently used tab listens (different addresses, like the dev and live sites, can't see each other).
