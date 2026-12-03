@@ -181,7 +181,7 @@ The interface is a set of windows that the user arranges.
    - **Browser processing off:** echo cancellation, noise suppression and automatic gain are disabled, since they mangle instruments.
    - **Latency** (input to output) is shown in the window; about 40 ms on the Linux setup measured earlier, which is noticeable for tight playing.
    - *Done when:* a guitar or mic can be heard through the app with drive, delay and reverb while a loop plays, and the input level shows even with monitoring off.
-7. Export and import of project zip files. *Built 2026-12-02, awaiting hands-on testing.* Decided 2026-12-02:
+7. ✅ Export and import of project zip files. Tested hands-on 2026-12-02; zips verified readable by standard tools (unzip, Python zipfile). Decided 2026-12-02:
    - **PROJECT menu in the header** (always visible) with the project name (rename), New project, Import .zip, Export .zip.
    - **Export asks each time** whether to include only the samples the project uses or the whole library, showing counts and sizes; skipped when there are no samples.
    - **Zip contents:** `project.json` (the project, plus sample names and file names) and `samples/` with the original audio files. Music only: window layout and theme stay per browser.
