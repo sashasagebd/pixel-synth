@@ -5,13 +5,21 @@ import { projectStore, useProject } from '../state/projectStore'
 import { setSongMode } from '../state/song'
 import { onFrame } from './frameLoop'
 import { useTake } from '../app/useTake'
+import { clickPref, useClick } from '../app/clickPref'
+import { useNoteRec } from '../app/useNoteRec'
+import { patternLetter } from '../state/project'
 import { isTextField } from './textField'
 
 
 /** Play/stop, tempo and position, in the header. Space toggles play/stop. */
 export function Transport() {
-  const { playing, play, stop, position, takes } = useApp()
+  const { playing, play, stop, position, takes, noteRec, record } = useApp()
   const take = useTake(takes)
+  const recState = useNoteRec(noteRec)
+  const recording = recState !== 'idle'
+  const click = useClick()
+  const keysTrack = useProject((p) => p.tracks.find((t) => t.id === p.keysTrackId))
+  const inputBusy = take.phase === 'time' || take.phase === 'free'
   const tempoLocked = take.phase === 'time' // an in-time take is booked against the current tempo
   const bpm = useProject((p) => p.bpm)
   const mode = useProject((p) => p.song.mode)
@@ -19,6 +27,22 @@ export function Transport() {
   const posRef = useRef<HTMLSpanElement>(null)
 
   const toggle = () => (playing ? stop() : void play())
+
+  // Recording is for LOOP mode: switching to SONG ends it.
+  useEffect(() => {
+    if (mode === 'song' && recording) noteRec?.stop()
+  }, [mode, recording, noteRec])
+
+  const recTitle =
+    mode === 'song'
+      ? 'Recording works in LOOP mode: switch to LOOP to record'
+      : inputBusy
+        ? 'The input is being recorded'
+        : recording
+          ? 'Stop recording (the loop keeps playing)'
+          : keysTrack
+            ? `Record the keyboard into ${keysTrack.name}, pattern ${patternLetter(keysTrack.pattern)}. Each pass adds notes; Ctrl+Z removes the last pass.${playing ? '' : ' Starts with a 1-bar count-in.'}`
+            : 'No track to record into'
 
   // Space anywhere (except while typing) toggles play/stop. Its keyup is
   // swallowed too, so a focused button isn't also clicked.
@@ -71,6 +95,23 @@ export function Transport() {
         title={playing ? 'Stop (Space)' : 'Play (Space)'}
       >
         {playing ? '■ STOP' : '▶ PLAY'}
+      </button>
+      <button
+        className={`seq-btn transport-rec${recording ? ' danger' : ''}`}
+        aria-pressed={recording}
+        disabled={!recording && (mode === 'song' || inputBusy || !keysTrack)}
+        title={recTitle}
+        onClick={() => (recording ? noteRec?.stop() : void record())}
+      >
+        {recState === 'starting' ? '● ...' : '● REC'}
+      </button>
+      <button
+        className="seq-btn"
+        aria-pressed={click}
+        title={click ? 'Metronome on: clicks on every beat while playing' : 'Metronome off (count-ins still click)'}
+        onClick={() => clickPref.set(!click)}
+      >
+        CLICK
       </button>
       <span className="seq-group" role="radiogroup" aria-label="Playback mode">
         <button

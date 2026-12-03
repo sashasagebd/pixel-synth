@@ -7,6 +7,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useApp } from '../app/context'
 import { useTake } from '../app/useTake'
+import { useNoteRec } from '../app/useNoteRec'
 import { barsUntil, inCountIn, TAKE_BARS, type TakeBars } from '../audio/recordPlan'
 import { countInBeat, type Take, type TakeRecorder, type TakeState } from '../audio/takeRecorder'
 import { BAR_TICKS } from '../state/project'
@@ -31,8 +32,9 @@ function statusText(state: TakeState, takes: TakeRecorder, now: number): string 
 }
 
 export function TakeControls({ inputOn }: { inputOn: boolean }) {
-  const { engine, takes } = useApp()
+  const { engine, takes, noteRec } = useApp()
   const state = useTake(takes)
+  const notesRecording = useNoteRec(noteRec) !== 'idle'
   const [mode, setMode] = useState<'free' | 'time'>('time')
   const [bars, setBars] = useState<TakeBars>(1)
   const statusRef = useRef<HTMLSpanElement>(null)
@@ -61,8 +63,8 @@ export function TakeControls({ inputOn }: { inputOn: boolean }) {
       ) : (
         <button
           className="seq-btn danger take-rec"
-          disabled={!inputOn}
-          title={inputOn ? 'Record the input (after drive, without delay or reverb)' : 'Turn the input on first'}
+          disabled={!inputOn || notesRecording}
+          title={notesRecording ? 'The keyboard is being recorded (REC next to PLAY)' : inputOn ? 'Record the input (after drive, without delay or reverb)' : 'Turn the input on first'}
           onClick={rec}
         >
           ● REC

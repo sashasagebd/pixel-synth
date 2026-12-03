@@ -145,6 +145,11 @@ export class Scheduler {
   private readonly play: PlayNote
   private readonly onStop: () => void
   private readonly onEnd: () => void
+  /**
+   * Called for every beat as it's booked (Milestone 15: the metronome), with
+   * its tick (negative during a count-in) and audio time.
+   */
+  onBeat: (tick: number, time: number) => void = () => {}
 
   /** `onStop`: silence booked notes (Stop pressed). `onEnd`: the song played to its end (tails ring on). */
   constructor(ctx: BaseAudioContext, getProject: () => Project, play: PlayNote, onStop: () => void, onEnd: () => void = () => {}) {
@@ -174,6 +179,11 @@ export class Scheduler {
   /** Audio-clock time of a tick at the current tempo (while playing). */
   timeOf(tick: number): number {
     return this.clock.timeOf(tick)
+  }
+
+  /** The tick at an audio-clock time (while playing). */
+  tickAt(time: number): number {
+    return this.clock.tickAt(time)
   }
 
   /** `fromTick` below 0 starts before bar 1 (a recording's count-in); nothing plays until tick 0. */
@@ -217,6 +227,7 @@ export class Scheduler {
     const to = Math.floor(this.clock.tickAt(now + LOOKAHEAD_S))
     if (to <= this.nextTick) return
     const due = notesInRange(project, this.nextTick, to)
+    for (let beat = Math.ceil(this.nextTick / PPQ) * PPQ; beat < to; beat += PPQ) this.onBeat(beat, this.clock.timeOf(beat))
     // Move on first: if booking a note fails, the loop must not re-book the
     // same moment every pump (that sounds like one note stuck on repeat).
     this.nextTick = to

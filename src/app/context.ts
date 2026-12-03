@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react'
 import type { AudioEngine } from '../audio/engine'
+import type { NoteRecorder } from '../audio/noteRecorder'
 import type { TakeRecorder } from '../audio/takeRecorder'
 import type { MidiInput } from '../midi/midi'
 
@@ -23,6 +24,10 @@ export type AppState = {
   preview: (trackId: string, pitch: number, velocity: number) => void
   /** Recording the live input into samples (null until audio starts). */
   takes: TakeRecorder | null
+  /** Recording the keyboard into the keyboard track (null until audio starts). */
+  noteRec: NoteRecorder | null
+  /** REC: starts audio if needed, then note recording (with a count-in from stopped). */
+  record: () => Promise<void>
 }
 
 export const AppContext = createContext<AppState | null>(null)

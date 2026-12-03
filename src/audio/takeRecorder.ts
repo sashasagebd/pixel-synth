@@ -5,7 +5,7 @@
  * reads state. One take at a time; it keeps going if its window is closed.
  */
 
-import { BEATS_PER_BAR, PPQ } from '../state/project'
+import { BAR_TICKS, PPQ } from '../state/project'
 import type { AudioEngine } from './engine'
 import { MAX_FREE_SECONDS, planTake, type TakeBars, type TakePlan, takeFrames } from './recordPlan'
 import { InputInstrument } from './tracks'
@@ -34,6 +34,8 @@ export type TransportLink = {
   timeOf: (tick: number) => number
   /** Starts playback at `fromTick` (below 0: count-in before bar 1). */
   start: (fromTick: number) => Promise<void>
+  /** Does the transport click this beat already (a count-in before bar 1, or CLICK on)? */
+  clicks: (tick: number) => boolean
 }
 
 const CLICK_S = 0.03
@@ -154,9 +156,9 @@ export class TakeRecorder {
   /** One click per beat of the count-in bar, higher on beat 1. Heard only, never recorded. */
   private bookClicks(plan: TakePlan) {
     const { ctx, master } = this.engine
-    this.clicks = plan.clicks.map((tick, i) => {
+    this.clicks = plan.clicks.filter((tick) => !this.transport.clicks(tick)).map((tick) => {
       const t = Math.max(ctx.currentTime, this.transport.timeOf(tick))
-      const osc = new OscillatorNode(ctx, { type: 'square', frequency: i % BEATS_PER_BAR === 0 ? 1760 : 1320 })
+      const osc = new OscillatorNode(ctx, { type: 'square', frequency: tick % BAR_TICKS === 0 ? 1760 : 1320 })
       const env = new GainNode(ctx, { gain: 0 })
       env.gain.setValueAtTime(0.25, t)
       env.gain.exponentialRampToValueAtTime(0.001, t + CLICK_S)

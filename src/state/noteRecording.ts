@@ -1,0 +1,62 @@
+/**
+ * Recording notes played on a keyboard into a pattern (Milestone 15). Pure,
+ * so it's tested on its own; `audio/noteRecorder.ts` feeds it the ticks at
+ * which notes were heard.
+ *
+ * Recording adds to the pattern: starts snap to the nearest step, lengths to
+ * whole steps (at least one), and notes are cut at the loop's end. A note on
+ * the same pitch and step as an existing one replaces it; one that would run
+ * into a later note of the same pitch stops there, so nothing else is lost.
+ */
+
+import { addNote } from './pattern.ts'
+import { BAR_TICKS, PPQ, type Project, TICKS_PER_STEP, type Track } from './project.ts'
+
+const SIXTEENTH = PPQ / 4
+
+/**
+ * The inverse of swing (see `swingTick`): with swing, the second 16th of each
+ * pair is heard late, so what's played there is moved back before snapping.
+ * Continuous, so playing between steps still rounds to the nearer one.
+ */
+export function unswingTick(tick: number, swing: number): number {
+  if (swing <= 0) return tick
+  const pair = SIXTEENTH * 2
+  const base = Math.floor(tick / pair) * pair
+  const t = tick - base
+  const late = SIXTEENTH + swing * (SIXTEENTH / 2) // where the swung 16th is heard
+  return base + (t < late ? (t / late) * SIXTEENTH : SIXTEENTH + ((t - late) / (pair - late)) * SIXTEENTH)
+}
+
+/** Which pass of the loop an absolute tick is in, for a track looping `lengthBars`. */
+export const loopPass = (tick: number, lengthBars: number) => Math.floor(Math.max(0, tick) / (lengthBars * BAR_TICKS))
+
+/** Can this track record a note of this pitch? (Kits only have their rows' notes.) */
+export function canRecord(track: Track | undefined, pitch: number): track is Track {
+  if (!track || track.kind === 'input') return false
+  return track.kind !== 'drum' || track.rows.some((r) => r.note === pitch)
+}
+
+/**
+ * Adds a note heard from `startTick` to `endTick` (absolute ticks; the track
+ * loops its current pattern from tick 0) to the track's current pattern.
+ * Notes that snap to before bar 1 (played early in a count-in) are dropped.
+ */
+export function recordNote(p: Project, trackId: string, pitch: number, startTick: number, endTick: number, velocity: number): Project {
+  const track = p.tracks.find((t) => t.id === trackId)
+  if (!canRecord(track, pitch)) return p
+  const step = TICKS_PER_STEP[track.resolution]
+  const len = track.lengthBars * BAR_TICKS
+  const snap = (tick: number) => Math.round(unswingTick(tick, p.swing) / step) * step
+  const start = snap(startTick) || 0 // (never -0)
+  if (start < 0) return p
+  const pos = start % len
+  let duration = Math.max(step, snap(endTick) - start)
+  duration = Math.min(duration, len - pos) // cut at the loop's end
+  // Stop before a later note of the same pitch rather than removing it.
+  const next = track.notes.filter((n) => n.pitch === pitch && n.startTick > pos).reduce((m, n) => Math.min(m, n.startTick), Infinity)
+  duration = Math.min(duration, next - pos)
+  const v = Math.max(0.05, Math.min(1, velocity))
+  const recorded = addNote(track, pitch, pos, duration, v)
+  return { ...p, tracks: p.tracks.map((t) => (t.id === trackId ? recorded : t)) }
+}

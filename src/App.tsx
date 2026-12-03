@@ -1,5 +1,8 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AppContext, type AppState } from './app/context'
+import { clickPref } from './app/clickPref'
+import { Metronome } from './audio/click'
+import { NoteRecorder } from './audio/noteRecorder'
 import { AudioEngine } from './audio/engine'
 import { Scheduler } from './audio/scheduler'
 import { TakeRecorder } from './audio/takeRecorder'
@@ -38,6 +41,9 @@ export function App() {
   const playRequest = useRef(0)
   const [takes, setTakes] = useState<TakeRecorder | null>(null)
   const takesRef = useRef<TakeRecorder | null>(null)
+  const [noteRec, setNoteRec] = useState<NoteRecorder | null>(null)
+  const noteRecRef = useRef<NoteRecorder | null>(null)
+  const metronomeRef = useRef<Metronome | null>(null)
   // The recorder starts the transport for a count-in; set below, once playFrom exists.
   const playFromRef = useRef<(fromTick: number) => Promise<void>>(async () => {})
 
@@ -58,10 +64,25 @@ export function App() {
         () => {
           // The song played to its end.
           takesRef.current?.transportStopped()
+          noteRecRef.current?.stop()
           setPlaying(false)
         },
       )
       const scheduler = schedulerRef.current
+      // Metronome: a count-in before bar 1 always clicks; after that, only with CLICK on.
+      const clicks = (tick: number) => tick < 0 || clickPref.get()
+      const metronome = new Metronome(created.ctx, created.master)
+      metronomeRef.current = metronome
+      scheduler.onBeat = (tick, time) => clicks(tick) && metronome.click(time, tick % BAR_TICKS === 0)
+      const outputDelay = () => (created.ctx.baseLatency ?? 0) + (created.ctx.outputLatency ?? 0)
+      noteRecRef.current = new NoteRecorder({
+        isPlaying: () => scheduler.isPlaying,
+        tickAt: (time) => scheduler.tickAt(time),
+        start: (fromTick) => playFromRef.current(fromTick),
+        now: () => created.ctx.currentTime,
+        latency: outputDelay,
+      })
+      setNoteRec(noteRecRef.current)
       takesRef.current = new TakeRecorder(
         created,
         {
@@ -69,6 +90,7 @@ export function App() {
           tick: () => scheduler.tick,
           timeOf: (tick) => scheduler.timeOf(tick),
           start: (fromTick) => playFromRef.current(fromTick),
+          clicks,
         },
         () => projectStore.get().tracks.find((t) => t.kind === 'input')?.id,
       )
@@ -142,21 +164,29 @@ export function App() {
     playRequest.current++
     schedulerRef.current?.stop()
     takesRef.current?.transportStopped() // an in-time take can't finish without the loop
+    noteRecRef.current?.stop()
+    metronomeRef.current?.stop()
     engineRef.current?.stopPreview() // Stop means silence, previews included
     setPlaying(false)
   }, [])
 
   const position = useCallback(() => schedulerRef.current?.position ?? 0, [])
 
+  /** REC: starts audio if needed, then records the keyboard into the keyboard track. */
+  const record = useCallback(async () => {
+    await start()
+    await noteRecRef.current?.start()
+  }, [start])
+
   // Dev-only handle for driving the app from automated browser checks.
   useEffect(() => {
     if (!import.meta.env.DEV) return
     void Promise.all([import('./samples/library'), import('./samples/import')]).then(([lib, imp]) =>
       Object.assign(window, {
-        __px: { projectStore, play, stop, engine: () => engineRef.current, takes: () => takesRef.current, samples: lib.sampleLibrary, importFiles: imp.importFiles },
+        __px: { projectStore, play, stop, record, engine: () => engineRef.current, takes: () => takesRef.current, noteRec: () => noteRecRef.current, samples: lib.sampleLibrary, importFiles: imp.importFiles },
       }),
     )
-  }, [play, stop])
+  }, [play, stop, record])
 
   /** Short audition when a step is clicked in the sequencer. */
   const preview = useCallback((trackId: string, pitch: number, velocity: number) => {
@@ -166,11 +196,13 @@ export function App() {
 
   const noteOn = useCallback((note: number, velocity = 0.8) => {
     keys()?.noteOn(note, velocity)
+    noteRecRef.current?.noteOn(note, velocity)
     setActiveNotes((s) => new Set(s).add(note))
   }, [])
 
   const noteOff = useCallback((note: number) => {
     keys()?.noteOff(note)
+    noteRecRef.current?.noteOff(note)
     setActiveNotes((s) => {
       const next = new Set(s)
       next.delete(note)
@@ -187,6 +219,7 @@ export function App() {
         case 'noteoff':
           return noteOff(e.note)
         case 'sustain':
+          noteRecRef.current?.setSustain(e.on)
           return keys()?.setSustain(e.on)
         case 'allnotesoff':
           keys()?.allNotesOff()
@@ -209,8 +242,8 @@ export function App() {
   }, [engine, noteOn, noteOff])
 
   const app = useMemo<AppState>(
-    () => ({ engine, midi, midiError, activeNotes, noteOn, noteOff, startAudio: start, playing, play, stop, position, preview, takes }),
-    [engine, midi, midiError, activeNotes, noteOn, noteOff, start, playing, play, stop, position, preview, takes],
+    () => ({ engine, midi, midiError, activeNotes, noteOn, noteOff, startAudio: start, playing, play, stop, position, preview, takes, noteRec, record }),
+    [engine, midi, midiError, activeNotes, noteOn, noteOff, start, playing, play, stop, position, preview, takes, noteRec, record],
   )
 
   return (

@@ -88,11 +88,14 @@ function apply(next: Project) {
 
 export const projectStore = {
   get: (): Project => project,
-  /** Changes the project. `label` names the undo step instead of working it out (NEW, IMPORT). */
-  set(update: (p: Project) => Project, label?: string) {
+  /**
+   * Changes the project. `label` names the undo step instead of working it out
+   * (NEW, IMPORT); `group` makes changes one undo step (a pass of note recording).
+   */
+  set(update: (p: Project) => Project, label?: string, group?: string) {
     const next = update(project)
     if (next === project) return
-    history.record(project, next, gesture, holding, performance.now(), label)
+    history.record(project, next, gesture, holding, performance.now(), label, group)
     apply(next)
   },
   /** Undoes the last step; returns its name, or null if there was nothing to undo. */

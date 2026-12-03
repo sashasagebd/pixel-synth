@@ -235,7 +235,7 @@ export function describeChange(a: Project, b: Project): Change | null {
   return null
 }
 
-export type Entry = Change & { before: Project; after: Project; gesture: number; time: number }
+export type Entry = Change & { before: Project; after: Project; gesture: number; time: number; group?: string }
 
 /** Changes this close together (and to the same thing) merge, e.g. holding an arrow key on a knob. */
 export const MERGE_MS = 1000
@@ -256,20 +256,16 @@ export class History {
    * presses and `holding` is whether one is still down: changes to the same
    * thing within one press (a drag), or within MERGE_MS without a new press
    * (arrow keys), merge into one step. `label` names it explicitly (NEW, IMPORT).
+   * `group`: changes with the same group merge into one step whenever nothing
+   * else happened in between (one pass of note recording).
    */
-  record(before: Project, after: Project, gesture: number, holding: boolean, now: number, label?: string): void {
+  record(before: Project, after: Project, gesture: number, holding: boolean, now: number, label?: string, group?: string): void {
     const change = label ? { label, key: label } : describeChange(before, after)
     if (!change) return // nothing but navigation
     const top = this.past.at(-1)
-    if (
-      top &&
-      !this.sealed &&
-      !label &&
-      top.after === before &&
-      top.key === change.key &&
-      top.gesture === gesture &&
-      (holding || now - top.time < MERGE_MS)
-    ) {
+    const sameGesture = !label && top?.key === change.key && top.gesture === gesture && (holding || now - top.time < MERGE_MS)
+    const sameGroup = group !== undefined && top?.group === group
+    if (top && !this.sealed && top.after === before && (group !== undefined ? sameGroup : sameGesture)) {
       top.after = after
       top.time = now
       // Back where the step started (a knob turned there and back): no step at all.
@@ -277,7 +273,7 @@ export class History {
       return
     }
     this.sealed = false
-    this.past.push({ before, after, ...change, gesture, time: now })
+    this.past.push({ before, after, ...change, gesture, time: now, ...(group !== undefined ? { group } : {}) })
     if (this.past.length > this.limit) this.past.shift()
     this.future = []
   }

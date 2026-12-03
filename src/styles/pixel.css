@@ -275,6 +275,14 @@ h1 {
 .transport-play.playing {
   background: var(--px-accent-2);
 }
+/* REC (Milestone 15): a red dot until recording, then all red. */
+.transport-rec:not(.danger) {
+  color: var(--px-red);
+}
+.transport-rec.danger[aria-pressed='true'] {
+  color: var(--px-bg);
+  background: var(--px-red);
+}
 .transport-bpm {
   display: flex;
   align-items: center;
