@@ -11,6 +11,7 @@ npm run build      # typecheck + production build to dist/
 npm run size       # gzipped first-load size vs. budget (warns > 125 KB, fails > 150 KB)
 npm run lint
 npm test           # unit tests (Node test runner)
+npm run check      # all of the above in order, stopping at the first failure (Cloudflare's build command)
 ```
 
 Space plays and stops. In dev builds only, the computer keyboard plays notes: `A W S E D F T G Y H U J K` = C3 to C4.
@@ -45,7 +46,7 @@ tests/              unit tests
 Cloudflare Workers (static assets), connected to the GitHub repo: every push to `main` deploys; other branches get preview URLs.
 
 - Live at https://pixel-synth.sashasagebd.com (the only address; `workers.dev` is off)
-- Build command: `npm run build`; output directory: `dist`
+- Build command: `npm run check` (lint, tests, build, size check): if any fails, nothing deploys and the live site keeps the previous version. Output directory: `dist`
 - Node version: from `.node-version` (24)
 - Headers (caching, permissions): `public/_headers`, which Workers static assets honours like Pages does
 - Deployment settings: `wrangler.jsonc` (applied on every deploy). It turns off the `workers.dev` address and branch previews; dashboard toggles alone get reset by the next deploy.

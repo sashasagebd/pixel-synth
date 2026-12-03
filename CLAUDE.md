@@ -4,7 +4,7 @@ Browser synth + step sequencer with a pixel-art look. Plan, decisions and milest
 
 ## Before calling work done
 
-- `npm run build` (typecheck + build), `npm run lint`, `npm test` all clean; `npm run size` for first-load size (warns > 125 KB gzipped, fails > 150 KB).
+- `npm run check` clean: lint, tests, build (with typecheck), then first-load size (warns > 125 KB gzipped, fails > 150 KB). Cloudflare runs the same command, so a failure blocks the deploy.
 - Check UI changes in a real browser (headless Chrome screenshots are fine) and audio changes by measuring meters, not just by reading code.
 - A milestone is marked `*Built <date>, awaiting hands-on testing.*` in DESIGN.md until the user has tried it; only then `✅ ... Tested hands-on <date>`.
 - Record decisions in DESIGN.md (with the date and, briefly, why). Anything deferred goes in FUTURE_IDEAS.md with "Why not v1" and "How it fits".

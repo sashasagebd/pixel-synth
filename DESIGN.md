@@ -73,6 +73,7 @@ A browser-based music tool that sits between a live performance instrument and a
 - **State:** Project state kept in one model that both the UI and the audio engine read from. The audio engine is the source of truth for playback timing.
 - **Persistence:** IndexedDB for imported samples. The current project autosaves to localStorage (added 2026-12-02 as a stopgap before export exists; kept afterwards so a reload never loses work). Export files remain the way to save copies and share. UI preferences (window layout, palette, font) are kept in localStorage separately; they are not part of the project file.
 - **Hosting:** Cloudflare (Workers with static assets; set up through the dashboard, which now defaults to Workers rather than Pages), built from the GitHub repo on every push to `main`, at **pixel-synth.sashasagebd.com** (decided 2026-12-02; a subdomain keeps the main domain free). Settings in README, Deploy.
+- **Checks before deploy** (decided 2026-12-02): Cloudflare's build command is `npm run check` (lint, unit tests, build, size check), so a failing check blocks the deploy and the live site keeps the previous version. No separate CI (GitHub Actions) for now: one place to look, nothing extra to maintain; worth adding if the repo goes public or gets contributors. No automated browser tests in CI: audio and UI need hands-on checks, and headless-Chrome checks are run by hand during development.
 
 ## Browser support
 

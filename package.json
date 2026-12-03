@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "check": "npm run lint && npm test && npm run build && npm run size",
     "size": "node scripts/check-size.mjs",
     "typecheck": "tsc -b",
     "lint": "oxlint",
