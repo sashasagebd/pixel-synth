@@ -89,6 +89,17 @@ export const toggleSolo = (p: Project, id: string) => mapTrack(p, id, (t) => ({ 
 export const setKeysTrack = (p: Project, id: string) =>
   p.tracks.some((t) => t.id === id && isNoteTrack(t)) && p.keysTrackId !== id ? { ...p, keysTrackId: id } : p
 
+/** Why a track can't be heard, or null if it can. For telling the user, not for audio. */
+export function silencedBy(p: Project, track: Track): string | null {
+  if (track.muted) return 'this track is muted (M)'
+  const soloed = p.tracks.filter((t) => t.solo)
+  if (soloed.length && !track.solo) {
+    return soloed.length === 1 ? `${soloed[0].name} is soloed (S)` : `${soloed.length} other tracks are soloed (S)`
+  }
+  if (track.volume === 0) return 'its volume is at zero'
+  return null
+}
+
 /** Whether a track is heard, given mute and solo across the project. */
 export function isAudible(p: Project, track: Track): boolean {
   if (track.muted) return false

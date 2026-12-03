@@ -8,7 +8,8 @@ import { useApp } from '../app/context'
 import { inputDevice, type InputDeviceInfo, listInputDevices } from '../audio/inputDevice'
 import type { InputStatus } from '../audio/tracks'
 import type { InputTrack } from '../state/project'
-import { projectStore } from '../state/projectStore'
+import { projectStore, useProject } from '../state/projectStore'
+import { silencedBy } from '../state/tracks'
 import type { ParamSpec } from '../state/sound'
 import { Knob } from './Knob'
 import { Meter } from './Meter'
@@ -24,6 +25,7 @@ export function InputControls({ track, children }: { track: InputTrack; children
   const [status, setStatus] = useState<InputStatus>({ state: 'off' })
   const [devices, setDevices] = useState<InputDeviceInfo[]>([])
   const [selected, setSelected] = useState(inputDevice.get)
+  const blocked = useProject((p) => silencedBy(p, track))
   const update = (patch: Partial<InputTrack>) =>
     projectStore.updateTrack(track.id, (t) => (t.kind === 'input' ? { ...t, ...patch } : t))
 
@@ -84,6 +86,11 @@ export function InputControls({ track, children }: { track: InputTrack; children
         >
           {track.stereo ? 'STEREO' : 'MONO'}
         </button>
+        {track.monitor && (
+          <span className={`inp-heard${blocked ? ' blocked' : ''}`} role="status">
+            {blocked ? `SILENT: ${blocked}` : 'HEARD'}
+          </span>
+        )}
       </div>
 
       <div className="inp-level">

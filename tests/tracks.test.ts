@@ -14,6 +14,7 @@ import {
   removeTrack,
   renameTrack,
   sampleUses,
+  silencedBy,
   setKeysTrack,
   setRowSampleOptions,
   setRowSource,
@@ -223,4 +224,12 @@ test('input tracks round-trip; a second input and an input keyboard track are fi
   assert.equal(loaded.tracks.filter((t) => t.kind === 'input').length, 1)
   assert.equal(loaded.keysTrackId, p.tracks[0].id)
   assert.equal((loaded.tracks[1] as { gain: number }).gain, 2)
+})
+
+test('explains why a track is silent', () => {
+  const { p, ids } = withTracks('drum', 'input')
+  const input = (q: Project) => q.tracks.find((t) => t.kind === 'input')!
+  assert.equal(silencedBy(p, input(p)), null)
+  assert.equal(silencedBy(toggleSolo(p, ids[1]), input(p)), 'Drums 1 is soloed (S)')
+  assert.match(silencedBy(toggleMute(p, ids[2]), input(toggleMute(p, ids[2])))!, /muted/)
 })

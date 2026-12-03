@@ -48,6 +48,12 @@
   color: var(--px-bg);
   background: var(--px-green);
 }
+.inp-heard {
+  color: var(--px-green);
+}
+.inp-heard.blocked {
+  color: var(--px-yellow);
+}
 .inp-level {
   display: flex;
   align-items: center;
