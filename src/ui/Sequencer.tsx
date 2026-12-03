@@ -11,6 +11,8 @@
 
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { useApp } from '../app/context'
+import { useNoteRec } from '../app/useNoteRec'
+import { placeNote } from '../state/noteRecording'
 import { addNote, cycleVelocity, duplicatePattern, nextEmptyPattern, noteCovering, noteStartingIn, patternHasNotes, pitchRange, removeNote, resizeNote, selectPattern, setLengthBars, setResolution, stepsPerBar, toggleSlide, VELOCITY } from '../state/pattern'
 import { monoHidden } from '../audio/mono'
 import { BAR_TICKS, DRUM_VOICE_INFO, DRUM_VOICES, type DrumRow, type DrumSource, type DrumTrack, MAX_BARS, MAX_PATTERNS, patternLetter, type StepResolution, TICKS_PER_STEP, trackLengthTicks } from '../state/project'
@@ -45,7 +47,8 @@ type Gesture = { pitch: number; startStep: number; noteId: string; existed: bool
 type Row = { pitch: number; label: string; black: boolean; rowId?: string; muted?: boolean; missing?: boolean }
 
 export function Sequencer({ trackId }: { trackId: string }) {
-  const { playing, position, preview } = useApp()
+  const { playing, position, preview, noteRec } = useApp()
+  const recording = useNoteRec(noteRec) === 'recording'
   const track = useProject((p) => p.tracks.find((t) => t.id === trackId))
   const song = useProject((p) => p.song)
   const [bar, setBar] = useState(0)
@@ -76,6 +79,40 @@ export function Sequencer({ trackId }: { trackId: string }) {
       setBase(Math.max(MIN_OCTAVE_BASE, Math.min(MAX_OCTAVE_BASE, p - (p % 12))))
     }
   }
+
+  // Recording (Milestone 15): notes being held show live where they'll land,
+  // growing until they're released and written. Drawn per frame, not stored.
+  useEffect(() => {
+    const grid = gridRef.current
+    if (!recording || !noteRec || !track || !grid) return
+    let marked: Element[] = []
+    const clear = () => {
+      for (const el of marked) el.classList.remove('rec-live')
+      marked = []
+    }
+    const off = onFrame(() => {
+      clear()
+      const now = noteRec.heard()
+      const swing = projectStore.get().swing
+      for (const n of noteRec.live()) {
+        if (n.trackId !== track.id) continue
+        const at = placeNote(track, swing, n.pitch, n.start, Math.max(now, n.start))
+        if (!at) continue
+        for (let t = at.pos; t < at.pos + at.duration; t += stepTicks) {
+          if (Math.floor(t / BAR_TICKS) !== viewBar) continue
+          const el = grid.querySelector(`[data-cell="${n.pitch}:${Math.round((t % BAR_TICKS) / stepTicks)}"]`)
+          if (el) {
+            el.classList.add('rec-live')
+            marked.push(el)
+          }
+        }
+      }
+    })
+    return () => {
+      off()
+      clear()
+    }
+  }, [recording, noteRec, track, viewBar, stepTicks])
 
   // Playhead and "now playing" bar tab, moved per frame without re-rendering.
   useEffect(() => {
@@ -362,6 +399,7 @@ export function Sequencer({ trackId }: { trackId: string }) {
                 <div
                   key={`${pitch}-${step}`}
                   className={cls}
+                  data-cell={`${pitch}:${step}`}
                   onPointerDown={(e) => onCellDown(e, pitch, step)}
                   aria-label={`${label} step ${step + 1}${start ? ' on' : ''}${start?.slide ? ', slides' : ''}`}
                 />

@@ -38,6 +38,25 @@ export function canRecord(track: Track | undefined, pitch: number): track is Tra
 }
 
 /**
+ * Where a note heard from `startTick` to `endTick` lands in the track's
+ * current pattern: snapped start and length in ticks, or null if it snaps to
+ * before bar 1. Also used to draw notes live while they're held.
+ */
+export function placeNote(track: Track, swing: number, pitch: number, startTick: number, endTick: number): { pos: number; duration: number } | null {
+  const step = TICKS_PER_STEP[track.resolution]
+  const len = track.lengthBars * BAR_TICKS
+  const snap = (tick: number) => Math.round(unswingTick(tick, swing) / step) * step
+  const start = snap(startTick) || 0 // (never -0)
+  if (start < 0) return null
+  const pos = start % len
+  let duration = Math.max(step, snap(endTick) - start)
+  duration = Math.min(duration, len - pos) // cut at the loop's end
+  // Stop before a later note of the same pitch rather than removing it.
+  const next = track.notes.filter((n) => n.pitch === pitch && n.startTick > pos).reduce((m, n) => Math.min(m, n.startTick), Infinity)
+  return { pos, duration: Math.min(duration, next - pos) }
+}
+
+/**
  * Adds a note heard from `startTick` to `endTick` (absolute ticks; the track
  * loops its current pattern from tick 0) to the track's current pattern.
  * Notes that snap to before bar 1 (played early in a count-in) are dropped.
@@ -45,18 +64,9 @@ export function canRecord(track: Track | undefined, pitch: number): track is Tra
 export function recordNote(p: Project, trackId: string, pitch: number, startTick: number, endTick: number, velocity: number): Project {
   const track = p.tracks.find((t) => t.id === trackId)
   if (!canRecord(track, pitch)) return p
-  const step = TICKS_PER_STEP[track.resolution]
-  const len = track.lengthBars * BAR_TICKS
-  const snap = (tick: number) => Math.round(unswingTick(tick, p.swing) / step) * step
-  const start = snap(startTick) || 0 // (never -0)
-  if (start < 0) return p
-  const pos = start % len
-  let duration = Math.max(step, snap(endTick) - start)
-  duration = Math.min(duration, len - pos) // cut at the loop's end
-  // Stop before a later note of the same pitch rather than removing it.
-  const next = track.notes.filter((n) => n.pitch === pitch && n.startTick > pos).reduce((m, n) => Math.min(m, n.startTick), Infinity)
-  duration = Math.min(duration, next - pos)
+  const at = placeNote(track, p.swing, pitch, startTick, endTick)
+  if (!at) return p
   const v = Math.max(0.05, Math.min(1, velocity))
-  const recorded = addNote(track, pitch, pos, duration, v)
+  const recorded = addNote(track, pitch, at.pos, at.duration, v)
   return { ...p, tracks: p.tracks.map((t) => (t.id === trackId ? recorded : t)) }
 }

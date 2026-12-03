@@ -109,8 +109,14 @@ export class NoteRecorder {
     this.pedalled.clear()
   }
 
+  /** Notes held right now (and ones the sustain pedal is holding), for drawing them live. */
+  live(): { trackId: string; pitch: number; start: number }[] {
+    if (this.state !== 'recording') return []
+    return [...this.held, ...this.pedalled].map(([pitch, h]) => ({ trackId: h.trackId, pitch, start: h.start }))
+  }
+
   /** The tick being heard right now. */
-  private heard(): number {
+  heard(): number {
     return this.link.tickAt(this.link.now() - this.link.latency())
   }
 
