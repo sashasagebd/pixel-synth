@@ -117,13 +117,6 @@ Make a guitar or bass plugged in directly sound like it's going through an amp a
 - **Why not v1:** a sizeable DSP feature; v1's input has drive only. Many modern amps (Boss Katana, Fender Mustang, Positive Grid Spark, Yamaha THR) can also act as a USB interface and send their own amp sound, which covers this without simulation.
 - **How it fits:** an insert on the input track between drive and the monitor switch; a cabinet IR could reuse the convolver approach of the shared reverb. Requested 2026-12-02.
 
-## Auto-arrange windows
-
-A button that packs all grid windows as tightly as possible toward the top of the workspace, closing gaps.
-
-- **Why not v1:** placement is free (windows stay where dropped), chosen deliberately; packing is an occasional tidy-up, not a default.
-- **How it fits:** the gravity compaction from the first window-system version (Milestone 2.5) did exactly this; it can return as a one-shot action. Requested 2026-12-02.
-
 ## Record a performance (real-time audio export)
 
 Record exactly what comes out of the speakers while playing, including the live input, knob tweaks and keyboard playing, to WAV or MP3.
