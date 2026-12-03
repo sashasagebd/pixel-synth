@@ -67,54 +67,11 @@
   color: var(--px-red);
 }
 
-.dlg-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 200;
-  display: grid;
-  place-items: center;
-  background: color-mix(in srgb, var(--px-bg) 70%, transparent);
-}
-.dlg {
-  max-width: min(90vw, 640px);
-  background: var(--px-bg-2);
-  border: var(--px) solid var(--px-fg);
-  box-shadow: calc(var(--px) * 2) calc(var(--px) * 2) 0 0 var(--px-shadow);
-  padding: calc(var(--px) * 4);
-}
-.dlg h2 {
-  margin: 0 0 calc(var(--px) * 2);
-  font-size: inherit;
-  font-weight: normal;
-  color: var(--px-accent);
-}
-.dlg p {
-  margin: 0 0 calc(var(--px) * 3);
-}
-.dlg-buttons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: calc(var(--px) * 2);
-}
 .seq-btn.danger {
   color: var(--px-bg);
   background: var(--px-red);
 }
 
-.dlg-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: calc(var(--px) * 2);
-  margin-bottom: calc(var(--px) * 2);
-}
-.dlg-label {
-  width: 8ch;
-  color: var(--px-dim);
-}
-.dlg-warn {
-  color: var(--px-yellow);
-}
 .dlg-progress {
   display: flex;
   align-items: center;

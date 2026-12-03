@@ -208,7 +208,7 @@ The interface is a set of windows that the user arranges.
      - **ABOUT window** (global, in the dock like Settings, loaded on demand): name, version, and credits with license texts: LAME (LGPL-3.0, with where to get its source, as the LGPL requires), the 8 fonts (SIL Open Font License, each with its copyright line), and the palettes' authors. No link to the app's own source while it's unlicensed.
      - **Link preview:** page title, a one-line description, and a pixel-art preview image (a screenshot of the app).
      - **First visit stays as is** (one empty synth track), with no demo project or first-run hint: returning visitors whose browser lost its data shouldn't land in a crowded demo. A pull-out tutorial is in FUTURE_IDEAS.md.
-9. Record live input into a sample (after v1). *Planned.* Decided 2026-12-03:
+9. Record live input into a sample (after v1). *Built 2026-12-03, awaiting hands-on testing.* Decided 2026-12-03:
    - **REC in the input track's Sound window,** next to MONITOR and the input meter, with a FREE / IN TIME switch and, for in time, a length of 1, 2 or 4 bars.
    - **What's recorded:** the input after level, mono/stereo and drive (what the input meter shows), without delay or reverb. Drive can't be added later (sample rows have no drive); delay and reverb come from the new track's own sends, so they aren't doubled and stay adjustable. Recorded whether MONITOR is on or off.
    - **FREE:** REC starts recording at once, STOP ends it; the transport is left alone (good for one-off sounds; press PLAY yourself to play along). Stops on its own at the 2-minute sample limit.
@@ -216,6 +216,7 @@ The interface is a set of windows that the user arranges.
    - **Lining up with the beat:** in-time takes are shifted by the delay through the app (output latency plus the input device's reported latency, as shown in the input window), since you play along with what you hear, which reaches the recording late.
    - **After each take, ask:** KEEP (library only), PUT ON KIT, or DISCARD. PUT ON KIT saves it to the library and adds a new drum track per take ("REC 1", "REC 2"...) with one row holding the take, a hit on step 1, and its length set to the take's bars, so it loops exactly; existing tracks never change. Uses one of the 16 tracks per take. (Asking every time may change once it's been used; see FUTURE_IDEAS.md.)
    - **Stored as WAV** (16-bit, the audio context's sample rate, mono or stereo as the input is set), so it's lossless, exact in length, and goes into project zips and audio export like any sample.
+   - Details settled while building (2026-12-03): a recorder worklet captures exact frame ranges off the UI thread (`recorder.worklet.ts`; logic in `audio/recordPlan.ts`, `audio/takeRecorder.ts`). The click is a short square blip, higher on beat 1, booked on the audio clock. After an in-time take the loop keeps playing. A FREE take put on a kit loops at enough bars to fit it (up to 4) at the current tempo. The after-take dialog shows wherever you are (not inside the input window, so closing that window mid-take is fine), has LISTEN, and Esc or clicking outside means KEEP: a take is never lost by accident. Tempo is locked only for in-time takes. Stopping the loop cancels an in-time take with a message. `Dialog` moved to its own module (`src/ui/Dialog.tsx`).
 
 ## Definition of done (v1)
 

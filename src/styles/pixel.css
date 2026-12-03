@@ -251,6 +251,11 @@ h1 {
   width: 5ch;
   -moz-appearance: textfield;
 }
+.px-input:disabled {
+  color: var(--px-dim);
+  border-color: var(--px-dim);
+  cursor: not-allowed;
+}
 .px-input::-webkit-inner-spin-button,
 .px-input::-webkit-outer-spin-button {
   -webkit-appearance: none;

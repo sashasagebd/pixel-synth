@@ -20,10 +20,13 @@ export type DueNote = { track: Track; note: NoteEvent; tick: number }
  * Every note that starts in [from, to), across loop repeats. `tick` is the
  * absolute (unlooped) tick of that repeat. Tracks that aren't heard (muted,
  * or another track is soloed), muted kit rows, and notes past a track's
- * current length are skipped.
+ * current length are skipped. Nothing plays before tick 0 (a recording's
+ * count-in starts the transport one bar early).
  */
 export function notesInRange(project: Project, from: number, to: number): DueNote[] {
   const due: DueNote[] = []
+  from = Math.max(0, from)
+  if (to <= from) return due
   const anySolo = project.tracks.some((t) => t.solo)
   for (const track of project.tracks) {
     if (track.muted || (anySolo && !track.solo)) continue
@@ -102,17 +105,28 @@ export class Scheduler {
     return this.playing
   }
 
-  /** Current position in ticks (absolute, unlooped), for the playhead. */
+  /** Current position in ticks (absolute, unlooped), for the playhead. Holds at 0 during a count-in. */
   get position(): number {
-    return this.playing ? Math.max(0, this.clock.tickAt(this.ctx.currentTime)) : 0
+    return Math.max(0, this.tick)
   }
 
-  start() {
+  /** Like `position`, but negative during a count-in before bar 1. */
+  get tick(): number {
+    return this.playing ? this.clock.tickAt(this.ctx.currentTime) : 0
+  }
+
+  /** Audio-clock time of a tick at the current tempo (while playing). */
+  timeOf(tick: number): number {
+    return this.clock.timeOf(tick)
+  }
+
+  /** `fromTick` below 0 starts before bar 1 (a recording's count-in); nothing plays until tick 0. */
+  start(fromTick = 0) {
     if (this.playing) return
     this.clock.bpm = this.getProject().bpm
-    this.clock.anchorTick = 0
+    this.clock.anchorTick = fromTick
     this.clock.anchorTime = this.ctx.currentTime + START_DELAY_S
-    this.nextTick = 0
+    this.nextTick = fromTick
     this.playing = true
     this.worker.postMessage(TIMER_MS)
     this.pump()

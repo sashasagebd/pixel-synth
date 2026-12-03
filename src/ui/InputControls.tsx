@@ -13,6 +13,7 @@ import { silencedBy } from '../state/tracks'
 import type { ParamSpec } from '../state/sound'
 import { Knob } from './Knob'
 import { Meter } from './Meter'
+import { TakeControls } from './TakeControls'
 
 const LEVEL: ParamSpec = { label: 'LEVEL', min: 0, max: 2, default: 1, scale: 'linear', format: (v) => `${Math.round(v * 100)}%` }
 const DRIVE: ParamSpec = { label: 'DRV', min: 0, max: 1, default: 0, scale: 'linear', format: (v) => `${Math.round(v * 100)}%` }
@@ -105,6 +106,8 @@ export function InputControls({ track, children }: { track: InputTrack; children
         </span>
       </div>
 
+      {engine && <TakeControls inputOn={status.state === 'on'} />}
+
       <div className="snd-sections">
         <section className="snd-section">
           <h3>INPUT</h3>
@@ -118,6 +121,7 @@ export function InputControls({ track, children }: { track: InputTrack; children
 
       <ul className="inp-notes">
         {!track.monitor && <li>MONITOR is off: the meter shows your input, but you won't hear it through the app. Turn it on to hear it with effects.</li>}
+        <li>REC records what the meter shows (after drive, without delay or reverb). IN TIME counts in one bar, then records exactly the chosen bars.</li>
         <li>Using a mic with speakers? Wear headphones, or it can howl (feedback).</li>
         {latency !== null && (
           <li>

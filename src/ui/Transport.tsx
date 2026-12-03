@@ -3,13 +3,16 @@ import { useApp } from '../app/context'
 import { BEATS_PER_BAR, MAX_BPM, MIN_BPM, PPQ } from '../state/project'
 import { projectStore, useProject } from '../state/projectStore'
 import { onFrame } from './frameLoop'
+import { useTake } from '../app/useTake'
 
 const isTextField = (el: EventTarget | null) =>
   el instanceof HTMLElement && (el.isContentEditable || ['INPUT', 'SELECT', 'TEXTAREA'].includes(el.tagName))
 
 /** Play/stop, tempo and position, in the header. Space toggles play/stop. */
 export function Transport() {
-  const { playing, play, stop, position } = useApp()
+  const { playing, play, stop, position, takes } = useApp()
+  const take = useTake(takes)
+  const tempoLocked = take.phase === 'time' // an in-time take is booked against the current tempo
   const bpm = useProject((p) => p.bpm)
   const [bpmText, setBpmText] = useState<string | null>(null) // while typing
   const posRef = useRef<HTMLSpanElement>(null)
@@ -76,6 +79,8 @@ export function Transport() {
           min={MIN_BPM}
           max={MAX_BPM}
           value={bpmText ?? bpm}
+          disabled={tempoLocked}
+          title={tempoLocked ? 'Tempo is locked while recording' : undefined}
           onChange={(e) => setBpmText(e.target.value)}
           onBlur={(e) => commitBpm(e.target.value)}
           onKeyDown={(e) => {

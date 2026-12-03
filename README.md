@@ -21,7 +21,8 @@ Space plays and stops. In dev builds only, the computer keyboard plays notes: `A
 ```
 src/
   audio/            engine (AudioContext, master bus), per-track instruments and channels,
-                    synth voices, synthesized drums, shared delay/reverb, look-ahead scheduler
+                    synth voices, synthesized drums, shared delay/reverb, look-ahead scheduler,
+                    offline render, recording takes of the live input
     worklets/       AudioWorklet processors (audio thread)
   state/            project model (ticks, PPQ 96), pattern and track editing, sound
                     parameters, validation, project store (autosaved)

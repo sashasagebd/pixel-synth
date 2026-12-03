@@ -70,6 +70,27 @@
 .inp-status.error {
   color: var(--px-red);
 }
+.take {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(var(--px) * 2);
+}
+.take-group {
+  display: flex;
+  align-items: center;
+  gap: var(--px);
+}
+.take-rec:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.take-status {
+  color: var(--px-red);
+}
+.take-error {
+  color: var(--px-red);
+}
 .inp-notes {
   margin: 0;
   padding-left: calc(var(--px) * 4);

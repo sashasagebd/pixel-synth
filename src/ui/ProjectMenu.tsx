@@ -3,7 +3,7 @@
  * Export .zip, with the export choice and replace confirmation dialogs.
  */
 
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useApp } from '../app/context'
 import {
   type AudioFormat,
@@ -20,6 +20,7 @@ import { formatDuration } from '../samples/library'
 import { ZipError } from '../io/zip'
 import { formatBytes, ImportError } from '../samples/library'
 import { projectStore, useProject } from '../state/projectStore'
+import { Dialog } from './Dialog'
 import './project.css'
 
 type Pending = { kind: 'new' } | { kind: 'import'; file: File }
@@ -295,22 +296,5 @@ function ExportDialog({ onPick, onCancel }: { onPick: (c: ExportChoice) => void;
         </button>
       </div>
     </Dialog>
-  )
-}
-
-/** A small pixel-style modal. Esc or clicking outside cancels. */
-function Dialog({ title, children, onCancel }: { title: string; children: ReactNode; onCancel: () => void }) {
-  useEffect(() => {
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && onCancel()
-    window.addEventListener('keydown', esc)
-    return () => window.removeEventListener('keydown', esc)
-  }, [onCancel])
-  return (
-    <div className="dlg-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onCancel()}>
-      <div className="dlg panel" role="dialog" aria-modal="true" aria-label={title}>
-        <h2>{title}</h2>
-        {children}
-      </div>
-    </div>
   )
 }

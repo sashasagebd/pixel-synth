@@ -17,6 +17,7 @@ import type { Sends, SynthParams } from '../state/sound'
 import { playDrum } from './drums'
 import type { MeterReading } from './engine'
 import type { SharedFx } from './fx'
+import type { RecorderCommand, RecorderResult } from './worklets/recorder.worklet'
 import type { SampleBank } from './sampleBank'
 import { inputDevice } from './inputDevice'
 import { driveCurve, SubtractiveSynth } from './synth'
@@ -194,13 +195,16 @@ export type InputStatus =
  *   device -> level -> mono|stereo -> drive -> meter
  *                                            -> monitor (0/1) -> channel
  */
-class InputInstrument implements Instrument {
+export class InputInstrument implements Instrument {
   private readonly ctx: BaseAudioContext
   private readonly level: GainNode
   private readonly mono: GainNode
   private readonly shaper: WaveShaperNode
   private readonly monitorGain: GainNode
   private readonly meter: AudioWorkletNode
+  /** Records takes of the input after drive (Milestone 9); see recorder.worklet.ts. */
+  private readonly recorder: AudioWorkletNode
+  private take: { resolve: (channels: Float32Array[] | null) => void } | null = null
   private readonly meterListeners = new Set<MeterListener>()
   private readonly statusListeners = new Set<(s: InputStatus) => void>()
   private readonly unsubscribeDevice: () => void
@@ -221,8 +225,20 @@ class InputInstrument implements Instrument {
     this.monitorGain = new GainNode(ctx, { gain: 0 })
     this.meter = new AudioWorkletNode(ctx, 'meter', { numberOfOutputs: 0 })
     this.meter.port.onmessage = (e: MessageEvent<MeterReading>) => this.meterListeners.forEach((l) => l(e.data))
+    this.recorder = new AudioWorkletNode(ctx, 'recorder', {
+      numberOfOutputs: 0,
+      channelCount: 2,
+      channelCountMode: 'explicit',
+      channelInterpretation: 'speakers',
+    })
+    this.recorder.port.onmessage = (e: MessageEvent<RecorderResult>) => {
+      const take = this.take
+      this.take = null
+      take?.resolve(e.data.channels)
+    }
     this.mono.connect(this.shaper)
     this.shaper.connect(this.meter)
+    this.shaper.connect(this.recorder)
     this.shaper.connect(this.monitorGain).connect(out)
     this.update(track)
     this.unsubscribeDevice = inputDevice.subscribe(() => void this.open())
@@ -309,7 +325,44 @@ class InputInstrument implements Instrument {
     return () => this.meterListeners.delete(l)
   }
 
+  /**
+   * Records the input (after level, mono/stereo and drive; no effects).
+   * `from`/`to` are absolute audio frames; null `from` starts now and null
+   * `to` records until stopRecording(). Resolves with the audio, or null if
+   * cancelled. One take at a time: starting another cancels this one.
+   */
+  record(from: number | null, to: number | null, channels: 1 | 2, maxFrames: number): Promise<Float32Array[] | null> {
+    this.cancelRecording()
+    return new Promise((resolve) => {
+      this.take = { resolve }
+      this.send({ type: 'start', from, to, channels, maxFrames })
+    })
+  }
+
+  /** Ends a take now (free takes); the promise from record() resolves with it. */
+  stopRecording() {
+    if (this.take) this.send({ type: 'stop' })
+  }
+
+  cancelRecording() {
+    if (!this.take) return
+    this.send({ type: 'cancel' })
+    this.take.resolve(null)
+    this.take = null
+  }
+
+  get isStereo(): boolean {
+    return this.stereo === true
+  }
+
+  private send(m: RecorderCommand) {
+    this.recorder.port.postMessage(m)
+  }
+
   dispose() {
+    this.cancelRecording()
+    this.recorder.port.onmessage = null
+    this.recorder.disconnect()
     this.disposed = true
     this.unsubscribeDevice()
     this.close()

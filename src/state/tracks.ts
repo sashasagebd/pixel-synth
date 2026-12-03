@@ -11,13 +11,16 @@ import {
   type DrumSource,
   type DrumTrack,
   drumRow,
+  MAX_BARS,
   MAX_DRUM_ROWS,
   MAX_TRACKS,
   MIN_TRIM,
   type Project,
+  TICKS_PER_STEP,
   TRACK_COLORS,
   type Track,
 } from './project.ts'
+import { addNote, VELOCITY } from './pattern.ts'
 
 const mapTrack = (p: Project, id: string, fn: (t: Track) => Track): Project => ({
   ...p,
@@ -51,6 +54,27 @@ export const isNoteTrack = (t: Track) => t.kind !== 'input'
 export function addTrack(p: Project, kind: Track['kind']): { project: Project; id: string | null } {
   if (!canAddTrack(p, kind)) return { project: p, id: null }
   const track = createTrack(kind, nextName(p, kind), nextColor(p))
+  return { project: { ...p, tracks: [...p.tracks, track] }, id: track.id }
+}
+
+/** "REC 1", "REC 2"...: the first number not used by a track or a library sample. */
+export function nextTakeName(p: Project, sampleNames: readonly string[]): string {
+  const used = new Set([...p.tracks.map((t) => t.name), ...sampleNames])
+  for (let n = 1; ; n++) if (!used.has(`REC ${n}`)) return `REC ${n}`
+}
+
+/**
+ * PUT ON KIT for a recorded take: a new drum track with one row playing the
+ * sample, a full-level hit on step 1, and the take's length, so it loops
+ * exactly. Existing tracks don't change. Null id if the track limit is reached.
+ */
+export function addTakeTrack(p: Project, sampleId: string, name: string, bars: number): { project: Project; id: string | null } {
+  if (!canAddTrack(p, 'drum')) return { project: p, id: null }
+  const base = createTrack('drum', name, nextColor(p))
+  if (base.kind !== 'drum') return { project: p, id: null }
+  const row: DrumRow = { ...drumRow('kick', DRUM_VOICE_INFO.kick.note, name), source: { kind: 'sample', sampleId } }
+  const kit: DrumTrack = { ...base, lengthBars: Math.max(1, Math.min(MAX_BARS, Math.round(bars))), rows: [row] }
+  const track = addNote(kit, row.note, 0, TICKS_PER_STEP[kit.resolution], VELOCITY.accent)
   return { project: { ...p, tracks: [...p.tracks, track] }, id: track.id }
 }
 

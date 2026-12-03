@@ -1,4 +1,5 @@
 import meterWorkletUrl from './worklets/meter.worklet.ts?worker&url'
+import recorderWorkletUrl from './worklets/recorder.worklet.ts?worker&url'
 import type { Project } from '../state/project'
 import { SharedFx } from './fx'
 import { SampleBank } from './sampleBank'
@@ -74,7 +75,7 @@ export class AudioEngine {
   }
 
   private async initMeter() {
-    await this.ctx.audioWorklet.addModule(meterWorkletUrl)
+    await Promise.all([this.ctx.audioWorklet.addModule(meterWorkletUrl), this.ctx.audioWorklet.addModule(recorderWorkletUrl)])
     const node = new AudioWorkletNode(this.ctx, 'meter', {
       numberOfOutputs: 0,
     })

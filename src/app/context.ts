@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react'
 import type { AudioEngine } from '../audio/engine'
+import type { TakeRecorder } from '../audio/takeRecorder'
 import type { MidiInput } from '../midi/midi'
 
 /** App-wide state that window bodies read. Provided by App. */
@@ -20,6 +21,8 @@ export type AppState = {
   position: () => number
   /** Plays a short note to audition a sequencer step (ignored while playing). */
   preview: (trackId: string, pitch: number, velocity: number) => void
+  /** Recording the live input into samples (null until audio starts). */
+  takes: TakeRecorder | null
 }
 
 export const AppContext = createContext<AppState | null>(null)

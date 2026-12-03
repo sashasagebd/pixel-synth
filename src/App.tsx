@@ -2,9 +2,11 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { AppContext, type AppState } from './app/context'
 import { AudioEngine } from './audio/engine'
 import { Scheduler } from './audio/scheduler'
+import { TakeRecorder } from './audio/takeRecorder'
 import { MidiInput, MidiUnavailableError } from './midi/midi'
 import { projectStore } from './state/projectStore'
 import { ProjectMenu } from './ui/ProjectMenu'
+import { TakeDialogHost } from './ui/TakeControls'
 import { Transport } from './ui/Transport'
 import { WindowSystem } from './windows/WindowSystem'
 
@@ -32,6 +34,10 @@ export function App() {
   const starting = useRef<Promise<AudioEngine> | null>(null)
   const [playing, setPlaying] = useState(false)
   const playRequest = useRef(0)
+  const [takes, setTakes] = useState<TakeRecorder | null>(null)
+  const takesRef = useRef<TakeRecorder | null>(null)
+  // The recorder starts the transport for a count-in; set below, once playFrom exists.
+  const playFromRef = useRef<(fromTick: number) => Promise<void>>(async () => {})
 
   /** Starts audio (and asks for MIDI). Must run from a user gesture. Safe to call repeatedly. */
   const start = useCallback(() => {
@@ -48,6 +54,18 @@ export function App() {
           created.tracks.instrument(track.id)?.trigger(note.pitch, note.velocity, time, duration),
         () => created.tracks.stopTriggered(),
       )
+      const scheduler = schedulerRef.current
+      takesRef.current = new TakeRecorder(
+        created,
+        {
+          isPlaying: () => scheduler.isPlaying,
+          tick: () => scheduler.tick,
+          timeOf: (tick) => scheduler.timeOf(tick),
+          start: (fromTick) => playFromRef.current(fromTick),
+        },
+        () => projectStore.get().tracks.find((t) => t.kind === 'input')?.id,
+      )
+      setTakes(takesRef.current)
       setEngine(created)
       midiRequest.then(
         (m) => {
@@ -92,20 +110,27 @@ export function App() {
     [],
   )
 
-  const play = useCallback(async () => {
+  /** Starts playback at `fromTick` (below 0 for a recording's count-in before bar 1). */
+  const playFrom = useCallback(async (fromTick: number) => {
     const request = ++playRequest.current
     const e = await start()
     // Samples decode in the background; without waiting, the first loop's
     // sample hits would be skipped (most visibly on the very first Play).
     await e.tracks.samplesReady(projectStore.get())
     if (request !== playRequest.current) return // Stop was pressed while loading
-    schedulerRef.current?.start()
+    schedulerRef.current?.start(fromTick)
     setPlaying(true)
   }, [start])
+  useEffect(() => {
+    playFromRef.current = playFrom
+  }, [playFrom])
+
+  const play = useCallback(() => playFrom(0), [playFrom])
 
   const stop = useCallback(() => {
     playRequest.current++
     schedulerRef.current?.stop()
+    takesRef.current?.transportStopped() // an in-time take can't finish without the loop
     engineRef.current?.stopPreview() // Stop means silence, previews included
     setPlaying(false)
   }, [])
@@ -117,7 +142,7 @@ export function App() {
     if (!import.meta.env.DEV) return
     void Promise.all([import('./samples/library'), import('./samples/import')]).then(([lib, imp]) =>
       Object.assign(window, {
-        __px: { projectStore, play, stop, engine: () => engineRef.current, samples: lib.sampleLibrary, importFiles: imp.importFiles },
+        __px: { projectStore, play, stop, engine: () => engineRef.current, takes: () => takesRef.current, samples: lib.sampleLibrary, importFiles: imp.importFiles },
       }),
     )
   }, [play, stop])
@@ -173,8 +198,8 @@ export function App() {
   }, [engine, noteOn, noteOff])
 
   const app = useMemo<AppState>(
-    () => ({ engine, midi, midiError, activeNotes, noteOn, noteOff, startAudio: start, playing, play, stop, position, preview }),
-    [engine, midi, midiError, activeNotes, noteOn, noteOff, start, playing, play, stop, position, preview],
+    () => ({ engine, midi, midiError, activeNotes, noteOn, noteOff, startAudio: start, playing, play, stop, position, preview, takes }),
+    [engine, midi, midiError, activeNotes, noteOn, noteOff, start, playing, play, stop, position, preview, takes],
   )
 
   return (
@@ -197,6 +222,7 @@ export function App() {
           )}
         </header>
         <WindowSystem />
+        <TakeDialogHost />
       </main>
     </AppContext>
   )
