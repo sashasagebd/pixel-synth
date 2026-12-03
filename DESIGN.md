@@ -194,7 +194,9 @@ The interface is a set of windows that the user arranges.
    - **Offline render:** the project plays into an offline audio context, faster than real time and silently, using the same instruments, samples, effects and mix as playback. If the mix peaks above full scale, it's turned down to fit, and the user is told.
    - **Live input isn't included** (nothing is stored to render). Once input can be recorded into the project (see FUTURE_IDEAS.md), the recording renders like any sample. Real-time recording of a performance is a separate future idea.
    - **MP3 encoder:** LAME (`@breezystack/lamejs`, LGPL-3.0), loaded only when exporting MP3, so it never affects page load. Every MP3 encoder is LAME-based; LGPL allows use in any project as long as the encoder stays a separate, replaceable file (it does) and its license is included.
-8. Polish, then a demo-ready deployment on Cloudflare Pages.
+8. Polish, then a demo-ready deployment on Cloudflare.
+   - ✅ **Deployed** 2026-12-02 at https://pixel-synth.sashasagebd.com, building from GitHub on every push to `main`. The `workers.dev` address is to be switched off (each address keeps its own saved projects and samples, so one address avoids confusion); per-branch preview addresses stay.
+   - **Polish (to do):** credits page with third-party licenses (LAME/LGPL for MP3 export, OFL fonts); project name and license decisions; page title and link-preview description; first-run hint; keyboard focus outlines; a final pass on the first visit with no saved data.
 
 ## Definition of done (v1)
 
