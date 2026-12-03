@@ -111,8 +111,11 @@ Short versions of decisions that constrain new work. Dates and reasons are in HI
 
 In this order, after comparing the app with FL Studio (2026-12-03): protect the work first, then speed up note entry, then quick sound wins, then the bigger editors, then the extras. Each gets its own interview before it's built; the questions listed are for that interview, not decided. Big or rarely used parts (piano roll, automation, MIDI files) load on demand.
 
-16. **Mix polish: limiter, EQ, stem export.** A master limiter in playback and export, so the mix doesn't clip. A 3-band EQ (LOW, MID, HIGH) per track. Stem export: one WAV per track, in a zip, from Export audio.
-   - *To decide:* limiter on by default (it slightly changes how existing projects sound)? EQ on the mixer strips or in the Sound window?
+16. **Mix polish: limiter, EQ, stem export.** Decided 2026-12-03:
+   - **Master limiter** with a **LIMIT** switch on the MASTER strip, on for every project (older ones too: it only touches peaks that would go over the top, so a mix that never clipped sounds the same). A light shows when it's working, like the CLIP lights. Used in playback and audio export.
+   - **Our own limiter** (a small AudioWorklet looking about 1 ms ahead, ceiling -0.3 dB), not the browser's compressor, which adds about 6 ms of delay to everything.
+   - **Per-track EQ** on every track (input too), before the fader and the sends: **LOW** (shelf, ~120 Hz), **MID** with **MID FREQ** (a band you can move, 200 Hz to 8 kHz), **HIGH** (shelf, ~8 kHz); +-12 dB, flat by default. Knobs in **both the Sound window and the Mixer strips** (the same values, like the sends); the mixer's minimum height grows.
+   - **Stem export:** a STEMS choice in Export audio gives a zip with one WAV per heard track (mute and solo apply), named by track. **Each stem includes its own delay and reverb** (from its sends), so the stems add up to the mix. Stems skip the master limiter (so they sum correctly elsewhere); if any would clip, all are turned down together, keeping the balance.
 17. **Piano roll.** A track window (tag PNO): full pitch range, zoom, snap (off, step, beat), draw, move, resize, box select, a velocity lane, slide marks. Edits the same pattern as the step grid; both can be open at once. Lets note recording turn snapping off.
    - *To decide:* drum kits too? How does the step grid show notes that aren't on a step?
 18. **Editing tools.** Notes: copy and paste, duplicate a selection, transpose (+-1, +-12), shift by a step, CLEAR a pattern. Patterns: optional names, shown on clips. Song: select several clips, copy and paste, Alt-drag to duplicate, insert or delete bars.
