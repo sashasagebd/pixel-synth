@@ -19,6 +19,7 @@ import {
   resizeWindow,
   retargetWindows,
   setWindowTrack,
+  showTrack,
   tidyUp,
   type Win,
 } from '../src/windows/store.ts'
@@ -316,4 +317,20 @@ test('switching and retargeting track windows', () => {
   const moved = retargetWindows(l, ['t3'], 't3')
   assert.equal(moved.windows.find((w) => w.id === 'a')!.trackId, 't3')
   assert.equal(retargetWindows(l, [], undefined).windows.some((w) => w.id === 'a'), false)
+})
+
+test('undo shows its track: the window used last switches, unless one already shows it', () => {
+  // The default layout's sequencer shows the first track (no trackId yet).
+  let l = openWindow(defaultLayout(), 'sequencer', { x: 0, y: 80 }, COLS, 'a', 't1')
+  l = openWindow(l, 'sequencer', { x: 0, y: 120 }, COLS, 'b', 't2')
+  const shows = (w: { trackId?: string }) => w.trackId ?? 't1'
+  assert.equal(showTrack(l, 'sequencer', 't2', shows, 'a'), l, 'already shown')
+  const s3 = showTrack(l, 'sequencer', 't3', shows, 'b')
+  assert.equal(s3.windows.find((w) => w.id === 'b')!.trackId, 't3')
+  assert.equal(s3.windows.find((w) => w.id === 'a')!.trackId, 't1')
+  // Without a known last-used window, the first open one switches.
+  const first = l.windows.find((w) => w.type === 'sequencer')!
+  assert.equal(showTrack(l, 'sequencer', 't3', shows).windows.find((w) => w.id === first.id)!.trackId, 't3')
+  // No open window of that type: nothing opens.
+  assert.equal(showTrack(l, 'sound', 't3', shows), l)
 })

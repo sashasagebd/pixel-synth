@@ -9,7 +9,7 @@
  */
 
 import { useSyncExternalStore } from 'react'
-import { History } from './history'
+import { History, type Entry, type Reveal } from './history'
 import type { Project, Track } from './project'
 import { parseProject } from './projectIO'
 
@@ -58,6 +58,25 @@ window.addEventListener('pointercancel', () => (holding = false), true)
 export type HistoryState = { undo: string | null; redo: string | null }
 let historyState: HistoryState = { undo: null, redo: null }
 
+/**
+ * After an undo or redo: where it happened, numbered so each one is acted on
+ * once. Windows bring themselves to that track, bar and pitch (WindowSystem,
+ * Sequencer), since which track a window shows isn't part of the project.
+ */
+export type RevealEvent = Reveal & { n: number }
+let lastReveal: RevealEvent | null = null
+const revealListeners = new Set<Listener>()
+
+function travel(e: Entry | undefined, to: Project | undefined): string | null {
+  if (!e || !to) return null
+  apply(to)
+  if (e.reveal) {
+    lastReveal = { ...e.reveal, n: (lastReveal?.n ?? 0) + 1 }
+    for (const l of revealListeners) l()
+  }
+  return e.label
+}
+
 function apply(next: Project) {
   project = next
   if (historyState.undo !== history.undoLabel || historyState.redo !== history.redoLabel) {
@@ -79,13 +98,16 @@ export const projectStore = {
   /** Undoes the last step; returns its name, or null if there was nothing to undo. */
   undo(): string | null {
     const e = history.undo()
-    if (e) apply(e.before)
-    return e?.label ?? null
+    return travel(e, e?.before)
   },
   redo(): string | null {
     const e = history.redo()
-    if (e) apply(e.after)
-    return e?.label ?? null
+    return travel(e, e?.after)
+  },
+  lastReveal: (): RevealEvent | null => lastReveal,
+  onReveal(l: Listener): () => void {
+    revealListeners.add(l)
+    return () => revealListeners.delete(l)
   },
   history: (): HistoryState => historyState,
   subscribe(l: Listener): () => void {
@@ -100,6 +122,11 @@ export const projectStore = {
 /** Subscribes a component to part of the project. Keep selectors cheap and stable. */
 export function useProject<T>(select: (p: Project) => T): T {
   return useSyncExternalStore(projectStore.subscribe, () => select(project))
+}
+
+/** The latest undo / redo location (see RevealEvent). */
+export function useReveal(): RevealEvent | null {
+  return useSyncExternalStore(projectStore.onReveal, projectStore.lastReveal)
 }
 
 /** What UNDO and REDO would do next (their names), for the header buttons. */

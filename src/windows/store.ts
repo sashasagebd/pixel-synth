@@ -75,6 +75,19 @@ export function setWindowTrack(l: Layout, id: string, trackId: string): Layout {
 }
 
 /**
+ * Undo / redo shows where it changed something (Milestone 14): if no open
+ * window of `type` shows `trackId`, one switches to it: `preferId` (the one
+ * used last) if it's open, otherwise the first. Parked windows don't count;
+ * no window is opened. `shows` gives the track a window displays.
+ */
+export function showTrack(l: Layout, type: WindowType, trackId: string, shows: (w: Win) => string | undefined, preferId?: string): Layout {
+  const open = l.windows.filter((w) => w.type === type && w.area !== 'parked')
+  if (open.length === 0 || open.some((w) => shows(w) === trackId)) return l
+  const win = open.find((w) => w.id === preferId) ?? open[0]
+  return setWindowTrack(l, win.id, trackId)
+}
+
+/**
  * Track windows whose track no longer exists switch to `fallback` (or close
  * if there is none). Returns the same layout if nothing changed.
  */

@@ -12,10 +12,15 @@
  * unchanged parts, so a step costs little more than what changed.
  */
 import { patternAt } from './pattern.ts'
-import { MAX_PATTERNS, patternLetter, type DrumRow, type Project, type Track } from './project.ts'
+import { BAR_TICKS, MAX_PATTERNS, patternLetter, type DrumRow, type NoteEvent, type Project, type Track } from './project.ts'
 import type { SynthParams } from './sound.ts'
 
-export type Change = { label: string; key: string }
+/**
+ * Where a change happened, so undo and redo can show it: the track window
+ * to bring to that track and, for notes, the bar and pitch to scroll to.
+ */
+export type Reveal = { trackId: string; window: 'sequencer' | 'sound'; bar?: number; pitch?: number }
+export type Change = { label: string; key: string; reveal?: Reveal }
 
 /** Deep equality for plain data; cheap when most of it is shared. */
 export function same(a: unknown, b: unknown): boolean {
@@ -50,6 +55,8 @@ const TRACK_FIELDS: Record<string, string> = {
   gain: 'INPUT LEVEL',
   drive: 'DRIVE',
 }
+/** Track fields edited in the Sound window (the rest live in the Tracks and Mixer windows). */
+const SOUND_FIELDS = new Set(['monitor', 'stereo', 'gain', 'drive', 'sends'])
 const SEND_NAMES: Record<string, string> = { delay: 'DELAY SEND', reverb: 'REVERB SEND' }
 const SYNTH_NAMES: Record<keyof SynthParams, string> = {
   engine: 'ENGINE',
@@ -124,8 +131,19 @@ function soundChange(a: SynthParams, b: SynthParams): string | null {
   return changed.length === 1 ? (SYNTH_NAMES[changed[0]] ?? 'SOUND') : 'PRESET'
 }
 
+/** A note added, removed or changed between two versions of a pattern. */
+function changedNote(a: NoteEvent[], b: NoteEvent[]): NoteEvent | undefined {
+  const before = new Map(a.map((n) => [n.id, n]))
+  const changed = b.find((n) => !same(before.get(n.id), n))
+  if (changed) return changed
+  const after = new Set(b.map((n) => n.id))
+  return a.find((n) => !after.has(n.id))
+}
+
+type TrackWhat = { what: string; window?: Reveal['window']; bar?: number; pitch?: number }
+
 /** Pattern edits (notes, lengths, DUPLICATE), ignoring a plain switch of the current pattern. */
-function patternChange(a: Track, b: Track): string | null {
+function patternChange(a: Track, b: Track): TrackWhat | null {
   const switched = a.pattern !== b.pattern
   for (let i = 0; i < MAX_PATTERNS; i++) {
     const pa = patternAt(a, i)
@@ -134,23 +152,26 @@ function patternChange(a: Track, b: Track): string | null {
     // Switching to a letter never used gives it the length of the pattern you came from;
     // an empty pattern's length only matters once it's edited.
     if (switched && pa.notes.length === 0 && pb.notes.length === 0) continue
-    if (switched && i === b.pattern && pa.notes.length === 0) return 'DUPLICATE'
-    return same(pa.notes, pb.notes) ? `LENGTH ${patternLetter(i)}` : `NOTES ${patternLetter(i)}`
+    const window = 'sequencer'
+    if (switched && i === b.pattern && pa.notes.length === 0) return { what: 'DUPLICATE', window, bar: 0 }
+    if (same(pa.notes, pb.notes)) return { what: `LENGTH ${patternLetter(i)}`, window }
+    const note = changedNote(pa.notes, pb.notes)
+    return { what: `NOTES ${patternLetter(i)}`, window, bar: note && Math.floor(note.startTick / BAR_TICKS), pitch: note?.pitch }
   }
   return null
 }
 
 /** What changed on one track, or null for nothing (or only a pattern switch). */
-function trackChange(a: Track, b: Track): string | null {
+function trackChange(a: Track, b: Track): TrackWhat | null {
   if (a.kind === 'drum' && b.kind === 'drum') {
     const rows = rowChange(a.rows, b.rows)
-    if (rows) return rows
+    if (rows) return { what: rows, window: 'sequencer' }
   }
   const pattern = patternChange(a, b)
   if (pattern) return pattern
   if (a.kind === 'synth' && b.kind === 'synth') {
     const sound = soundChange(a.synth, b.synth)
-    if (sound) return sound
+    if (sound) return { what: sound, window: 'sound' }
   }
   const ra = a as unknown as Record<string, unknown>
   const rb = b as unknown as Record<string, unknown>
@@ -159,9 +180,10 @@ function trackChange(a: Track, b: Track): string | null {
     if (PATTERN_FIELDS.has(k) || k === 'synth' || k === 'rows' || k === 'otherSound' || same(ra[k], rb[k])) continue
     if (k === 'sends') {
       const s = Object.keys(b.sends).find((s) => a.sends[s as keyof typeof a.sends] !== b.sends[s as keyof typeof b.sends])
-      return SEND_NAMES[s ?? ''] ?? 'SENDS'
+      return { what: SEND_NAMES[s ?? ''] ?? 'SENDS', window: 'sound' }
     }
-    return TRACK_FIELDS[k] ?? 'EDIT'
+    if (k === 'resolution') return { what: TRACK_FIELDS[k], window: 'sequencer' }
+    return { what: TRACK_FIELDS[k] ?? 'EDIT', window: SOUND_FIELDS.has(k) ? 'sound' : undefined }
   }
   return null
 }
@@ -190,8 +212,10 @@ export function describeChange(a: Project, b: Project): Change | null {
   for (const tb of b.tracks) {
     const ta = a.tracks.find((t) => t.id === tb.id)!
     if (ta === tb) continue
-    const what = trackChange(ta, tb)
-    if (what) return { label: `${what} (${tb.name.toUpperCase()})`, key: `${tb.id}:${what}` }
+    const t = trackChange(ta, tb)
+    if (!t) continue
+    const reveal = t.window && { trackId: tb.id, window: t.window, bar: t.bar, pitch: t.pitch }
+    return { label: `${t.what} (${tb.name.toUpperCase()})`, key: `${tb.id}:${t.what}`, ...(reveal ? { reveal } : {}) }
   }
   const clips = clipChange(a.song, b.song)
   if (clips) return { label: clips, key: `song:${clips}` }
@@ -211,7 +235,7 @@ export function describeChange(a: Project, b: Project): Change | null {
   return null
 }
 
-export type Entry = { before: Project; after: Project; label: string; key: string; gesture: number; time: number }
+export type Entry = Change & { before: Project; after: Project; gesture: number; time: number }
 
 /** Changes this close together (and to the same thing) merge, e.g. holding an arrow key on a knob. */
 export const MERGE_MS = 1000

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useApp } from '../app/context'
 import { useTake } from '../app/useTake'
 import { projectStore, useHistory } from '../state/projectStore'
-import { isTextField } from './textField'
+import { typesText } from './textField'
 
 const MESSAGE_MS = 2500
 
@@ -30,7 +30,7 @@ export function UndoButtons() {
 
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
-      if (!(e.ctrlKey || e.metaKey) || e.altKey || isTextField(e.target)) return
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || typesText(e.target)) return
       const key = e.key.toLowerCase()
       if (key === 'z') runRef.current(e.shiftKey ? 'redo' : 'undo')
       else if (key === 'y' && !e.shiftKey) runRef.current('redo')

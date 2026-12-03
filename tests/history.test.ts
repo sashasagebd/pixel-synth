@@ -165,3 +165,17 @@ test('NEW and IMPORT are named steps; history keeps the last 100 steps', () => {
   while (long.undo()) n++
   assert.equal(n, HISTORY_LIMIT)
 })
+
+test('changes say where they happened, so undo can show it', () => {
+  const p0 = createEmptyProject()
+  const id = p0.tracks[0].id
+  const p1 = mapTrack(p0, 0, (t) => setLengthBars(t, 4))
+  const p2 = mapTrack(p1, 0, (t) => addNote(t, 75, BAR_TICKS * 2 + S, S))
+  assert.deepEqual(describeChange(p1, p2)!.reveal, { trackId: id, window: 'sequencer', bar: 2, pitch: 75 })
+  assert.deepEqual(describeChange(p2, p1)!.reveal, { trackId: id, window: 'sequencer', bar: 2, pitch: 75 }, 'removing a note too')
+  assert.deepEqual(describeChange(p0, setCutoff(p0, 300))!.reveal, { trackId: id, window: 'sound', bar: undefined, pitch: undefined })
+  assert.equal(describeChange(p0, mapTrack(p0, 0, (t) => ({ ...t, volume: 0.2 })))!.reveal, undefined, 'mixer and tracks list show every track')
+  const h = new History()
+  h.record(p1, p2, 1, false, 0)
+  assert.equal(h.undo()!.reveal?.bar, 2)
+})

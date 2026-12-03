@@ -31,6 +31,7 @@ import {
   resizePanel,
   resizeWindow,
   retargetWindows,
+  showTrack,
   setWindowTrack,
   tidyUp,
   type Win,
@@ -169,6 +170,31 @@ export function WindowSystem() {
     const ro = new ResizeObserver(() => !dragging.current && fit())
     ro.observe(ws)
     return () => ro.disconnect()
+    // Mount-only: reads current state through refs.
+  }, [])
+
+  // Undo / redo: a track window used last switches to the track that changed
+  // (if none shows it already); the window itself then shows the bar and pitch.
+  const lastUsed = useRef(new Map<WindowType, string>())
+  useEffect(() => {
+    const used = (e: PointerEvent) => {
+      const id = (e.target as Element | null)?.closest?.('[data-win]')?.getAttribute('data-win')
+      const w = id && layoutRef.current.windows.find((x) => x.id === id)
+      if (w) lastUsed.current.set(w.type, w.id)
+    }
+    window.addEventListener('pointerdown', used, true)
+    const off = projectStore.onReveal(() => {
+      const r = projectStore.lastReveal()
+      if (!r) return
+      const tracks = projectStore.get().tracks
+      const shows = (w: Win) => (tracks.find((t) => t.id === w.trackId) ?? tracks[0])?.id
+      const next = showTrack(layoutRef.current, r.window, r.trackId, shows, lastUsed.current.get(r.window))
+      if (next !== layoutRef.current) commit(next)
+    })
+    return () => {
+      window.removeEventListener('pointerdown', used, true)
+      off()
+    }
     // Mount-only: reads current state through refs.
   }, [])
 

@@ -15,7 +15,7 @@ import { addNote, cycleVelocity, duplicatePattern, nextEmptyPattern, noteCoverin
 import { monoHidden } from '../audio/mono'
 import { BAR_TICKS, DRUM_VOICE_INFO, DRUM_VOICES, type DrumRow, type DrumSource, type DrumTrack, MAX_BARS, MAX_PATTERNS, patternLetter, type StepResolution, TICKS_PER_STEP, trackLengthTicks } from '../state/project'
 import { clipAt } from '../state/song'
-import { projectStore, useProject } from '../state/projectStore'
+import { projectStore, useProject, useReveal } from '../state/projectStore'
 import { addRow, canAddRow, moveRow, removeRow, renameRow, setRowSampleOptions, setRowSource, setRowVolume, toggleRowMute } from '../state/tracks'
 import { type ParamSpec } from '../state/sound'
 import { sampleLibrary, useSamples } from '../samples/library'
@@ -63,6 +63,19 @@ export function Sequencer({ trackId }: { trackId: string }) {
   const stepTicks = track ? TICKS_PER_STEP[track.resolution] : 0
   const steps = track ? stepsPerBar(track.resolution) : 0
   const viewBar = track ? Math.min(bar, track.lengthBars - 1) : 0
+
+  // After an undo or redo on this track, show the bar and octave it changed, once
+  // per undo (adjusted while rendering, as React suggests for state that follows a prop).
+  const reveal = useReveal()
+  const [seenReveal, setSeenReveal] = useState(reveal?.n ?? 0)
+  if (reveal && reveal.n > seenReveal && reveal.trackId === trackId) {
+    setSeenReveal(reveal.n)
+    if (reveal.bar !== undefined) setBar(reveal.bar)
+    const p = reveal.pitch
+    if (p !== undefined && track?.kind === 'synth' && (p < base || p >= base + 12)) {
+      setBase(Math.max(MIN_OCTAVE_BASE, Math.min(MAX_OCTAVE_BASE, p - (p % 12))))
+    }
+  }
 
   // Playhead and "now playing" bar tab, moved per frame without re-rendering.
   useEffect(() => {
