@@ -28,6 +28,8 @@ import {
   TICKS_PER_STEP,
   type Track,
   DEFAULT_VOLUME,
+  MAX_PATTERNS,
+  type Pattern,
 } from './project.ts'
 import { FX_PARAMS, sanitize, sanitizeSynth, SEND_PARAMS } from './sound.ts'
 
@@ -47,6 +49,22 @@ function parseNote(raw: unknown): NoteEvent | null {
     velocity: clamp(n.velocity, 0, 1),
     ...(n.slide === true ? { slide: true as const } : {}),
   }
+}
+
+/** The current pattern's index and the other stored patterns (older projects have neither: one pattern, A). */
+function parsePatterns(rawIndex: unknown, raw: unknown): { pattern: number; patterns: (Pattern | null)[] } {
+  const pattern = isNum(rawIndex) ? clamp(Math.round(rawIndex), 0, MAX_PATTERNS - 1) : 0
+  const list = Array.isArray(raw) ? raw.slice(0, MAX_PATTERNS) : []
+  const patterns = list.map((p, i): Pattern | null => {
+    const x = p as Partial<Pattern> | null
+    if (i === pattern || !x || typeof x !== 'object') return null // the current one lives in notes/lengthBars
+    return {
+      notes: Array.isArray(x.notes) ? x.notes.map(parseNote).filter((n): n is NoteEvent => n !== null) : [],
+      lengthBars: isNum(x.lengthBars) ? clamp(Math.round(x.lengthBars), 1, MAX_BARS) : 1,
+    }
+  })
+  while (patterns.length > 0 && patterns[patterns.length - 1] === null) patterns.pop()
+  return { pattern, patterns }
 }
 
 function parseSource(raw: unknown): DrumSource | null {
@@ -101,6 +119,7 @@ function parseTrack(raw: unknown, index: number): Track | null {
     resolution: (t.resolution && t.resolution in TICKS_PER_STEP ? t.resolution : '16n') as StepResolution,
     lengthBars: isNum(t.lengthBars) ? clamp(Math.round(t.lengthBars), 1, MAX_BARS) : 1,
     notes: Array.isArray(t.notes) ? t.notes.map(parseNote).filter((n): n is NoteEvent => n !== null) : [],
+    ...parsePatterns(t.pattern, t.patterns),
     sends: sanitize(SEND_PARAMS, t.sends),
   }
   if (t.kind === 'synth') {
@@ -114,6 +133,8 @@ function parseTrack(raw: unknown, index: number): Track | null {
     return {
       ...base,
       notes: [],
+      pattern: 0,
+      patterns: [],
       kind: 'input',
       monitor: i.monitor === true,
       stereo: i.stereo === true,

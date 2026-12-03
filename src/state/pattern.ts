@@ -3,7 +3,7 @@
  * Each returns a new track. Notes are tick-based; a "step" is just a tick range.
  */
 
-import { BAR_TICKS, MAX_BARS, type NoteEvent, type StepResolution, TICKS_PER_STEP, type Track } from './project.ts'
+import { BAR_TICKS, MAX_BARS, MAX_PATTERNS, type NoteEvent, type Pattern, type StepResolution, TICKS_PER_STEP, type Track } from './project.ts'
 
 export const VELOCITY = { soft: 0.45, normal: 0.75, accent: 1 } as const
 const LEVELS = [VELOCITY.soft, VELOCITY.normal, VELOCITY.accent]
@@ -97,4 +97,57 @@ export function toggleSlide(track: Track, id: string): Track {
       return { ...n, slide: true }
     }),
   }
+}
+
+// --- Patterns (Milestone 13): a track's current pattern is its notes and
+// lengthBars; the others are stored by letter in `patterns`. ---
+
+/** Any pattern's contents, the current one included. Letters never used are empty. */
+export function patternAt(track: Track, i: number): Pattern {
+  if (i === track.pattern) return { notes: track.notes, lengthBars: track.lengthBars }
+  return track.patterns[i] ?? { notes: [], lengthBars: 1 }
+}
+
+export const patternHasNotes = (track: Track, i: number) => patternAt(track, i).notes.length > 0
+
+/** Does the track have notes in any pattern? */
+export const trackHasNotes = (track: Track) => track.notes.length > 0 || track.patterns.some((p) => p !== null && p.notes.length > 0)
+
+/** Stores the current pattern back in its slot, without the trailing empty slots. */
+function stashCurrent(track: Track): (Pattern | null)[] {
+  const patterns = [...track.patterns]
+  while (patterns.length <= track.pattern) patterns.push(null)
+  patterns[track.pattern] = { notes: track.notes, lengthBars: track.lengthBars }
+  return patterns
+}
+
+/**
+ * Makes pattern `i` the current one (what the sequencer shows and LOOP plays).
+ * A letter never used starts empty, as long as the pattern you came from.
+ */
+export function selectPattern(track: Track, i: number): Track {
+  if (i === track.pattern || i < 0 || i >= MAX_PATTERNS) return track
+  const patterns = stashCurrent(track)
+  const next = patterns[i] ?? { notes: [], lengthBars: track.lengthBars }
+  if (i < patterns.length) patterns[i] = null // (never assign past the end: that leaves holes)
+  while (patterns.length > 0 && patterns[patterns.length - 1] === null) patterns.pop()
+  return { ...track, pattern: i, patterns, notes: next.notes, lengthBars: next.lengthBars }
+}
+
+/** The first empty letter after the current one (wrapping), or -1 if all 16 have notes. */
+export function nextEmptyPattern(track: Track): number {
+  for (let k = 1; k < MAX_PATTERNS; k++) {
+    const i = (track.pattern + k) % MAX_PATTERNS
+    if (!patternHasNotes(track, i)) return i
+  }
+  return -1
+}
+
+/** DUPLICATE: copies the current pattern into the next empty letter and makes that current. */
+export function duplicatePattern(track: Track): Track {
+  const to = nextEmptyPattern(track)
+  if (to < 0) return track
+  const copy = track.notes.map((n) => ({ ...n, id: noteId() }))
+  const moved = selectPattern(track, to)
+  return { ...moved, notes: copy, lengthBars: track.lengthBars }
 }

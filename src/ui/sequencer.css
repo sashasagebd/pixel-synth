@@ -122,6 +122,17 @@
 .seq-cell.muted {
   opacity: 0.4;
 }
+/* Pattern letters: a mark under letters that hold notes, in the track's color. */
+.seq-pat {
+  min-width: 2ch;
+}
+.seq-pat.used {
+  box-shadow: inset 0 -3px 0 var(--seq-color);
+}
+.seq-pat.used[aria-pressed='true'] {
+  box-shadow: inset 0 -3px 0 var(--px-bg);
+}
+
 /* Slide (mono): a three-pixel staircase rising to the right, in the corner of the note. */
 .seq-cell {
   position: relative;

@@ -4,6 +4,7 @@
  */
 
 import { createEmptyProject, type Project } from '../state/project'
+import { trackHasNotes } from '../state/pattern'
 import { parseProject } from '../state/projectIO'
 import { projectStore } from '../state/projectStore'
 import { ImportError, sampleLibrary } from '../samples/library'
@@ -118,5 +119,5 @@ export function newProject() {
 /** Whether replacing the current project would lose anything worth asking about. */
 export function hasWork(p: Project = projectStore.get()): boolean {
   const empty = createEmptyProject()
-  return p.tracks.some((t) => t.notes.length > 0) || p.tracks.length !== empty.tracks.length || p.name !== empty.name
+  return p.tracks.some(trackHasNotes) || p.tracks.length !== empty.tracks.length || p.name !== empty.name
 }

@@ -13,6 +13,7 @@ export const BEATS_PER_BAR = 4 // 4/4 only for now
 export const BAR_TICKS = PPQ * BEATS_PER_BAR
 export const MAX_TRACKS = 16
 export const MAX_BARS = 4
+export const MAX_PATTERNS = 16 // A..P
 export const TRACK_COLORS = 8 // palette-matched colors, see theme/themes.ts
 export const MAX_DRUM_ROWS = 16
 export const PROJECT_VERSION = 1
@@ -25,6 +26,11 @@ export const TICKS_PER_STEP: Record<StepResolution, number> = {
   '8t': PPQ / 3,
   '16t': PPQ / 6,
 }
+
+/** A stored pattern (Milestone 13): its own notes and length. */
+export type Pattern = { notes: NoteEvent[]; lengthBars: number }
+
+export const patternLetter = (i: number) => String.fromCharCode(65 + i)
 
 export type NoteEvent = {
   id: string
@@ -45,8 +51,13 @@ type TrackBase = {
   volume: number // 0..1
   pan: number // -1 (left) .. 1 (right); 0 = centre
   resolution: StepResolution
+  /** The current pattern (the one the sequencer shows and LOOP plays): its length and notes. */
   lengthBars: number // 1..MAX_BARS; the track loops at this length
   notes: NoteEvent[]
+  /** Which pattern is current: 0..MAX_PATTERNS-1, shown as A..P (Milestone 13). */
+  pattern: number
+  /** The other patterns, by letter. The current one's slot is null (its contents are `notes` and `lengthBars`). */
+  patterns: (Pattern | null)[]
   /** How much of this track goes to the shared delay and reverb. */
   sends: Sends
 }
@@ -166,7 +177,7 @@ export function drumRow(voice: DrumVoice, note = DRUM_VOICE_INFO[voice].note, na
 }
 
 export function createTrack(kind: Track['kind'], name: string, color: number, id = newTrackId()): Track {
-  const base = { id, name, color, muted: false, solo: false, volume: DEFAULT_VOLUME, pan: 0, resolution: '16n' as const, lengthBars: 1, notes: [], sends: defaultSends() }
+  const base = { id, name, color, muted: false, solo: false, volume: DEFAULT_VOLUME, pan: 0, resolution: '16n' as const, lengthBars: 1, notes: [], pattern: 0, patterns: [], sends: defaultSends() }
   if (kind === 'synth') return { ...base, kind, synth: defaultSynth() }
   if (kind === 'input') return { ...base, kind, monitor: false, stereo: false, gain: 1, drive: 0 }
   return { ...base, kind, rows: DEFAULT_KIT.map((v) => drumRow(v)) }

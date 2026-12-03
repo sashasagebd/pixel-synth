@@ -11,9 +11,9 @@
 
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { useApp } from '../app/context'
-import { addNote, cycleVelocity, noteCovering, noteStartingIn, pitchRange, removeNote, resizeNote, setLengthBars, setResolution, stepsPerBar, toggleSlide, VELOCITY } from '../state/pattern'
+import { addNote, cycleVelocity, duplicatePattern, nextEmptyPattern, noteCovering, noteStartingIn, patternHasNotes, pitchRange, removeNote, resizeNote, selectPattern, setLengthBars, setResolution, stepsPerBar, toggleSlide, VELOCITY } from '../state/pattern'
 import { monoHidden } from '../audio/mono'
-import { BAR_TICKS, DRUM_VOICE_INFO, DRUM_VOICES, type DrumRow, type DrumSource, type DrumTrack, MAX_BARS, type StepResolution, TICKS_PER_STEP, trackLengthTicks } from '../state/project'
+import { BAR_TICKS, DRUM_VOICE_INFO, DRUM_VOICES, type DrumRow, type DrumSource, type DrumTrack, MAX_BARS, MAX_PATTERNS, patternLetter, type StepResolution, TICKS_PER_STEP, trackLengthTicks } from '../state/project'
 import { projectStore, useProject } from '../state/projectStore'
 import { addRow, canAddRow, moveRow, removeRow, renameRow, setRowSampleOptions, setRowSource, setRowVolume, toggleRowMute } from '../state/tracks'
 import { type ParamSpec } from '../state/sound'
@@ -171,6 +171,28 @@ export function Sequencer({ trackId }: { trackId: string }) {
   return (
     <div className="seq" style={{ ['--seq-color' as string]: `var(--px-track-${track.color})` }}>
       <div className="seq-toolbar">
+        <span className="seq-group seq-patterns" role="group" aria-label="Pattern">
+          PAT
+          {Array.from({ length: MAX_PATTERNS }, (_, i) => (
+            <button
+              key={i}
+              className={`seq-btn seq-pat${patternHasNotes(track, i) ? ' used' : ''}`}
+              aria-pressed={track.pattern === i}
+              title={`Pattern ${patternLetter(i)}${patternHasNotes(track, i) ? '' : ' (empty)'}`}
+              onClick={() => update((t) => selectPattern(t, i))}
+            >
+              {patternLetter(i)}
+            </button>
+          ))}
+          <button
+            className="seq-btn"
+            disabled={nextEmptyPattern(track) < 0}
+            title={nextEmptyPattern(track) < 0 ? 'All 16 patterns are in use' : `Duplicate: copy this pattern to ${patternLetter(nextEmptyPattern(track))} and edit the copy`}
+            onClick={() => update(duplicatePattern)}
+          >
+            DUP
+          </button>
+        </span>
         <span className="seq-group" role="group" aria-label="Step resolution">
           {RESOLUTIONS.map((r) => (
             <button

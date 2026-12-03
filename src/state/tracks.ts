@@ -19,6 +19,7 @@ import {
   TICKS_PER_STEP,
   TRACK_COLORS,
   type Track,
+  type NoteEvent,
 } from './project.ts'
 import { addNote, VELOCITY } from './pattern.ts'
 
@@ -154,7 +155,14 @@ export function removeRow(p: Project, trackId: string, rowId: string): Project {
   return mapKit(p, trackId, (kit) => {
     const row = kit.rows.find((r) => r.id === rowId)
     if (!row || kit.rows.length <= 1) return kit
-    return { ...kit, rows: kit.rows.filter((r) => r !== row), notes: kit.notes.filter((n) => n.pitch !== row.note) }
+    // The row's notes go from every pattern, not just the current one.
+    const drop = (notes: NoteEvent[]) => notes.filter((n) => n.pitch !== row.note)
+    return {
+      ...kit,
+      rows: kit.rows.filter((r) => r !== row),
+      notes: drop(kit.notes),
+      patterns: kit.patterns.map((p) => (p ? { ...p, notes: drop(p.notes) } : p)),
+    }
   })
 }
 
