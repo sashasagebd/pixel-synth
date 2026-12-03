@@ -167,10 +167,17 @@ export class Scheduler {
 
     const to = Math.floor(this.clock.tickAt(now + LOOKAHEAD_S))
     if (to <= this.nextTick) return
-    for (const due of notesInRange(project, this.nextTick, to)) {
-      const { time, duration } = noteTiming(this.clock, due, project.swing)
-      this.play(due.track, due.note, time, duration, due.note.glideIn === true)
-    }
+    const due = notesInRange(project, this.nextTick, to)
+    // Move on first: if booking a note fails, the loop must not re-book the
+    // same moment every pump (that sounds like one note stuck on repeat).
     this.nextTick = to
+    for (const d of due) {
+      try {
+        const { time, duration } = noteTiming(this.clock, d, project.swing)
+        this.play(d.track, d.note, time, duration, d.note.glideIn === true)
+      } catch (err) {
+        console.error('Could not play a note', d, err)
+      }
+    }
   }
 }
