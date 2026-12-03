@@ -173,7 +173,7 @@ The interface is a set of windows that the user arranges.
    - Deleting a sample that rows use asks for confirmation; those rows then show the sound as missing until another is picked.
    - The app asks the browser to keep its storage persistent, so samples aren't cleared to free space.
    - *Done when:* a user can import a few samples (file picker and drag and drop), build a kit from them with tune, trim and reverse, reload, and everything is still there.
-6. Audio input routed through the effects chain. *Built 2026-12-02, awaiting hands-on testing.* Decided 2026-12-02:
+6. ✅ Audio input routed through the effects chain. Tested hands-on 2026-12-02 with a laptop mic and speakers (works; quality limited by the laptop mic; hearing yourself on speakers is masked by your direct voice, headphones recommended). Decided 2026-12-02:
    - **Input track:** a third track kind (at most one), listed in the Tracks window with volume, mute, solo, meter and effect sends like any track. It has no sequencer and can't be the keyboard track.
    - **Its Sound window:** input device picker (saved per browser, not in the project, since devices differ between computers), input level, drive, mono/stereo (mono by default: a guitar on input 1 often arrives on the left channel only), and **MONITOR**.
    - **Monitoring is off by default** with a clear switch and a hint. The meter shows the input level either way, so you can see it working. Avoids howling and the doubled sound when an interface already monitors directly.
