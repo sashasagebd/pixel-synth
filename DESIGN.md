@@ -1,6 +1,6 @@
 # Music Tool — Design (working title)
 
-Status: draft from initial interview. Open questions are listed at the end.
+Status (2026-12-03): v1 is done and live; milestones 9 to 13 came after v1 (see Milestones). Open questions are listed at the end.
 
 ## Summary
 
@@ -68,7 +68,7 @@ A browser-based music tool that sits between a live performance instrument and a
 
 - **Stack:** React, Vite, TypeScript.
 - **Audio:** Web Audio API, with an AudioWorklet for audio processing off the main thread. Musical scheduling uses our own look-ahead scheduler (Tone.js was measured and rejected for size; see Milestone 3).
-- **MIDI:** Web MIDI API. Requires a secure context (HTTPS), which Cloudflare Pages provides.
+- **MIDI:** Web MIDI API. Requires a secure context (HTTPS), which the Cloudflare hosting provides.
 - **Audio input:** Browser media-device APIs, routed into the Web Audio graph.
 - **State:** Project state kept in one model that both the UI and the audio engine read from. The audio engine is the source of truth for playback timing.
 - **Persistence:** IndexedDB for imported samples. The current project autosaves to localStorage (added 2026-12-02 as a stopgap before export exists; kept afterwards so a reload never loses work). Export files remain the way to save copies and share. UI preferences (window layout, palette, font) are kept in localStorage separately; they are not part of the project file.
@@ -244,7 +244,7 @@ In this order; each gets its own interview before it's built. Everything else st
    - **Presets** for FM (electric piano, bell, FM bass, pluck, metallic hit and similar).
    - Older projects keep playing the subtractive engine (the default), so no format version bump is needed: new fields get defaults when loaded.
    - Details settled while building (2026-12-03): **each engine keeps its whole sound** (filter and envelopes included): a synth track stores the other engine's last sound, and switching swaps them, so switching back restores everything (an FM preset can't change the SUB sound). The first switch to FM starts from **FM Init** (open filter). RATIO 0.5 to 16 in steps of 0.5, FINE +-0.5, AMOUNT 0 to 10 (the modulation index; the depth follows the modulator's frequency, so brightness is even across the keyboard and through glides). FM presets: FM Init, E.Piano, Bell, FM Bass (mono), FM Pluck, Metal Hit. In FM the wave buttons (labelled MOD) set the modulator's wave; the carrier is a sine. **Mono fix (2026-12-03):** a legato glide (keys pressed together or overlapping, or a slide during a slow attack) used to freeze the envelopes where they were, so such notes came out silent or very quiet; now a glide only undoes the release booked for the previous note and the attack and decay carry on. The synth's tone source is pluggable, so filter, envelopes, voices, mono and glide are one shared code path; the subtractive engine renders identically to before (checked against a render made before the change).
-13. Song timeline. *Planned.* Decided 2026-12-03 (built in two steps, 13a then 13b):
+13. Song timeline. *13a tested hands-on 2026-12-03; 13b built 2026-12-03, awaiting hands-on testing.* Decided 2026-12-03 (built in two steps, 13a then 13b):
    - ✅ **13a, patterns** (tested hands-on 2026-12-03): each synth and drum track gets up to **16 patterns (A to P)**. A pattern holds its own **notes and length** (1 to 4 bars); step resolution and the sound stay per track. The sequencer gets a pattern picker and **DUPLICATE** (copies the current pattern into the next empty letter, the usual way to make B from A). The pattern shown in the sequencer is the one LOOP mode plays. Existing projects: their one pattern becomes pattern A. Settled while building: a track's `notes` and `lengthBars` stay the *current* pattern (so everything that plays or edits notes is unchanged) and the other letters are stored in `patterns`; older files simply have no other patterns, so **no format version bump** was needed. A letter never used starts empty, as long as the pattern you came from. Switching patterns while playing takes effect immediately. Removing a kit row removes its notes from every pattern.
    - **13b, the Song window and SONG mode** (*built 2026-12-03, awaiting hands-on testing*): a global **Song** window with a bar ruler and a lane per track (the input track has none). **Pattern clips** are placed on a lane at whole bars; a clip starts as one pass of its pattern, and dragging its right edge makes it **repeat** (marks show each pass) or cuts it short. Clips in a lane don't overlap.
    - **LOOP / SONG switch** next to PLAY. LOOP is today's behavior (each track loops its current pattern). SONG plays the arrangement from a **start marker** (set on the ruler) to the end of the last clip, then **stops**.

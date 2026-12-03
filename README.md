@@ -20,17 +20,20 @@ Space plays and stops. In dev builds only, the computer keyboard plays notes: `A
 
 ```
 src/
-  audio/            engine (AudioContext, master bus), per-track instruments and channels,
-                    synth voices, synthesized drums, shared delay/reverb, look-ahead scheduler,
-                    offline render, recording takes of the live input
+  audio/            engine (AudioContext, master bus), per-track instruments and channels
+                    (with pan), synth voices (subtractive and FM; mono and glide), synthesized
+                    drums, shared delay/reverb, look-ahead scheduler (LOOP and SONG), offline
+                    render, recording takes of the live input
     worklets/       AudioWorklet processors (audio thread)
-  state/            project model (ticks, PPQ 96), pattern and track editing, sound
-                    parameters, validation, project store (autosaved)
+  state/            project model (ticks, PPQ 96), patterns (A-P) and track editing, song
+                    clips, sound parameters (SUB and FM engines), mixer maths, validation,
+                    project store (autosaved)
   app/              app-wide React context (engine, MIDI, notes)
   windows/          window system: grid logic (layout.ts, store.ts), dock + workspace, window contents
   theme/            palettes and fonts; applies and saves the user's choice
-  ui/               React components (keyboard, meters, knobs, MIDI status, transport,
-                    sequencer, tracks list, sound, effects and samples panels)
+  ui/               React components and window bodies (keyboard, meters, knobs, faders,
+                    dialogs, MIDI status, transport, sequencer, tracks list, sound, effects,
+                    samples, mixer, song, take recording, about)
   midi/             Web MIDI input: device handling, message parsing
   samples/          sample library: IndexedDB storage, import and validation
   io/               project files (zip reader/writer, export/import), WAV and MP3 encoding
@@ -52,4 +55,4 @@ Cloudflare Workers (static assets), connected to the GitHub repo: every push to 
 - Headers (caching, permissions): `public/_headers`, which Workers static assets honours like Pages does
 - Deployment settings: `wrangler.jsonc` (applied on every deploy). It turns off the `workers.dev` address and branch previews; dashboard toggles alone get reset by the next deploy.
 
-HTTPS (which Pages provides) is required for Web MIDI and microphone access.
+HTTPS (which the Cloudflare hosting provides) is required for Web MIDI and microphone access.
