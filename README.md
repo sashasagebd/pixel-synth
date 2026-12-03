@@ -40,11 +40,11 @@ tests/              unit tests
 
 ## Deploy
 
-Cloudflare Pages, connected to the GitHub repo: every push to `main` deploys; other branches get preview URLs.
+Cloudflare Workers (static assets), connected to the GitHub repo: every push to `main` deploys; other branches get preview URLs.
 
-- Build command: `npm run build`
-- Output directory: `dist`
+- Live at https://pixel-synth.sashasagebd.com (test address: https://pixel-synth.sashasagebd.workers.dev)
+- Build command: `npm run build`; output directory: `dist`
 - Node version: from `.node-version` (24)
-- Headers (caching, permissions): `public/_headers`
+- Headers (caching, permissions): `public/_headers`, which Workers static assets honours like Pages does
 
 HTTPS (which Pages provides) is required for Web MIDI and microphone access.

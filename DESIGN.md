@@ -72,7 +72,7 @@ A browser-based music tool that sits between a live performance instrument and a
 - **Audio input:** Browser media-device APIs, routed into the Web Audio graph.
 - **State:** Project state kept in one model that both the UI and the audio engine read from. The audio engine is the source of truth for playback timing.
 - **Persistence:** IndexedDB for imported samples. The current project autosaves to localStorage (added 2026-12-02 as a stopgap before export exists; kept afterwards so a reload never loses work). Export files remain the way to save copies and share. UI preferences (window layout, palette, font) are kept in localStorage separately; they are not part of the project file.
-- **Hosting:** Cloudflare Pages, built from the GitHub repo on every push to `main`, at **pixel-synth.sashasagebd.com** (decided 2026-12-02; a subdomain keeps the main domain free). Settings in README, Deploy.
+- **Hosting:** Cloudflare (Workers with static assets; set up through the dashboard, which now defaults to Workers rather than Pages), built from the GitHub repo on every push to `main`, at **pixel-synth.sashasagebd.com** (decided 2026-12-02; a subdomain keeps the main domain free). Settings in README, Deploy.
 
 ## Browser support
 
