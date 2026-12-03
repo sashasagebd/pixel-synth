@@ -208,7 +208,7 @@ The interface is a set of windows that the user arranges.
      - **ABOUT window** (global, in the dock like Settings, loaded on demand): name, version, and credits with license texts: LAME (LGPL-3.0, with where to get its source, as the LGPL requires), the 8 fonts (SIL Open Font License, each with its copyright line), and the palettes' authors. No link to the app's own source while it's unlicensed.
      - **Link preview:** page title, a one-line description, and a pixel-art preview image (a screenshot of the app).
      - **First visit stays as is** (one empty synth track), with no demo project or first-run hint: returning visitors whose browser lost its data shouldn't land in a crowded demo. A pull-out tutorial is in FUTURE_IDEAS.md.
-9. Record live input into a sample (after v1). *Built 2026-12-03, awaiting hands-on testing.* Decided 2026-12-03:
+9. ✅ Record live input into a sample (after v1). Tested hands-on 2026-12-03 (takes line up with the beat; no NUDGE setting needed so far). Decided 2026-12-03:
    - **REC in the input track's Sound window,** next to MONITOR and the input meter, with a FREE / IN TIME switch and, for in time, a length of 1, 2 or 4 bars.
    - **What's recorded:** the input after level, mono/stereo and drive (what the input meter shows), without delay or reverb. Drive can't be added later (sample rows have no drive); delay and reverb come from the new track's own sends, so they aren't doubled and stay adjustable. Recorded whether MONITOR is on or off.
    - **FREE:** REC starts recording at once, STOP ends it; the transport is left alone (good for one-off sounds; press PLAY yourself to play along). Stops on its own at the 2-minute sample limit.
