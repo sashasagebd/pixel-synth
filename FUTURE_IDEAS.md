@@ -109,3 +109,17 @@ More than one input track, e.g. guitar and vocal mic, or each input of a multi-c
 
 - **Why not v1:** one input covers the main use; multi-channel interfaces need channel splitting and a per-track channel choice.
 - **How it fits:** input tracks already carry their own device and level; the limit of one is a rule, not a structural constraint.
+
+## Amp and cabinet simulation for the live input
+
+Make a guitar or bass plugged in directly sound like it's going through an amp and speaker cabinet: preamp gain stages, tone controls (bass, mid, treble), and a cabinet filter (an impulse response or a modelled speaker curve).
+
+- **Why not v1:** a sizeable DSP feature; v1's input has drive only. Many modern amps (Boss Katana, Fender Mustang, Positive Grid Spark, Yamaha THR) can also act as a USB interface and send their own amp sound, which covers this without simulation.
+- **How it fits:** an insert on the input track between drive and the monitor switch; a cabinet IR could reuse the convolver approach of the shared reverb. Requested 2026-12-02.
+
+## Auto-arrange windows
+
+A button that packs all grid windows as tightly as possible toward the top of the workspace, closing gaps.
+
+- **Why not v1:** placement is free (windows stay where dropped), chosen deliberately; packing is an occasional tidy-up, not a default.
+- **How it fits:** the gravity compaction from the first window-system version (Milestone 2.5) did exactly this; it can return as a one-shot action. Requested 2026-12-02.
