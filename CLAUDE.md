@@ -21,7 +21,7 @@ Browser synth + step sequencer with a pixel-art look. Plan, decisions and milest
   - inputs: `.px-input`, `.px-select`; muted helper text: `.hint`
   - `Knob` (with a `ParamSpec`), `Meter` (any meter source, `horizontal`), `Waveform`
   - windows: add a type in `src/windows/types.ts` and a body in `src/windows/bodies.tsx`; window contents adapt to their size instead of stretching
-  - dialogs: the `Dialog` in `src/ui/ProjectMenu.tsx`
+  - dialogs: the `Dialog` in `src/ui/ProjectMenu.tsx` (private to that file for now; move it into its own module when something else needs it)
 - Errors in plain words that say what to do; successes fade, errors stay.
 
 ## Code conventions
