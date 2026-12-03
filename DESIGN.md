@@ -218,6 +218,15 @@ The interface is a set of windows that the user arranges.
    - **Stored as WAV** (16-bit, the audio context's sample rate, mono or stereo as the input is set), so it's lossless, exact in length, and goes into project zips and audio export like any sample.
    - Details settled while building (2026-12-03): a recorder worklet captures exact frame ranges off the UI thread (`recorder.worklet.ts`; logic in `audio/recordPlan.ts`, `audio/takeRecorder.ts`). The click is a short square blip, higher on beat 1, booked on the audio clock. After an in-time take the loop keeps playing. A FREE take put on a kit loops at enough bars to fit it (up to 4) at the current tempo. The after-take dialog shows wherever you are (not inside the input window, so closing that window mid-take is fine), has LISTEN, and Esc or clicking outside means KEEP: a take is never lost by accident. Tempo is locked only for in-time takes. Stopping the loop cancels an in-time take with a message. `Dialog` moved to its own module (`src/ui/Dialog.tsx`).
 
+### Next (decided 2026-12-03)
+
+In this order; each gets its own interview before it's built. Everything else stays in [FUTURE_IDEAS.md](FUTURE_IDEAS.md).
+
+10. Slide / glide steps. *Planned.* A step option that glides the pitch into the next note, for acid-style basslines. Starting point: a `slide` flag on notes, and a monophonic synth mode where the scheduler tells the voice to ramp its frequency instead of retriggering.
+11. Mixer window. *Planned.* A mixing-desk view: vertical channel strips with faders, tall meters, mute/solo, and later pan and sends. Volume, mute and solo already live on the track and in the engine's channel strips, so it's another view of the same data.
+12. FM synth engine. *Planned.* A second synth engine next to the subtractive one, for bell, electric-piano, metallic and glassy tones. Needs its own controls (operator ratios, modulation index, per-operator envelopes) and presets; tracks store which engine they use (project format version bump).
+13. Song timeline. *Planned; scope to be decided in its interview.* Arranging into a whole song instead of only looping patterns of up to 4 bars. Earlier notes (2026-12-02): long recordings (a full guitar part, vocals) as clips on the timeline, as a new `audio` track kind with clips positioned in ticks; samples are capped at 2 minutes and play from kit rows today, so long audio needs streaming or chunked playback.
+
 ## Definition of done (v1)
 
 ✅ **Met 2026-12-03:** all milestones built and tested hands-on, live at https://pixel-synth.sashasagebd.com.

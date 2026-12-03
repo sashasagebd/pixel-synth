@@ -2,13 +2,6 @@
 
 Ideas that are out of scope for v1 but worth revisiting. See [DESIGN.md](DESIGN.md) for the current plan.
 
-## FM synth engine
-
-A second synth engine alongside the v1 subtractive one. One oscillator modulates another's frequency, which gives bell, electric-piano, metallic and glassy tones that subtractive synthesis struggles with.
-
-- **Why not v1:** it needs its own controls (operator ratios, modulation index, per-operator envelopes) and presets, roughly doubling the synth work.
-- **How it fits:** the synth sits behind the `SynthEngine` interface in `src/audio/synth.ts`, so an FM engine can be added as another implementation. Tracks would need to store which engine they use, and the project format would need a version bump.
-
 ## Overlapping windows
 
 Free-floating windows that can stack on top of each other, in addition to the v1 tiling grid.
@@ -37,26 +30,12 @@ When the dock gets cluttered, show windows as icons that expand into a full wind
 - **Why not v1:** the v1 dock has at most a handful of window types plus parked windows, and already collapses to a strip of tags.
 - **How it fits:** the collapsed dock already shows each entry as a 3-letter tag; this would add a hover or click preview that pops the window out over the workspace.
 
-## Slide / glide steps
-
-A step option that glides the pitch into the next note, for acid-style basslines.
-
-- **Why not v1:** needs a monophonic synth mode with portamento, which is a separate chunk of synth work.
-- **How it fits:** a `slide` flag on notes; the scheduler would tell a mono voice to ramp its frequency instead of retriggering.
-
 ## Odd pattern lengths (polymeter)
 
 Patterns of any step count (5, 7, 13 steps) that drift against each other, instead of whole bars.
 
 - **Why not v1:** whole-bar lengths (1 to 4) cover most music and keep the UI simple.
 - **How it fits:** each track already loops at its own length in the scheduler; this would allow lengths that aren't multiples of a bar.
-
-## Mixer window
-
-A mixing-desk view: vertical channel strips with faders, tall meters, mute/solo, and later pan and sends.
-
-- **Why not v1:** the Tracks window already has volume, mute, solo and a meter per track.
-- **How it fits:** volume, mute and solo live on the track and in the engine's channel strips (Milestone 4), so the mixer is just another view of the same data. Requested 2026-12-02: build Milestone 4 with this in mind.
 
 ## Sliders instead of knobs in the synth editor
 
@@ -81,13 +60,6 @@ v1 has one shared delay and one shared reverb with a per-track send amount. If t
 - Per-track reverb was considered and rejected for v1: reverb is the most expensive effect in the browser, and many of them hurt responsiveness.
 
 **Why not v1:** shared effects with sends are light (cost doesn't grow with track count), keep mixes cohesive, and keep the editor small. Decided 2026-12-02.
-
-## Audio tracks on a song timeline
-
-Long recordings (a full guitar part, vocals) placed on a timeline that plays through a whole song, instead of loop patterns of up to 4 bars.
-
-- **Why not v1:** needs an arrangement view (song timeline) and streaming or chunked playback for long audio; samples are capped at 2 minutes and play from kit rows. Came up 2026-12-02: a user may want to drop in a whole-song guitar part.
-- **How it fits:** a new track kind (`audio`) with clips positioned in ticks on a timeline; the tick-based timing model already supports it.
 
 ## Automatic feedback protection
 
@@ -130,3 +102,10 @@ Milestone 9 asks after every recorded take: KEEP (library only), PUT ON KIT, or 
 
 - **Why not v1:** start with asking, which is flexible and makes bad takes painless; decide from real use. Flagged 2026-12-03.
 - **How it fits:** a setting in the input's Sound window (AFTER A TAKE: ASK / KEEP / PUT ON KIT), with the dialog as the ASK option.
+
+## Latency NUDGE for recorded takes
+
+A small setting (in milliseconds) in the input window that moves in-time takes earlier or later, for setups where the delay the browser reports is wrong and takes sit slightly off the beat.
+
+- **Why not now:** in-time takes lined up with the beat in hands-on testing (2026-12-03), using the reported latency alone. Mentioned while planning Milestone 9.
+- **How it fits:** added to the latency in `TakeRecorder` before `takeFrames`; saved per browser like the input device, since it depends on the hardware.
