@@ -107,8 +107,15 @@ Short versions of decisions that constrain new work. Dates and reasons are in HI
 
 In this order, after comparing the app with FL Studio (2026-12-03): protect the work first, then speed up note entry, then quick sound wins, then the bigger editors, then the extras. Each gets its own interview before it's built; the questions listed are for that interview, not decided. Big or rarely used parts (piano roll, automation, MIDI files) load on demand.
 
-14. **Undo / redo.** Ctrl+Z and Ctrl+Shift+Z, plus UNDO / REDO in the header. Covers everything in the project (notes, patterns, clips, tracks, sound, mix); one drag or knob turn is one step. History is kept in memory only. Window layout, theme and the sample library aren't covered. Cheap because the project is one immutable state object.
-   - *To decide:* are knob turns undoable or only edits? How many steps to keep?
+14. **Undo / redo.** Decided 2026-12-03:
+   - **Keys and buttons:** Ctrl+Z undoes; Ctrl+Shift+Z and Ctrl+Y redo. In text fields the browser's own text undo applies instead. UNDO / REDO buttons in the header next to PROJECT, greyed out when there's nothing to undo or redo.
+   - **Everything in the project is undoable,** knobs, faders and tempo included, so a sound or mix you liked can be got back. One gesture (a knob drag, a clip drag) is one step. Works while playing.
+   - **Navigation follows the undo:** which pattern a track shows, the keyboard track, LOOP / SONG and the song start marker are not undo steps of their own, but undoing an edit brings them back to how they were at that edit (e.g. switches to the pattern whose notes were changed), so an undo is never invisible.
+   - **A fading message says what changed** ("UNDO: DELETE TRACK", "REDO: MOVE CLIP"), and the button tooltips name the next step. Every kind of edit gets a short name.
+   - **NEW and IMPORT are undoable steps:** Ctrl+Z afterwards brings the previous project back, with its earlier history behind it.
+   - **History:** 100 steps, in memory only (a reload starts fresh). Unchanged parts of the project are shared between steps, so each step is cheap.
+   - **Not covered:** window layout, theme, and the sample library (it's in IndexedDB, not the project). Deleting a sample keeps its confirm dialog; undoing past it brings back rows that point to the missing sample, shown as missing.
+   - Builds on `projectStore.set`, which every project change already goes through.
 15. **Metronome and note recording.** A CLICK switch next to PLAY (reusing the milestone 9 click; never exported). A REC button records what's played on the keyboard track (on-screen or MIDI) into its current pattern, looping and adding notes on each pass; notes snap to the track's resolution; drum kits record into their rows. One take is one undo step.
    - *To decide:* add to the pattern or replace it? Count-in? LOOP mode only, or into song clips too? (Snapping stays on until the piano roll exists, since the step grid can't show free timing.)
 16. **Mix polish: limiter, EQ, stem export.** A master limiter in playback and export, so the mix doesn't clip. A 3-band EQ (LOW, MID, HIGH) per track. Stem export: one WAV per track, in a zip, from Export audio.
