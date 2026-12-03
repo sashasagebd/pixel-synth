@@ -4,6 +4,7 @@ import { AudioEngine } from './audio/engine'
 import { Scheduler } from './audio/scheduler'
 import { MidiInput, MidiUnavailableError } from './midi/midi'
 import { projectStore } from './state/projectStore'
+import { ProjectMenu } from './ui/ProjectMenu'
 import { Transport } from './ui/Transport'
 import { WindowSystem } from './windows/WindowSystem'
 
@@ -174,6 +175,7 @@ export function App() {
       <main className="app">
         <header className="app-header">
           <h1>PIXEL-SYNTH</h1>
+          <ProjectMenu />
           <Transport />
           <span className="spacer" />
           {engine && LatencyReadout && (

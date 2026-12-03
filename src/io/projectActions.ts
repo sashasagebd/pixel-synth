@@ -1,0 +1,96 @@
+/**
+ * Export, import and new-project actions, connecting project files to the
+ * project store and sample library.
+ */
+
+import { createEmptyProject, type Project } from '../state/project'
+import { parseProject } from '../state/projectIO'
+import { projectStore } from '../state/projectStore'
+import { ImportError, sampleLibrary } from '../samples/library'
+import { exportFileName, packProject, remapSamples, type SampleToPack, unpackProject, usedSampleIds } from './projectFile'
+import { ZipError } from './zip'
+
+export type ExportChoice = 'used' | 'all'
+
+/** What each export choice would include, for the dialog. */
+export function exportOptions(): Record<ExportChoice, { count: number; bytes: number }> {
+  const used = usedSampleIds(projectStore.get())
+  const all = sampleLibrary.get()
+  const sum = (list: typeof all) => list.reduce((n, s) => n + s.size, 0)
+  const inUse = all.filter((s) => used.has(s.id))
+  return { used: { count: inUse.length, bytes: sum(inUse) }, all: { count: all.length, bytes: sum(all) } }
+}
+
+export async function exportProject(choice: ExportChoice): Promise<void> {
+  const project = projectStore.get()
+  const used = usedSampleIds(project)
+  const metas = sampleLibrary.get().filter((s) => choice === 'all' || used.has(s.id))
+  const samples: SampleToPack[] = []
+  for (const m of metas) {
+    const bytes = await sampleLibrary.bytes(m.id)
+    if (bytes) samples.push({ id: m.id, name: m.name, type: m.type, bytes: new Uint8Array(bytes) })
+  }
+  const zip = await packProject(project, samples)
+  download(new Blob([zip as BlobPart], { type: 'application/zip' }), exportFileName(project.name))
+}
+
+function download(blob: Blob, name: string) {
+  const url = URL.createObjectURL(blob)
+  const a = Object.assign(document.createElement('a'), { href: url, download: name })
+  document.body.append(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 10_000)
+}
+
+export type ImportResult = { name: string; samplesAdded: number; samplesReused: number; problems: string[] }
+
+/**
+ * Reads a project zip and replaces the current project with it. Samples go
+ * into the library (or match ones already there). Throws ImportError or
+ * ZipError with a user-facing message if the file can't be used at all.
+ */
+export async function importProject(file: File): Promise<ImportResult> {
+  const { project: raw, samples } = await unpackProject(new Uint8Array(await file.arrayBuffer()))
+  if (typeof raw !== 'object' || raw === null || !Array.isArray((raw as { tracks?: unknown }).tracks)) {
+    throw new ZipError('The project data in this zip is damaged.')
+  }
+  const project = parseProject(raw)
+
+  const map = new Map<string, string>()
+  const problems: string[] = []
+  let added = 0
+  let reused = 0
+  for (const s of samples) {
+    const bytes = s.bytes.slice().buffer
+    try {
+      const dup = await sampleLibrary.findDuplicate(bytes)
+      if (dup) {
+        map.set(s.id, dup.id)
+        reused++
+      } else {
+        const meta = await sampleLibrary.importBytes(s.file.split('/').pop() ?? s.name, s.name, s.type, bytes)
+        map.set(s.id, meta.id)
+        added++
+      }
+    } catch (e) {
+      problems.push(e instanceof ImportError ? e.message : `${s.name}: couldn't import (${String(e)}).`)
+    }
+  }
+  replaceProject(remapSamples(project, map))
+  return { name: project.name, samplesAdded: added, samplesReused: reused, problems }
+}
+
+export function replaceProject(p: Project) {
+  projectStore.set(() => p)
+}
+
+export function newProject() {
+  replaceProject(createEmptyProject())
+}
+
+/** Whether replacing the current project would lose anything worth asking about. */
+export function hasWork(p: Project = projectStore.get()): boolean {
+  const empty = createEmptyProject()
+  return p.tracks.some((t) => t.notes.length > 0) || p.tracks.length !== empty.tracks.length || p.name !== empty.name
+}

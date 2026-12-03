@@ -2,4 +2,5 @@
 
 .dev-dim {
   color: var(--px-dim);
+  white-space: nowrap;
 }

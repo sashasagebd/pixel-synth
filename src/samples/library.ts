@@ -17,6 +17,8 @@ export type SampleMeta = {
   duration: number // seconds
   channels: number
   added: number // ms timestamp
+  /** SHA-256 of the file, to spot duplicates (missing on samples imported before Milestone 7). */
+  hash?: string
 }
 
 type SampleData = { id: string; bytes: ArrayBuffer }
@@ -44,6 +46,11 @@ async function probe(name: string, bytes: ArrayBuffer): Promise<{ duration: numb
   } catch {
     throw new ImportError(`Couldn't read ${name} as audio. Try WAV, MP3 or OGG.`)
   }
+}
+
+async function sha256(bytes: ArrayBuffer): Promise<string> {
+  const d = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))
+  return [...d].map((b) => b.toString(16).padStart(2, '0')).join('')
 }
 
 const baseName = (file: string) => file.replace(/\.[^.]+$/, '').slice(0, 32) || 'Sample'
@@ -80,19 +87,28 @@ export const sampleLibrary = {
   /** Imports one file. Throws ImportError with a message for the user. */
   async import(file: File): Promise<SampleMeta> {
     if (file.size > MAX_FILE_BYTES) throw new ImportError(`${file.name} is too large (over 200 MB).`)
-    const bytes = await file.arrayBuffer()
-    const { duration, channels } = await probe(file.name, bytes)
+    return sampleLibrary.importBytes(file.name, baseName(file.name), file.type, await file.arrayBuffer())
+  },
+
+  /**
+   * Imports audio bytes (from a file or a project zip) with the same checks.
+   * `label` names the source in error messages.
+   */
+  async importBytes(label: string, name: string, type: string, bytes: ArrayBuffer): Promise<SampleMeta> {
+    if (bytes.byteLength > MAX_FILE_BYTES) throw new ImportError(`${label} is too large (over 200 MB).`)
+    const { duration, channels } = await probe(label, bytes)
     if (duration > MAX_SAMPLE_SECONDS) {
-      throw new ImportError(`${file.name} is ${formatSeconds(duration)} long; samples can be up to ${formatSeconds(MAX_SAMPLE_SECONDS)}.`)
+      throw new ImportError(`${label} is ${formatSeconds(duration)} long; samples can be up to ${formatSeconds(MAX_SAMPLE_SECONDS)}.`)
     }
     const meta: SampleMeta = {
       id: `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`,
-      name: baseName(file.name),
-      type: file.type || 'audio/*',
-      size: file.size,
+      name: name.slice(0, 32) || 'Sample',
+      type: type || 'audio/*',
+      size: bytes.byteLength,
       duration,
       channels,
       added: Date.now(),
+      hash: await sha256(bytes),
     }
     await putAll([
       { store: META, value: meta },
@@ -101,6 +117,24 @@ export const sampleLibrary = {
     setSamples([...samples, meta])
     void persistStorage()
     return meta
+  },
+
+  /** A library sample with exactly these bytes, if any. Fills in missing fingerprints as it goes. */
+  async findDuplicate(bytes: ArrayBuffer): Promise<SampleMeta | undefined> {
+    const hash = await sha256(bytes)
+    for (const s of samples) {
+      let h = s.hash
+      if (!h) {
+        const b = await sampleLibrary.bytes(s.id)
+        if (!b) continue
+        h = await sha256(b)
+        const next = { ...s, hash: h }
+        await putAll([{ store: META, value: next }])
+        samples = samples.map((x) => (x.id === s.id ? next : x))
+      }
+      if (h === hash) return samples.find((x) => x.id === s.id)
+    }
+    return undefined
   },
 
   async rename(id: string, name: string) {

@@ -31,6 +31,7 @@ src/
                     sequencer, tracks list, sound, effects and samples panels)
   midi/             Web MIDI input: device handling, message parsing
   samples/          sample library: IndexedDB storage, import and validation
+  io/               project files: zip reader/writer, export/import
   dev/              dev-only helpers (computer keyboard, latency readout), stripped from production
   styles/pixel.css  base pixel-art styles and default theme
 scripts/            build tooling (bundle-size check)

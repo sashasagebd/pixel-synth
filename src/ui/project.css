@@ -1,0 +1,102 @@
+/* PROJECT menu (header) and dialogs. */
+
+.prj {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: calc(var(--px) * 3);
+  min-width: 0;
+}
+.prj-button {
+  flex: none;
+  font: inherit;
+  color: var(--px-fg);
+  background: var(--px-bg);
+  border: var(--px) solid var(--px-shadow);
+  padding: var(--px) calc(var(--px) * 2);
+  cursor: pointer;
+  max-width: 28ch;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.prj-label {
+  color: var(--px-dim);
+}
+.prj-name-input {
+  width: 20ch;
+}
+.prj-menu {
+  position: absolute;
+  z-index: 50;
+  top: 100%;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 100%;
+  background: var(--px-bg-2);
+  border: var(--px) solid var(--px-fg);
+  box-shadow: var(--px) var(--px) 0 0 var(--px-shadow);
+}
+.prj-menu button {
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+  color: var(--px-fg);
+  background: transparent;
+  border: none;
+  padding: var(--px) calc(var(--px) * 3);
+  cursor: pointer;
+}
+.prj-menu button:hover,
+.prj-menu button:focus-visible {
+  color: var(--px-bg);
+  background: var(--px-accent);
+}
+.prj-status {
+  max-width: 24ch;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--px-dim);
+  cursor: pointer;
+}
+.prj-status.ok {
+  color: var(--px-green);
+}
+.prj-status.err {
+  color: var(--px-red);
+}
+
+.dlg-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--px-bg) 70%, transparent);
+}
+.dlg {
+  max-width: min(90vw, 640px);
+  background: var(--px-bg-2);
+  border: var(--px) solid var(--px-fg);
+  box-shadow: calc(var(--px) * 2) calc(var(--px) * 2) 0 0 var(--px-shadow);
+  padding: calc(var(--px) * 4);
+}
+.dlg h2 {
+  margin: 0 0 calc(var(--px) * 2);
+  font-size: inherit;
+  font-weight: normal;
+  color: var(--px-accent);
+}
+.dlg p {
+  margin: 0 0 calc(var(--px) * 3);
+}
+.dlg-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--px) * 2);
+}
+.seq-btn.danger {
+  color: var(--px-bg);
+  background: var(--px-red);
+}

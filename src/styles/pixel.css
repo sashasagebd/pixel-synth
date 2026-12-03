@@ -58,6 +58,8 @@ canvas {
 }
 
 h1 {
+  flex: none;
+  white-space: nowrap;
   margin: 0;
   font-size: calc(var(--px-font-size) * 2);
   font-weight: normal;
