@@ -33,25 +33,33 @@ export class Channel {
 
   private readonly delaySend: GainNode
   private readonly reverbSend: GainNode
+  private readonly panner: StereoPannerNode
 
   constructor(ctx: BaseAudioContext, master: AudioNode, fx: SharedFx) {
     this.ctx = ctx
     this.input = new GainNode(ctx, { gain: 0 })
-    this.input.connect(master)
-    // Post-fader sends: muting or turning down a track also quiets its echoes.
+    // Fader, then pan (equal power), then out: to the master and the sends.
+    this.panner = new StereoPannerNode(ctx, { pan: 0 })
+    this.input.connect(this.panner).connect(master)
+    // Post-fader, post-pan sends: muting or turning down a track also quiets
+    // its echoes, and they come from where the track is panned.
     this.delaySend = new GainNode(ctx, { gain: 0 })
     this.reverbSend = new GainNode(ctx, { gain: 0 })
-    this.input.connect(this.delaySend).connect(fx.delayIn)
-    this.input.connect(this.reverbSend).connect(fx.reverbIn)
+    this.panner.connect(this.delaySend).connect(fx.delayIn)
+    this.panner.connect(this.reverbSend).connect(fx.reverbIn)
     this.meter = new AudioWorkletNode(ctx, 'meter', { numberOfOutputs: 0 })
     this.meter.port.onmessage = (e: MessageEvent<MeterReading>) => {
       for (const l of this.listeners) l(e.data)
     }
-    this.input.connect(this.meter)
+    this.panner.connect(this.meter)
   }
 
   setLevel(gain: number) {
     this.input.gain.setTargetAtTime(gain, this.ctx.currentTime, SMOOTH)
+  }
+
+  setPan(pan: number) {
+    this.panner.pan.setTargetAtTime(pan, this.ctx.currentTime, SMOOTH)
   }
 
   setSends(sends: Sends) {
@@ -66,6 +74,7 @@ export class Channel {
 
   dispose() {
     this.input.disconnect()
+    this.panner.disconnect()
     this.delaySend.disconnect()
     this.reverbSend.disconnect()
     this.meter.disconnect()
@@ -442,6 +451,7 @@ export class TrackRack {
       if (track.kind === 'input' && slot.instrument instanceof InputInstrument) slot.instrument.update(track)
       slot.channel.setLevel(isAudible(project, track) ? track.volume : 0)
       slot.channel.setSends(track.sends)
+      slot.channel.setPan(track.pan)
     }
   }
 

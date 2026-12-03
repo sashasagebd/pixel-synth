@@ -14,7 +14,6 @@ import { TrackRack } from './tracks'
 import meterWorkletUrl from './worklets/meter.worklet.ts?worker&url'
 
 export const RENDER_SAMPLE_RATE = 44100
-const MASTER_LEVEL = 0.8 // same as live playback
 const HEADROOM = 0.98 // if the render clips, it's turned down to just under full scale
 
 export type RenderResult = {
@@ -38,7 +37,7 @@ export async function renderProject(
 
   const ctx = new OfflineAudioContext({ numberOfChannels: 2, length, sampleRate: RENDER_SAMPLE_RATE })
   await ctx.audioWorklet.addModule(meterWorkletUrl) // channel meters (unused here, but part of the graph)
-  const master = new GainNode(ctx, { gain: MASTER_LEVEL })
+  const master = new GainNode(ctx, { gain: p.master }) // the Mixer's MASTER fader, as in playback
   master.connect(ctx.destination)
   const fx = new SharedFx(ctx, master)
   const bank = new SampleBank(ctx)

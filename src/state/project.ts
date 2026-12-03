@@ -43,6 +43,7 @@ type TrackBase = {
   muted: boolean
   solo: boolean
   volume: number // 0..1
+  pan: number // -1 (left) .. 1 (right); 0 = centre
   resolution: StepResolution
   lengthBars: number // 1..MAX_BARS; the track loops at this length
   notes: NoteEvent[]
@@ -126,7 +127,11 @@ export type Project = {
   keysTrackId: string
   /** Settings of the shared delay and reverb. */
   fx: FxSettings
+  /** Master level, 0..1 (the Mixer's MASTER fader). */
+  master: number
 }
+
+export const DEFAULT_VOLUME = 0.8 // tracks and master
 
 export const MIN_BPM = 40
 export const MAX_BPM = 240
@@ -157,7 +162,7 @@ export function drumRow(voice: DrumVoice, note = DRUM_VOICE_INFO[voice].note, na
 }
 
 export function createTrack(kind: Track['kind'], name: string, color: number, id = newTrackId()): Track {
-  const base = { id, name, color, muted: false, solo: false, volume: 0.8, resolution: '16n' as const, lengthBars: 1, notes: [], sends: defaultSends() }
+  const base = { id, name, color, muted: false, solo: false, volume: DEFAULT_VOLUME, pan: 0, resolution: '16n' as const, lengthBars: 1, notes: [], sends: defaultSends() }
   if (kind === 'synth') return { ...base, kind, synth: defaultSynth() }
   if (kind === 'input') return { ...base, kind, monitor: false, stereo: false, gain: 1, drive: 0 }
   return { ...base, kind, rows: DEFAULT_KIT.map((v) => drumRow(v)) }
@@ -165,5 +170,5 @@ export function createTrack(kind: Track['kind'], name: string, color: number, id
 
 export function createEmptyProject(): Project {
   const synth = createTrack('synth', 'Synth 1', 0, 'track-1')
-  return { version: PROJECT_VERSION, name: 'Untitled', bpm: 120, swing: 0, tracks: [synth], keysTrackId: synth.id, fx: defaultFx() }
+  return { version: PROJECT_VERSION, name: 'Untitled', bpm: 120, swing: 0, tracks: [synth], keysTrackId: synth.id, fx: defaultFx(), master: DEFAULT_VOLUME }
 }

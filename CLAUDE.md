@@ -19,7 +19,7 @@ Browser synth + step sequencer with a pixel-art look. Plan, decisions and milest
 - Reuse the building blocks instead of inventing new ones:
   - buttons: `.seq-btn` (toggles via `aria-pressed`; `.danger`), `.px-button` (big header actions)
   - inputs: `.px-input`, `.px-select`; muted helper text: `.hint`
-  - `Knob` (with a `ParamSpec`), `Meter` (any meter source, `horizontal`), `Waveform`
+  - `Knob` (with a `ParamSpec`), `Fader` (a level in dB), `Meter` (any meter source, `horizontal`), `Waveform`
   - windows: add a type in `src/windows/types.ts` and a body in `src/windows/bodies.tsx`; window contents adapt to their size instead of stretching
   - dialogs: `Dialog` in `src/ui/Dialog.tsx` (buttons in a `.dlg-buttons` row)
 - Errors in plain words that say what to do; successes fade, errors stay.

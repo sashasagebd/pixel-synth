@@ -62,6 +62,7 @@ export class AudioEngine {
   sync(project: Project) {
     this.tracks.sync(project)
     this.fx.sync(project.fx, project.bpm)
+    this.master.gain.setTargetAtTime(project.master, this.ctx.currentTime, 0.01)
   }
 
   /** Must be called from a user gesture (browser autoplay policy). */

@@ -27,6 +27,7 @@ import {
   type StepResolution,
   TICKS_PER_STEP,
   type Track,
+  DEFAULT_VOLUME,
 } from './project.ts'
 import { FX_PARAMS, sanitize, sanitizeSynth, SEND_PARAMS } from './sound.ts'
 
@@ -95,7 +96,8 @@ function parseTrack(raw: unknown, index: number): Track | null {
     color: isNum(t.color) ? clamp(Math.round(t.color), 0, TRACK_COLORS - 1) : index % TRACK_COLORS,
     muted: t.muted === true,
     solo: t.solo === true,
-    volume: isNum(t.volume) ? clamp(t.volume, 0, 1) : 0.8,
+    volume: isNum(t.volume) ? clamp(t.volume, 0, 1) : DEFAULT_VOLUME,
+    pan: isNum(t.pan) ? clamp(t.pan, -1, 1) : 0,
     resolution: (t.resolution && t.resolution in TICKS_PER_STEP ? t.resolution : '16n') as StepResolution,
     lengthBars: isNum(t.lengthBars) ? clamp(Math.round(t.lengthBars), 1, MAX_BARS) : 1,
     notes: Array.isArray(t.notes) ? t.notes.map(parseNote).filter((n): n is NoteEvent => n !== null) : [],
@@ -144,5 +146,6 @@ export function parseProject(raw: unknown): Project {
       ? p.keysTrackId!
       : (unique.find((t) => t.kind !== 'input') ?? unique[0]).id,
     fx: sanitize(FX_PARAMS, p.fx),
+    master: isNum(p.master) ? clamp(p.master, 0, 1) : DEFAULT_VOLUME,
   }
 }
