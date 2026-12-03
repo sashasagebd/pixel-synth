@@ -109,8 +109,15 @@ Short versions of decisions that constrain new work. Dates and reasons are in HI
 
 In this order, after comparing the app with FL Studio (2026-12-03): protect the work first, then speed up note entry, then quick sound wins, then the bigger editors, then the extras. Each gets its own interview before it's built; the questions listed are for that interview, not decided. Big or rarely used parts (piano roll, automation, MIDI files) load on demand.
 
-15. **Metronome and note recording.** A CLICK switch next to PLAY (reusing the milestone 9 click; never exported). A REC button records what's played on the keyboard track (on-screen or MIDI) into its current pattern, looping and adding notes on each pass; notes snap to the track's resolution; drum kits record into their rows. One take is one undo step.
-   - *To decide:* add to the pattern or replace it? Count-in? LOOP mode only, or into song clips too? (Snapping stays on until the piano roll exists, since the step grid can't show free timing.)
+15. **Metronome and note recording.** Decided 2026-12-03:
+   - **CLICK switch** next to PLAY: when on, it clicks on every beat (higher on beat 1, the milestone 9 count-in sound) whenever the transport plays, recording or not. Saved per browser, not in the project; never in exports. The count-in always clicks.
+   - **REC button** next to PLAY records what's played on the on-screen or MIDI keyboard into the **keyboard track's current pattern**. From stopped: a 1-bar count-in with clicks, then it plays and records from bar 1. While playing: records at once. Press REC again (or STOP) to end.
+   - **Adds to the pattern** (overdub): the loop keeps going and each pass adds what was played; nothing already there is removed. A note on the same pitch and step as an existing one replaces it, so notes never double up. Starting over is CLEAR (milestone 18) or an empty letter.
+   - **Each loop pass is one undo step,** so Ctrl+Z removes just the last pass.
+   - **LOOP mode only:** REC is greyed out in SONG mode, with a hint.
+   - **Timing:** starts snap to the nearest step of the track's resolution (a note played just before the loop starts lands on step 1); lengths round to whole steps, at least one; timing is corrected for the audio delay, as for input takes. Notes still held at the loop's end are cut there. Velocity is kept as played (the step grid shows the nearest of soft, normal, accent). The sustain pedal extends notes.
+   - **Track kinds:** drum kits record by note number into their rows (keys with no row are ignored); mono tracks record notes as played, without automatic slides.
+   - REC and input-track recording can't run at the same time.
 16. **Mix polish: limiter, EQ, stem export.** A master limiter in playback and export, so the mix doesn't clip. A 3-band EQ (LOW, MID, HIGH) per track. Stem export: one WAV per track, in a zip, from Export audio.
    - *To decide:* limiter on by default (it slightly changes how existing projects sound)? EQ on the mixer strips or in the Sound window?
 17. **Piano roll.** A track window (tag PNO): full pitch range, zoom, snap (off, step, beat), draw, move, resize, box select, a velocity lane, slide marks. Edits the same pattern as the step grid; both can be open at once. Lets note recording turn snapping off.
