@@ -328,6 +328,14 @@ class InputInstrument implements Instrument {
   stopTriggered() {}
 }
 
+function usedSamples(project: Project): Set<string> {
+  const used = new Set<string>()
+  for (const t of project.tracks) {
+    if (t.kind === 'drum') for (const r of t.rows) if (r.source.kind === 'sample') used.add(r.source.sampleId)
+  }
+  return used
+}
+
 type Slot = { kind: Track['kind']; channel: Channel; instrument: Instrument }
 
 /** Keeps one instrument + channel per track, in step with the project. */
@@ -348,10 +356,7 @@ export class TrackRack {
   /** Creates, updates and removes track audio to match the project. Cheap to call on every change. */
   sync(project: Project) {
     // Decode samples that kits use (in the background); free ones no longer used.
-    const used = new Set<string>()
-    for (const t of project.tracks) {
-      if (t.kind === 'drum') for (const r of t.rows) if (r.source.kind === 'sample') used.add(r.source.sampleId)
-    }
+    const used = usedSamples(project)
     for (const id of used) void this.bank.load(id)
     this.bank.keepOnly(used)
 
@@ -384,6 +389,14 @@ export class TrackRack {
       slot.channel.setLevel(isAudible(project, track) ? track.volume : 0)
       slot.channel.setSends(track.sends)
     }
+  }
+
+  /**
+   * Resolves once every sample the project uses is decoded (or found missing).
+   * Play waits for this, otherwise hits before decoding finishes are silent.
+   */
+  async samplesReady(project: Project): Promise<void> {
+    await Promise.all([...usedSamples(project)].map((id) => this.bank.load(id)))
   }
 
   instrument(trackId: string): Instrument | undefined {

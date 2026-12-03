@@ -31,6 +31,7 @@ export function App() {
   const schedulerRef = useRef<Scheduler | null>(null)
   const starting = useRef<Promise<AudioEngine> | null>(null)
   const [playing, setPlaying] = useState(false)
+  const playRequest = useRef(0)
 
   /** Starts audio (and asks for MIDI). Must run from a user gesture. Safe to call repeatedly. */
   const start = useCallback(() => {
@@ -92,12 +93,18 @@ export function App() {
   )
 
   const play = useCallback(async () => {
-    await start()
+    const request = ++playRequest.current
+    const e = await start()
+    // Samples decode in the background; without waiting, the first loop's
+    // sample hits would be skipped (most visibly on the very first Play).
+    await e.tracks.samplesReady(projectStore.get())
+    if (request !== playRequest.current) return // Stop was pressed while loading
     schedulerRef.current?.start()
     setPlaying(true)
   }, [start])
 
   const stop = useCallback(() => {
+    playRequest.current++
     schedulerRef.current?.stop()
     engineRef.current?.stopPreview() // Stop means silence, previews included
     setPlaying(false)
