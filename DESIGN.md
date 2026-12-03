@@ -1,6 +1,6 @@
 # pixel-synth: design
 
-Status (2026-12-03): v1 and milestones 9 to 13 are done, tested hands-on, and live at https://pixel-synth.sashasagebd.com. Milestones 14 to 23 are planned (see Next milestones).
+Status (2026-12-03): v1 and milestones 9 to 14 are done and tested hands-on (live at https://pixel-synth.sashasagebd.com once pushed). Milestones 15 to 23 are planned (see Next milestones).
 
 This file holds what still steers new work: principles, the technical approach, binding decisions and the plan. The full write-ups of finished milestones, with the reasoning behind each detail, are in [HISTORY.md](HISTORY.md). Deferred ideas are in [FUTURE_IDEAS.md](FUTURE_IDEAS.md).
 
@@ -52,6 +52,7 @@ One line each; details in [HISTORY.md](HISTORY.md).
 11. Mixer window: pan, sends, faders in dB, meters, clip lights, master strip.
 12. FM synth engine (2 operators) beside the subtractive one.
 13. Patterns A to P per track; Song window with pattern clips; LOOP / SONG playback and export.
+14. Undo / redo (Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y and header buttons), naming what changed and showing where.
 
 ## Technical approach
 
@@ -101,23 +102,13 @@ Short versions of decisions that constrain new work. Dates and reasons are in HI
 - **Samples:** the original file is stored and exported; audio is decoded only for samples in use; at most 2 minutes each; identical files are stored once.
 - **Input:** at most one input track; monitoring off by default; the browser's echo cancellation, noise suppression and auto gain are off. Recorded takes are 16-bit WAV, shifted by the reported latency when IN TIME, and always followed by a KEEP / PUT ON KIT / DISCARD choice.
 - **Export:** audio export renders offline with the same instruments, samples, effects and mix as playback, and turns the mix down if it would clip. Live input isn't included. Project zips hold `project.json` and the original samples; window layout and theme are not included.
+- **Undo:** every project change goes through `projectStore.set`, which records it; never change the project another way. Steps are named by comparing the project before and after (`describeChange` in `state/history.ts`); a new field is recorded as EDIT until it gets a name there. Navigation (current pattern, keyboard track, LOOP / SONG, start marker) isn't a step but is restored with one. Things outside the project (window layout, theme, sample library) aren't undoable. Undo shows where it changed (sequencer track, bar and octave; Sound window track). Off while a take is recording.
 - **License:** none for now (all rights reserved). Opening up later stays easy; closing after an open release would not be.
 
 ## Next milestones (planned 2026-12-03)
 
 In this order, after comparing the app with FL Studio (2026-12-03): protect the work first, then speed up note entry, then quick sound wins, then the bigger editors, then the extras. Each gets its own interview before it's built; the questions listed are for that interview, not decided. Big or rarely used parts (piano roll, automation, MIDI files) load on demand.
 
-14. **Undo / redo.** *Built 2026-12-03, awaiting hands-on testing.* Decided 2026-12-03:
-   - **Keys and buttons:** Ctrl+Z undoes; Ctrl+Shift+Z and Ctrl+Y redo. In text fields the browser's own text undo applies instead. UNDO / REDO buttons in the header next to PROJECT, greyed out when there's nothing to undo or redo.
-   - **Everything in the project is undoable,** knobs, faders and tempo included, so a sound or mix you liked can be got back. One gesture (a knob drag, a clip drag) is one step. Works while playing.
-   - **Navigation follows the undo:** which pattern a track shows, the keyboard track, LOOP / SONG and the song start marker are not undo steps of their own, but undoing an edit brings them back to how they were at that edit (e.g. switches to the pattern whose notes were changed), so an undo is never invisible.
-   - **A fading message says what changed** ("UNDO: DELETE TRACK", "REDO: MOVE CLIP"), and the button tooltips name the next step. Every kind of edit gets a short name.
-   - **NEW and IMPORT are undoable steps:** Ctrl+Z afterwards brings the previous project back, with its earlier history behind it.
-   - **History:** 100 steps, in memory only (a reload starts fresh). Unchanged parts of the project are shared between steps, so each step is cheap.
-   - **Not covered:** window layout, theme, and the sample library (it's in IndexedDB, not the project). Deleting a sample keeps its confirm dialog; undoing past it brings back rows that point to the missing sample, shown as missing.
-   - Builds on `projectStore.set`, which every project change already goes through.
-   - Settled while building (2026-12-03): steps are **named by comparing the project before and after** (`describeChange` in `state/history.ts`), so no edit can go unrecorded or unnamed; fields added later are recorded as EDIT until they get a name. Names are short and say the track, e.g. "CUTOFF (BASS)", "NOTES B (DRUMS)", "MOVE CLIP". **What makes one step:** changes to the same thing during one pointer press (a drag), or less than a second apart without a new press (arrow keys); a knob turned back to where it started leaves no step. **Undo and redo are off while a take is recording** (it depends on the input track and, in time, the tempo); the buttons say so. The message hangs below the buttons, over the workspace, so the header never shifts.
-   - **Undo shows where it changed** (added 2026-12-03 after first testing: undoing from another track or bar looked like nothing happened). A note edit brings a sequencer window to that track, bar tab and octave; a sound or send change brings a Sound window to its track. If no open window shows the track, the one used last switches (parked windows don't count, and no window is opened); mixer and Tracks changes need nothing, as those windows show every track. Ctrl+Z works while a dropdown (such as a window's track picker) has focus; only text fields keep their own undo. Added 3 KB to the first load (118.8 KB).
 15. **Metronome and note recording.** A CLICK switch next to PLAY (reusing the milestone 9 click; never exported). A REC button records what's played on the keyboard track (on-screen or MIDI) into its current pattern, looping and adding notes on each pass; notes snap to the track's resolution; drum kits record into their rows. One take is one undo step.
    - *To decide:* add to the pattern or replace it? Count-in? LOOP mode only, or into song clips too? (Snapping stays on until the piano roll exists, since the step grid can't show free timing.)
 16. **Mix polish: limiter, EQ, stem export.** A master limiter in playback and export, so the mix doesn't clip. A 3-band EQ (LOW, MID, HIGH) per track. Stem export: one WAV per track, in a zip, from Export audio.
