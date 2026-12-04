@@ -20,6 +20,7 @@ import {
   retargetWindows,
   setWindowTrack,
   showTrack,
+  openSize,
   tidyUp,
   type Win,
 } from '../src/windows/store.ts'
@@ -333,4 +334,15 @@ test('undo shows its track: the window used last switches, unless one already sh
   assert.equal(showTrack(l, 'sequencer', 't3', shows).windows.find((w) => w.id === first.id)!.trackId, 't3')
   // No open window of that type: nothing opens.
   assert.equal(showTrack(l, 'sound', 't3', shows), l)
+})
+
+test('a new Mixer opens just wide enough for its strips', () => {
+  const one = openSize('mixer', 1)
+  const four = openSize('mixer', 4)
+  assert.equal(one.w, WINDOW_SPECS.mixer.min.w, 'one track: its minimum width')
+  assert.ok(four.w > one.w && four.w < WINDOW_SPECS.mixer.size.w)
+  assert.equal(openSize('mixer', 16).w, WINDOW_SPECS.mixer.size.w, 'many tracks: its usual width, then it scrolls')
+  assert.deepEqual(openSize('keyboard', 3), WINDOW_SPECS.keyboard.size)
+  const l = openWindow(defaultLayout(), 'mixer', { x: 0, y: 80 }, COLS, 'm', undefined, four)
+  assert.equal(l.windows.find((w) => w.id === 'm')!.w, four.w)
 })

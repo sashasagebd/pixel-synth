@@ -32,6 +32,7 @@ import {
   resizeWindow,
   retargetWindows,
   showTrack,
+  openSize,
   setWindowTrack,
   tidyUp,
   type Win,
@@ -274,7 +275,7 @@ export function WindowSystem() {
     }
     // New window: the pointer holds it by the title bar.
     const id = final ? newId() : PREVIEW_ID
-    const next = openWindow(l, type, cellAt(CELL * 2, CELL), cols(), id, projectStore.get().keysTrackId)
+    const next = openWindow(l, type, cellAt(CELL * 2, CELL), cols(), id, projectStore.get().keysTrackId, openSize(type, projectStore.get().tracks.length))
     return next === l ? refused : { layout: next, activeId: id, showPads: true }
   }
 
@@ -417,7 +418,8 @@ export function WindowSystem() {
                     if (refusal || !clicked()) return
                     const id = newId()
                     reveal.current = id
-                    commit(openWindow(layout, type, nextSpot(layout, spec.size, cols()), cols(), id, keysTrackId))
+                    const size = openSize(type, tracks.length)
+                    commit(openWindow(layout, type, nextSpot(layout, size, cols()), cols(), id, keysTrackId, size))
                   }}
                 >
                   <span className="dock-tag">{spec.tag}</span>

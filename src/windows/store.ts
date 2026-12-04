@@ -7,7 +7,7 @@
  * last grid rect, so it returns at the same size when taken off a panel.
  */
 
-import { clampRect, findFreeSpot, floatUp, resolveOverlaps, type Rect } from './layout.ts'
+import { CELL, clampRect, findFreeSpot, floatUp, resolveOverlaps, type Rect } from './layout.ts'
 import { MAX_OPEN_WINDOWS, WINDOW_SPECS, type WindowType } from './types.ts'
 
 export type PanelSide = 'left' | 'right' | 'bottom'
@@ -116,6 +116,24 @@ export function canOpen(l: Layout, type: WindowType): Refusal | null {
   return null
 }
 
+// Mixer widths in px (see mixer.css): a strip and the gap after it, the
+// master strip with its margin, and the window's frame plus room for a
+// vertical scrollbar.
+const MIX_STRIP_PX = 116
+const MIX_MASTER_PX = 88
+const MIX_FRAME_PX = 36
+
+/**
+ * The size a new window opens at. Most use their usual size; the Mixer is
+ * just wide enough for its strips (up to its usual width, then it scrolls).
+ */
+export function openSize(type: WindowType, trackCount: number): { w: number; h: number } {
+  const spec = WINDOW_SPECS[type]
+  if (type !== 'mixer') return spec.size
+  const w = Math.ceil((trackCount * MIX_STRIP_PX + MIX_MASTER_PX + MIX_FRAME_PX) / CELL)
+  return { w: Math.max(spec.min.w, Math.min(spec.size.w, w)), h: spec.size.h }
+}
+
 /** Where a window of this size lands when opened or restored by click. */
 export function nextSpot(l: Layout, size: { w: number; h: number }, cols: number): { x: number; y: number } {
   return findFreeSpot(l.windows.filter((w) => w.area === 'grid'), size.w, size.h, cols)
@@ -128,10 +146,11 @@ export function openWindow(
   cols: number,
   id = newId(),
   trackId?: string,
+  size = WINDOW_SPECS[type].size,
 ): Layout {
   if (canOpen(l, type)) return l
   const spec = WINDOW_SPECS[type]
-  const win: Win = { id, type, area: 'grid', order: 0, ...clampRect({ ...at, ...spec.size }, cols, spec.min), ...withTrack(type, trackId) }
+  const win: Win = { id, type, area: 'grid', order: 0, ...clampRect({ ...at, ...size }, cols, spec.min), ...withTrack(type, trackId) }
   return tidy(l, [...l.windows, win], id)
 }
 
