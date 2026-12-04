@@ -14,8 +14,8 @@ import { useNoteRec } from '../app/useNoteRec'
 import { monoHidden } from '../audio/mono'
 import { deleteNotes, drawNote, moveNotes, notesInBox, resizeNotes, setVelocities, type Snap, snapFloor, snapRound, snapTicks } from '../state/noteEdit'
 import { placeNote } from '../state/noteRecording'
-import { toggleSlide, VELOCITY } from '../state/pattern'
-import { BAR_TICKS, type NoteEvent, patternLetter, PPQ, TICKS_PER_STEP, trackLengthTicks, type SynthTrack, type Track } from '../state/project'
+import { setLengthBars, toggleSlide, VELOCITY } from '../state/pattern'
+import { BAR_TICKS, MAX_BARS, type NoteEvent, patternLetter, PPQ, TICKS_PER_STEP, trackLengthTicks, type SynthTrack, type Track } from '../state/project'
 import { projectStore, useProject, useReveal } from '../state/projectStore'
 import { clipAt } from '../state/song'
 import { onFrame } from './frameLoop'
@@ -326,6 +326,14 @@ function Roll({ track }: { track: SynthTrack }) {
       <div className="pr-toolbar">
         <span className="pr-pat" title="The pattern shown (pick it in the sequencer)">
           PAT {patternLetter(track.pattern)}
+        </span>
+        <span className="seq-group" role="radiogroup" aria-label="Pattern length in bars">
+          <span className="pr-label">LEN</span>
+          {Array.from({ length: MAX_BARS }, (_, i) => i + 1).map((n) => (
+            <button key={n} className="seq-btn" aria-pressed={track.lengthBars === n} title={`${n} bar${n > 1 ? 's' : ''}`} onClick={() => update((t) => setLengthBars(t, n))}>
+              {n}
+            </button>
+          ))}
         </span>
         <span className="seq-group" role="radiogroup" aria-label="Snap">
           <span className="pr-label">SNAP</span>
