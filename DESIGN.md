@@ -124,7 +124,11 @@ Short versions of decisions that constrain new work. Dates and reasons are in HI
 
 In this order, after comparing the app with FL Studio (2026-12-03): protect the work first, then speed up note entry, then quick sound wins, then the bigger editors, then the extras. Each gets its own interview before it's built; the questions listed are for that interview, not decided. Big or rarely used parts (piano roll, automation, MIDI files) load on demand.
 
-23. **Sampler engine.** A third ENGINE choice (SUB / FM / SMP) playing one sample across the keyboard, with a root note and loop points, sharing filter, envelopes, mono and glide via `SynthEngine`.
+23. **Sampler engine.** Decided 2026-12-03: a third ENGINE choice (SUB / FM / SMP) playing **one sample** across the keyboard, sharing filter, envelopes, drive, mono and glide, the LFO, automation and MIDI learn with the other engines.
+   - **Sustain loop:** with LOOP on, after the start the section between two loop markers repeats while the key is held, and the amp envelope fades it on release; with LOOP off the sample plays once to its end (or until the release ends it).
+   - **Getting samples in:** a sample menu in the Sound window (the library, like a kit row's sound picker), and dropping an audio file on the Sound window (imported into the library and loaded).
+   - **ROOT** (the sample's own pitch, C4 by default) is set by hand, with a **DETECT** button that guesses it from the sample (good for single clear notes).
+   - Defaults picked (2026-12-03): pitch changes by playback speed (higher notes are shorter, as in classic samplers; no time-stretch). SMP knobs: ROOT, FINE (cents), START, and LOOP with LOOP START / END, also draggable on a waveform of the sample. The sample is referenced by its library id like a kit row's, so it's included in project zips and loaded only while used; a missing sample is silent with a plain message. Each engine keeps its own last sound (a track remembers SUB, FM and SMP sounds, not just one other), so switching back restores it; older projects keep their one other sound. One SMP preset, Init (no sample: presets can't ship your samples).
 24. **Other browsers.** Test in Firefox and Safari; Safari has no Web MIDI, so hide MIDI there with a message, and fix what else breaks. Worth doing before sharing the link widely.
 
 ## Open questions

@@ -206,3 +206,18 @@ The piano roll draws a grid line element for every step across the whole pattern
 
 - **Why not now:** for realistic lengths (up to ~64-128 bars) the cost is unnoticeable; notes and playback don't depend on pattern length at all, only the grid lines do.
 - **How it fits:** only `ui/PianoRoll.tsx` changes: compute the visible tick range from the scroll position and zoom, and render lines, bar numbers and notes for that range. The canvas keeps its full width so scrolling and the ruler stay as they are.
+
+## Sampler: key zones (multi-sampling)
+
+Different samples for different key ranges on one SMP track (low, mid and high notes of a real instrument), as sample libraries do. Considered 2026-12-03 in the milestone 23 interview.
+
+- **Why not now:** it needs a zone editor (which sample covers which keys, root per zone, maybe velocity layers): a big piece of UI. One sample per track covers most uses in a groovebox.
+- **How it fits:** the SMP sound would hold a list of zones (sample id, root, key range) instead of one sample; voices pick their zone at note start. Loop and start would move per zone.
+
+## Sampler: loop with a release tail, PUT ON SAMPLER, time-stretch
+
+Smaller sampler extras left out of milestone 23 (2026-12-03): on release, leave the loop and play on to the sample's end (natural decays after a sustain loop); a PUT ON SAMPLER choice in the after-take dialog (a new SMP track playing the take); keeping a sample's length the same at every pitch (time-stretch).
+
+- **Why not now:** the sustain loop, the library picker and dropping files cover getting samples in and holding them; time-stretch is expensive to do well in the browser.
+- **How it fits:** the tail is a second loop mode on the voice; PUT ON SAMPLER mirrors PUT ON KIT (`addTakeTrack`); time-stretch would be a granular voice mode.
+
