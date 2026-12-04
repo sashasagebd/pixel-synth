@@ -171,13 +171,6 @@ Every open tab with the app receives MIDI, so a second tab (another copy, or the
 - **Why not now:** easy to avoid by closing the other tab; the fix has a trade-off. Ignoring MIDI in hidden tabs helps for tabs in one window, but a tab in another visible window would still listen; listening only while the window has focus would stop MIDI whenever another app is focused.
 - **How it fits:** a check in App's MIDI handler (`document.hidden`), or a same-site BroadcastChannel so only the most recently used tab listens (different addresses, like the dev and live sites, can't see each other).
 
-## Longer patterns (8 or 16 bars)
-
-Patterns longer than 4 bars, e.g. for a long melody or a chord progression written in one piece. Asked about 2026-12-03 while trying the piano roll.
-
-- **Why not now:** the 4-bar limit (`MAX_BARS`) is more than a number: the sequencer shows one bar at a time with a tab per bar and a LEN button per length, which don't scale to 16; Song clips and recording assume short patterns too. Longer parts can be built in the Song window from several patterns in a row (A then B). Not substantially easier now than later.
-- **How it fits:** raise `MAX_BARS` (older projects are unaffected); the sequencer's bar tabs and LEN become a compact stepper (or tabs that scroll); the piano roll already shows every bar and scrolls. Check song clip lengths, IN TIME take lengths (1, 2, 4) and audio export length.
-
 ## A second LFO
 
 LFO 2 on synth tracks, with its own wave, rate, target and depth (milestone 19 has one). Asked for 2026-12-03 while planning milestone 19.
@@ -199,3 +192,10 @@ Knob moves stored in a pattern (groovebox style), so they play in LOOP mode too 
 
 - **Why not now:** milestone 20 starts with the song timeline only; patterns are at most 4 bars, and repeating movement inside a pattern is mostly covered by the LFO (synced, TRIG). Decide once song automation has been used.
 - **How it fits:** a pattern would carry lanes in ticks like its notes, using the same lane model, drawing and playback as song automation; where both exist, the song lane would win while SONG plays.
+
+## Other views of long patterns in the step sequencer
+
+Milestone 21 shows long patterns one bar at a time with paged BAR tabs (8 per page, ◀ ▶). Alternatives, to revisit once long patterns are in use: a grid that scrolls sideways through the whole pattern (like the piano roll), several bars side by side when the window is wide, or a small overview strip of all bars (with notes drawn in) to jump around. Asked for 2026-12-03: "start with pages, but mark this for potential rework".
+
+- **Why not now:** pages keep the steps big and clickable at any window size and change the least; the piano roll already shows the whole pattern for editing long parts.
+- **How it fits:** only the sequencer's view changes (which bars it draws, and how you move between them); the data is ticks, so any of these is a view on the same pattern.

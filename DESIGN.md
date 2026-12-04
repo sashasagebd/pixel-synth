@@ -1,6 +1,6 @@
 # pixel-synth: design
 
-Status (2026-12-03): v1 and milestones 9 to 20 are done, tested hands-on, and live at https://pixel-synth.sashasagebd.com. Milestones 21 to 23 are planned (see Next milestones).
+Status (2026-12-03): v1 and milestones 9 to 20 are done, tested hands-on, and live at https://pixel-synth.sashasagebd.com. Milestones 21 to 24 are planned (see Next milestones).
 
 This file holds what still steers new work: principles, the technical approach, binding decisions and the plan. The full write-ups of finished milestones, with the reasoning behind each detail, are in [HISTORY.md](HISTORY.md). Deferred ideas are in [FUTURE_IDEAS.md](FUTURE_IDEAS.md).
 
@@ -73,7 +73,7 @@ One line each; details in [HISTORY.md](HISTORY.md).
 
 ## Browser support
 
-Chromium (Chrome, Edge) only for now, because Web MIDI is best supported there. Other browsers are Milestone 23.
+Chromium (Chrome, Edge) only for now, because Web MIDI is best supported there. Other browsers are Milestone 24.
 
 ## Performance and latency
 
@@ -119,14 +119,18 @@ Short versions of decisions that constrain new work. Dates and reasons are in HI
 
 In this order, after comparing the app with FL Studio (2026-12-03): protect the work first, then speed up note entry, then quick sound wins, then the bigger editors, then the extras. Each gets its own interview before it's built; the questions listed are for that interview, not decided. Big or rarely used parts (piano roll, automation, MIDI files) load on demand.
 
-21. **MIDI: knob learn and MIDI files.** Right-click a knob, LEARN, turn a hardware knob; mappings saved per browser. Export the song or patterns as .mid; import .mid into patterns.
-   - *To decide:* patterns are at most 4 bars, so do longer imported parts become several patterns plus clips?
-22. **Sampler engine.** A third ENGINE choice (SUB / FM / SMP) playing one sample across the keyboard, with a root note and loop points, sharing filter, envelopes, mono and glide via `SynthEngine`.
-23. **Other browsers.** Test in Firefox and Safari; Safari has no Web MIDI, so hide MIDI there with a message, and fix what else breaks. Worth doing before sharing the link widely.
-
-Time signatures were considered for this list and parked in FUTURE_IDEAS.md (2026-12-03).
+21. **Long patterns.** Decided 2026-12-03 (asked for in the milestone 21 interview: "a piano roll that's endless, like FL Studio"):
+   - **A pattern grows with its notes:** a note drawn, pasted, moved or recorded past the end lengthens the pattern to the bar the note ends in; removing notes never shrinks it. **LEN** becomes a number with - / + to add empty bars or shorten. Up to 999 bars (the song's own limit; `MAX_BARS` goes away as a 4-bar cap).
+   - **Step sequencer:** still one bar on screen; its BAR tabs show a page of 8 bars with ◀ ▶ to move between pages, and follow the playhead while playing. Other views (scrolling, an overview) are in FUTURE_IDEAS.md for a possible rework.
+   - **Piano roll:** shows the whole pattern plus empty bars after it to draw into, and scrolls.
+   - *To check while building:* Song clips (a new clip is one pass of the pattern, as now), LOOP mode with tracks of very different lengths, REC in LOOP (records into the pattern's length, doesn't grow it), IN TIME take lengths, whole-pattern MOVE / PITCH / +BAR tools, audio export length, undo naming.
+22. **MIDI: knob learn and MIDI files.** Decided 2026-12-03:
+   - **Knob learn:** right-click a knob, LEARN, turn a hardware knob or fader (MIDI CC); FORGET removes it. Saved per browser (they belong to the hardware). **A learned track knob follows the keyboard track:** learned on CUTOFF, it controls CUTOFF of whichever track the keyboard plays, so 8 hardware knobs serve every track and links work in every project; MASTER and effect knobs stay fixed. Hardware moves act like mouse drags: undoable, and recorded into lanes by REC in SONG (20b).
+   - **MIDI files:** export the song (SONG) or the current patterns (LOOP) as .mid, one MIDI track per track. Import adds **new tracks** to the project (synth tracks; channel 10 becomes a kit, rows matched to General MIDI drums), up to the 16-track limit; Ctrl+Z removes the import. Each imported part becomes **one long pattern** (milestone 21) placed as a clip.
+23. **Sampler engine.** A third ENGINE choice (SUB / FM / SMP) playing one sample across the keyboard, with a root note and loop points, sharing filter, envelopes, mono and glide via `SynthEngine`.
+24. **Other browsers.** Test in Firefox and Safari; Safari has no Web MIDI, so hide MIDI there with a message, and fix what else breaks. Worth doing before sharing the link widely.
 
 ## Open questions
 
 - **License.** None for now (see Binding decisions).
-- **Browser support beyond Chromium.** Milestone 23.
+- **Browser support beyond Chromium.** Milestone 24.
