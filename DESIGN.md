@@ -1,6 +1,6 @@
 # pixel-synth: design
 
-Status (2026-12-03): v1 and milestones 9 to 15 are done and tested hands-on (live at https://pixel-synth.sashasagebd.com once pushed). Milestones 16 to 23 are planned (see Next milestones).
+Status (2026-12-03): v1 and milestones 9 to 16 are done, tested hands-on, and live at https://pixel-synth.sashasagebd.com. Milestones 17 to 23 are planned (see Next milestones).
 
 This file holds what still steers new work: principles, the technical approach, binding decisions and the plan. The full write-ups of finished milestones, with the reasoning behind each detail, are in [HISTORY.md](HISTORY.md). Deferred ideas are in [FUTURE_IDEAS.md](FUTURE_IDEAS.md).
 
@@ -54,6 +54,7 @@ One line each; details in [HISTORY.md](HISTORY.md).
 13. Patterns A to P per track; Song window with pattern clips; LOOP / SONG playback and export.
 14. Undo / redo (Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y and header buttons), naming what changed and showing where.
 15. Metronome (CLICK) and recording the keyboard into patterns (REC), shown live while held.
+16. Master limiter (LIMIT), per-track EQ (LOW, MID, FREQ, HIGH), stem export.
 
 ## Technical approach
 
@@ -96,7 +97,7 @@ Short versions of decisions that constrain new work. Dates and reasons are in HI
 - **Patterns:** up to 16 (A to P) per synth or drum track, each 1 to 4 bars. A track's `notes` and `lengthBars` are always the *current* pattern; the other letters live in `patterns`. Resolution and sound stay per track.
 - **Song:** saved in the project (`song`: clips, start marker, LOOP/SONG mode). Clips sit on whole bars, repeat by dragging their right edge, and don't overlap in a lane. LOOP plays each track's current pattern; SONG plays from the start marker to the end of the last clip, then stops. Playback goes through `notesInRange`.
 - **Effects:** one shared delay and one shared reverb, with a send per track (starting at zero). Drive is per track. No per-track reverb (too expensive in the browser).
-- **Mix:** volume, pan and master level are stored in the project and used by export. Pan sits after the fader and before the sends; the centre is exactly the track's level (`panGains` in `state/mix.ts`).
+- **Mix:** volume, pan, EQ, master level and LIMIT are stored in the project and used by export. A channel is EQ (low shelf, movable mid, high shelf), fader, then pan, then the sends; the centre is exactly the track's level (`panGains` in `state/mix.ts`). The master runs through our own look-ahead limiter (`audio/limiterCore.ts`, ~1 ms delay, -0.3 dB ceiling, also when off, so switching doesn't jump); the master meter reads after it. Stems render each heard track alone with its own sends, without the limiter, so they add up to the mix.
 - **Synth:** the tone source is pluggable (`SynthEngine`), so filter, envelopes, voices, mono and glide are one shared code path. Each engine keeps its whole sound, so switching engines and back restores everything. Presets belong to an engine.
 - **Mono and slides:** last-note priority with legato glide; a slide note glides into the next note without restarting the envelopes; in a chord step, a mono track plays the highest note.
 - **Drum kits:** rows with any sound (built-in synthesized drums or samples), mapped to General MIDI drum notes. A new hit cuts off the row's previous hit.
@@ -111,12 +112,6 @@ Short versions of decisions that constrain new work. Dates and reasons are in HI
 
 In this order, after comparing the app with FL Studio (2026-12-03): protect the work first, then speed up note entry, then quick sound wins, then the bigger editors, then the extras. Each gets its own interview before it's built; the questions listed are for that interview, not decided. Big or rarely used parts (piano roll, automation, MIDI files) load on demand.
 
-16. **Mix polish: limiter, EQ, stem export.** *Built 2026-12-03, awaiting hands-on testing.* Decided 2026-12-03:
-   - **Master limiter** with a **LIMIT** switch on the MASTER strip, on for every project (older ones too: it only touches peaks that would go over the top, so a mix that never clipped sounds the same). A light shows when it's working, like the CLIP lights. Used in playback and audio export.
-   - **Our own limiter** (a small AudioWorklet looking about 1 ms ahead, ceiling -0.3 dB), not the browser's compressor, which adds about 6 ms of delay to everything.
-   - **Per-track EQ** on every track (input too), before the fader and the sends: **LOW** (shelf, ~120 Hz), **MID** with **MID FREQ** (a band you can move, 200 Hz to 8 kHz), **HIGH** (shelf, ~8 kHz); +-12 dB, flat by default. Knobs in **both the Sound window and the Mixer strips** (the same values, like the sends); the mixer's minimum height grows.
-   - **Stem export:** a STEMS choice in Export audio gives a zip with one WAV per heard track (mute and solo apply), named by track. **Each stem includes its own delay and reverb** (from its sends), so the stems add up to the mix. Stems skip the master limiter (so they sum correctly elsewhere); if any would clip, all are turned down together, keeping the balance.
-   - Settled while building (2026-12-03): the limiter holds the largest overshoot over its 1 ms look-ahead, releases over about 80 ms, and smooths the turn-down over the look-ahead, so peaks never pass the ceiling and nothing clicks; switched off it still delays by the same 1 ms, so switching doesn't jump. The master meter now reads after the limiter (what reaches the speakers). LIMIT is pressed when on and lights yellow while it's turning the mix down. Measured: a mix overloaded to 1.36 comes out at exactly the 0.966 ceiling live and in export; quiet mixes pass unchanged. EQ shelves give their full boost beyond their corners (half of it at the corner, e.g. +7 dB at 110 Hz for LOW +12); the mid band its full boost at MID FREQ. Stems add up to the mix exactly (to 3e-8; synthesized hats differ by their random noise). Stems are named "01 Synth 1.wav"...; the zip "<project> stems.zip". Mixer strips show EQ as HIGH LOW / MID FREQ above PAN; the Mixer opens taller (74 cells) and its minimum is 48; a new Mixer opens just wide enough for its strips (up to its usual width, then it scrolls sideways; added after first testing, `openSize` in `windows/store.ts`). In the Sound window, EQ sits before SENDS. Limiter logic in `audio/limiterCore.ts` (tested), worklet `limiter.worklet.ts`; EQ in `Channel` (`audio/tracks.ts`). First load 121.6 KB.
 17. **Piano roll.** A track window (tag PNO): full pitch range, zoom, snap (off, step, beat), draw, move, resize, box select, a velocity lane, slide marks. Edits the same pattern as the step grid; both can be open at once. Lets note recording turn snapping off.
    - *To decide:* drum kits too? How does the step grid show notes that aren't on a step?
 18. **Editing tools.** Notes: copy and paste, duplicate a selection, transpose (+-1, +-12), shift by a step, CLEAR a pattern. Patterns: optional names, shown on clips. Song: select several clips, copy and paste, Alt-drag to duplicate, insert or delete bars.
