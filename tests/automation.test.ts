@@ -9,10 +9,13 @@ import {
   movePoint,
   noteSound,
   paramOf,
+  recordTouch,
   removeLane,
+  RETURN_TICKS,
   removePoint,
   setPoints,
   SONG_TICKS,
+  thinPoints,
   trackParams,
   VOLUME,
 } from '../src/state/automation.ts'
@@ -174,4 +177,46 @@ test('lane edits are named for undo', () => {
   assert.equal(describeChange(q2, removeLane(q2, id!))?.label, 'DELETE LANE CUTOFF (SYNTH 1)')
   const m = addLane(p, null, 'fx.reverbDecay').project
   assert.equal(describeChange(p, m)?.label, 'ADD LANE REVERB SIZE (MASTER)')
+})
+
+test('recorded moves are thinned to the fewest points within 1% of the knob', () => {
+  const spec = SYNTH_PARAMS.resonance // 0..20
+  // A straight ramp recorded at every tick: just its two ends.
+  const ramp = Array.from({ length: 100 }, (_, i) => ({ tick: i, value: i / 5 }))
+  assert.deepEqual(thinPoints(ramp, spec), [ramp[0], ramp[99]])
+  // A corner is kept.
+  const corner = [...Array.from({ length: 50 }, (_, i) => ({ tick: i, value: i / 5 })), ...Array.from({ length: 50 }, (_, i) => ({ tick: 50 + i, value: 10 - i / 5 }))]
+  const thin = thinPoints(corner, spec)
+  assert.ok(thin.length >= 3 && thin.length <= 4, `${thin.length}`)
+  for (const pt of corner) assert.ok(Math.abs(laneValue(thin, spec, pt.tick) - pt.value) <= 0.01 * 20 + 1e-9)
+})
+
+test('a recorded touch replaces its stretch, then ramps back to the old line', () => {
+  const { p, synth } = setup()
+  const spec = SYNTH_PARAMS.resonance
+  const { project: q } = withLane(p, synth.id, 'synth.resonance', [{ tick: 0, value: 2 }, { tick: 2000, value: 2 }, { tick: 4000, value: 10 }])
+  const samples = [{ tick: 1000, value: 5 }, { tick: 1100, value: 15 }, { tick: 1500, value: 15 }]
+  const r = recordTouch(q, synth.id, 'synth.resonance', samples, 4)
+  const pts = r.song.lanes[0].points
+  // Before the touch: unchanged.
+  close(laneValue(pts, spec, 500), 2)
+  // During: what was played.
+  close(laneValue(pts, spec, 1300), 15)
+  // A 16th after letting go: back on the old line (which ramps 2 -> 10 from 2000 to 4000, so 2 here), and on after it.
+  close(laneValue(pts, spec, 1500 + RETURN_TICKS), 2)
+  close(laneValue(pts, spec, 3000), 6)
+  assert.equal(describeChange(q, r)?.label, 'AUTOMATION RESONANCE (SYNTH 1)')
+})
+
+test('a touch on a setting without a lane creates one, keeping the knob value around it', () => {
+  const { p, synth } = setup()
+  const knob = synth.synth.cutoff
+  const r = recordTouch(p, synth.id, 'synth.cutoff', [{ tick: 960, value: 500 }, { tick: 1200, value: 8000 }], knob)
+  const lane = r.song.lanes[0]
+  assert.equal(lane.param, 'synth.cutoff')
+  const spec = SYNTH_PARAMS.cutoff
+  close(laneValue(lane.points, spec, 0), knob)
+  close(laneValue(lane.points, spec, 1200), 8000)
+  close(laneValue(lane.points, spec, 1200 + RETURN_TICKS), knob)
+  assert.equal(recordTouch(p, synth.id, 'synth.cutoff', [], knob), p) // nothing played
 })

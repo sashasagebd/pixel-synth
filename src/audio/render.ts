@@ -113,7 +113,7 @@ async function renderGraph(p: Project, music: number, total: number, limiter: bo
     pauses.set(frame, [...(pauses.get(frame) ?? []), fn])
   }
   if (automated) {
-    const auto = new Automator(resolver(rack, fx, new Knobbed(ctx, master.gain)))
+    const auto = new Automator(resolver(rack, fx, new Knobbed(ctx, master.gain)), () => ctx.currentTime)
     const book = (t: number) => auto.book(p, Math.floor(clock.tickAt(t)), Math.floor(clock.tickAt(t + AUTO_CHUNK_S)), (tick) => clock.timeOf(tick))
     book(0)
     for (let t = AUTO_CHUNK_S; t < music; t += AUTO_CHUNK_S) {

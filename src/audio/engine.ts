@@ -86,7 +86,7 @@ export class AudioEngine {
     const engine = new AudioEngine(ctx)
     await engine.initMeter()
     engine.tracks = new TrackRack(ctx, engine.master, engine.fx, new SampleBank(ctx))
-    engine.automation = new Automator(resolver(engine.tracks, engine.fx, engine.masterKnob))
+    engine.automation = new Automator(resolver(engine.tracks, engine.fx, engine.masterKnob), () => ctx.currentTime)
     await ctx.resume()
     return engine
   }

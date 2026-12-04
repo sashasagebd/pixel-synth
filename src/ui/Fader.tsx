@@ -5,7 +5,7 @@
  */
 
 import { useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
-import { type AutoRef, useAutomated } from './useAutomated'
+import { type AutoRef, useAutomated, useAutoTouch } from './useAutomated'
 import { dbToGain, FADER_FLOOR_DB, FADER_MARKS, faderToGain, formatDb, gainToDb, gainToFader } from '../state/mix'
 
 const FINE = 0.1 // Shift multiplier for dragging
@@ -21,7 +21,9 @@ type Props = {
 }
 
 export function Fader({ value: own, onChange, defaultValue, label, auto }: Props) {
-  const { shown: value, automated } = useAutomated(auto, own)
+  const { shown, automated } = useAutomated(auto, own)
+  const touch = useAutoTouch(auto)
+  const value = touch.value ?? shown
   const ref = useRef<HTMLDivElement>(null)
   const drag = useRef<{ y: number; pos: number } | null>(null)
   const [active, setActive] = useState(false)
@@ -34,17 +36,20 @@ export function Fader({ value: own, onChange, defaultValue, label, auto }: Props
     e.currentTarget.focus()
     drag.current = { y: e.clientY, pos }
     setActive(true)
+    touch.begin(value)
   }
   const onPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
     const d = drag.current
     const h = ref.current?.clientHeight ?? 0
     if (!d || h === 0) return
     const next = d.pos + ((d.y - e.clientY) / h) * (e.shiftKey ? FINE : 1)
-    onChange(faderToGain(Math.max(0, Math.min(1, next))))
+    const v = faderToGain(Math.max(0, Math.min(1, next)))
+    if (!touch.move(v)) onChange(v)
   }
   const end = () => {
     drag.current = null
     setActive(false)
+    touch.end()
   }
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const dir = e.key === 'ArrowUp' || e.key === 'ArrowRight' ? 1 : e.key === 'ArrowDown' || e.key === 'ArrowLeft' ? -1 : 0

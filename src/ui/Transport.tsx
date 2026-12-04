@@ -13,9 +13,12 @@ import { isTextField } from './textField'
 
 /** Play/stop, tempo and position, in the header. Space toggles play/stop. */
 export function Transport() {
-  const { playing, play, stop, position, takes, noteRec, record } = useApp()
+  const { playing, play, stop, position, takes, noteRec, autoRec, record } = useApp()
   const take = useTake(takes)
-  const recState = useNoteRec(noteRec)
+  // REC records notes in LOOP mode and knob moves in SONG mode (Milestone 20b).
+  const noteState = useNoteRec(noteRec)
+  const autoState = useNoteRec(autoRec)
+  const recState = autoState !== 'idle' ? autoState : noteState
   const recording = recState !== 'idle'
   const click = useClick()
   const keysTrack = useProject((p) => p.tracks.find((t) => t.id === p.keysTrackId))
@@ -28,14 +31,17 @@ export function Transport() {
 
   const toggle = () => (playing ? stop() : void play())
 
-  // Recording is for LOOP mode: switching to SONG ends it.
+  // Note recording is for LOOP mode and knob recording for SONG: switching ends the other.
   useEffect(() => {
-    if (mode === 'song' && recording) noteRec?.stop()
-  }, [mode, recording, noteRec])
+    if (mode === 'song' && noteState !== 'idle') noteRec?.stop()
+    if (mode === 'loop' && autoState !== 'idle') autoRec?.stop()
+  }, [mode, noteState, autoState, noteRec, autoRec])
 
   const recTitle =
     mode === 'song'
-      ? 'Recording works in LOOP mode: switch to LOOP to record'
+      ? recording
+        ? 'Stop recording knob moves (the song keeps playing)'
+        : `Record knob moves: while SONG plays, turning a knob or fader writes it into its lane. Ctrl+Z removes each touch.${playing ? '' : ' Starts with a 1-bar count-in.'}`
       : inputBusy
         ? 'The input is being recorded'
         : recording
@@ -99,9 +105,9 @@ export function Transport() {
       <button
         className={`seq-btn transport-rec${recording ? ' danger' : ''}`}
         aria-pressed={recording}
-        disabled={!recording && (mode === 'song' || inputBusy || !keysTrack)}
+        disabled={!recording && (inputBusy || (mode === 'loop' && !keysTrack))}
         title={recTitle}
-        onClick={() => (recording ? noteRec?.stop() : void record())}
+        onClick={() => (recording ? (autoState !== 'idle' ? autoRec?.stop() : noteRec?.stop()) : void record())}
       >
         {recState === 'starting' ? '● ...' : '● REC'}
       </button>

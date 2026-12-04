@@ -16,13 +16,7 @@ export type SampleToPack = { id: string; name: string; type: string; bytes: Uint
 export type UnpackedSample = FileSample & { bytes: Uint8Array }
 
 /** Sample ids that kit rows in the project use. */
-export function usedSampleIds(p: Project): Set<string> {
-  const ids = new Set<string>()
-  for (const t of p.tracks) {
-    if (t.kind === 'drum') for (const r of t.rows) if (r.source.kind === 'sample') ids.add(r.source.sampleId)
-  }
-  return ids
-}
+export { usedSampleIds } from '../state/tracks.ts'
 
 const EXT: Record<string, string> = {
   'audio/wav': 'wav',

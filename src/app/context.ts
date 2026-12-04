@@ -1,6 +1,7 @@
 import { createContext, useContext } from 'react'
 import type { AudioEngine } from '../audio/engine'
 import type { NoteRecorder } from '../audio/noteRecorder'
+import type { AutoRecorder } from '../audio/autoRecorder'
 import type { TakeRecorder } from '../audio/takeRecorder'
 import type { MidiInput } from '../midi/midi'
 
@@ -26,7 +27,9 @@ export type AppState = {
   takes: TakeRecorder | null
   /** Recording the keyboard into the keyboard track (null until audio starts). */
   noteRec: NoteRecorder | null
-  /** REC: starts audio if needed, then note recording (with a count-in from stopped). */
+  /** Recording knob moves into automation lanes: REC in SONG mode (null until audio starts). */
+  autoRec: AutoRecorder | null
+  /** REC: starts audio if needed, then note recording (LOOP) or knob recording (SONG), with a count-in from stopped. */
   record: () => Promise<void>
 }
 

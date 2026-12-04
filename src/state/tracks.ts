@@ -214,3 +214,12 @@ export function sampleUses(p: Project, sampleId: string): number {
   }
   return n
 }
+
+/** Sample ids the project's kits use. */
+export function usedSampleIds(p: Project): Set<string> {
+  const ids = new Set<string>()
+  for (const t of p.tracks) {
+    if (t.kind === 'drum') for (const r of t.rows) if (r.source.kind === 'sample') ids.add(r.source.sampleId)
+  }
+  return ids
+}

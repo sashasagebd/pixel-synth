@@ -6,7 +6,7 @@
 
 import { useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { fromKnob, type ParamSpec, toKnob } from '../state/sound'
-import { type AutoRef, useAutomated } from './useAutomated'
+import { type AutoRef, useAutomated, useAutoTouch } from './useAutomated'
 
 const BLOCKS = 13
 const DRAG_PX = 150 // full range per this many pixels of vertical drag
@@ -32,7 +32,9 @@ type Props = {
 export function Knob({ spec, value: own, onChange, label = spec.label, auto }: Props) {
   const [active, setActive] = useState(false)
   const drag = useRef<{ y: number; k: number } | null>(null)
-  const { shown: value, automated } = useAutomated(auto, own)
+  const { shown, automated } = useAutomated(auto, own)
+  const touch = useAutoTouch(auto)
+  const value = touch.value ?? shown
   const k = toKnob(spec, value)
   // Bipolar parameters light from the centre (e.g. octave, envelope amount).
   const bipolar = spec.min < 0 && spec.max > 0
@@ -48,16 +50,19 @@ export function Knob({ spec, value: own, onChange, label = spec.label, auto }: P
     e.currentTarget.focus()
     drag.current = { y: e.clientY, k }
     setActive(true)
+    touch.begin(value)
   }
   const onPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
     const d = drag.current
     if (!d) return
     const delta = ((d.y - e.clientY) / DRAG_PX) * (e.shiftKey ? FINE : 1)
-    onChange(fromKnob(spec, d.k + delta))
+    const v = fromKnob(spec, d.k + delta)
+    if (!touch.move(v)) onChange(v)
   }
   const end = () => {
     drag.current = null
     setActive(false)
+    touch.end()
   }
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const dir = e.key === 'ArrowUp' || e.key === 'ArrowRight' ? 1 : e.key === 'ArrowDown' || e.key === 'ArrowLeft' ? -1 : 0

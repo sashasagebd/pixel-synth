@@ -139,6 +139,8 @@ export class Scheduler {
   private readonly clock = new Clock()
   private readonly worker: Worker
   private nextTick = 0
+  /** Nothing plays before this tick: the count-in (bar 1 in LOOP, or the start marker in SONG). */
+  private countInTo = 0
   private playing = false
   private readonly ctx: BaseAudioContext
   private readonly getProject: () => Project
@@ -149,7 +151,7 @@ export class Scheduler {
    * Called for every beat as it's booked (Milestone 15: the metronome), with
    * its tick (negative during a count-in) and audio time.
    */
-  onBeat: (tick: number, time: number) => void = () => {}
+  onBeat: (tick: number, time: number, countIn: boolean) => void = () => {}
   /** Called when playback starts and when the tempo changes, with tick 0's audio time (Milestone 19: synced LFOs). */
   onGrid: (time0: number, bpm: number) => void = () => {}
   /** Called for each stretch of ticks [from, to) as it's booked (Milestone 20: automation), with the tick-to-time map. */
@@ -170,9 +172,9 @@ export class Scheduler {
     return this.playing
   }
 
-  /** Current position in ticks (absolute, unlooped), for the playhead. Holds at 0 during a count-in. */
+  /** Current position in ticks (absolute, unlooped), for the playhead. Holds where the music starts during a count-in. */
   get position(): number {
-    return Math.max(0, this.tick)
+    return this.playing ? Math.max(this.countInTo, this.tick) : 0
   }
 
   /** Like `position`, but negative during a count-in before bar 1. */
@@ -191,12 +193,14 @@ export class Scheduler {
   }
 
   /** `fromTick` below 0 starts before bar 1 (a recording's count-in); nothing plays until tick 0. */
-  start(fromTick = 0) {
+  /** `countInTo`: where the music starts after a count-in from `fromTick` (Milestone 20b: SONG from its marker). */
+  start(fromTick = 0, countInTo = 0) {
     if (this.playing) return
     this.clock.bpm = this.getProject().bpm
     this.clock.anchorTick = fromTick
     this.clock.anchorTime = this.ctx.currentTime + START_DELAY_S
     this.nextTick = fromTick
+    this.countInTo = Math.max(0, countInTo)
     this.playing = true
     this.onGrid(this.clock.timeOf(0), this.clock.bpm)
     this.worker.postMessage(TIMER_MS)
@@ -234,13 +238,14 @@ export class Scheduler {
 
     const to = Math.floor(this.clock.tickAt(now + LOOKAHEAD_S))
     if (to <= this.nextTick) return
-    const due = notesInRange(project, this.nextTick, to)
+    const from = Math.max(this.nextTick, this.countInTo)
+    const due = notesInRange(project, from, to)
     try {
-      this.onBook(project, this.nextTick, to, (tick) => this.clock.timeOf(tick))
+      if (to > from) this.onBook(project, from, to, (tick) => this.clock.timeOf(tick))
     } catch (err) {
       console.error('Could not play automation', err)
     }
-    for (let beat = Math.ceil(this.nextTick / PPQ) * PPQ; beat < to; beat += PPQ) this.onBeat(beat, this.clock.timeOf(beat))
+    for (let beat = Math.ceil(this.nextTick / PPQ) * PPQ; beat < to; beat += PPQ) this.onBeat(beat, this.clock.timeOf(beat), beat < this.countInTo || beat < 0)
     // Move on first: if booking a note fails, the loop must not re-book the
     // same moment every pump (that sounds like one note stuck on repeat).
     this.nextTick = to

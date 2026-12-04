@@ -3,6 +3,7 @@ import { AppContext, type AppState } from './app/context'
 import { clickPref } from './app/clickPref'
 import { Metronome } from './audio/click'
 import { NoteRecorder } from './audio/noteRecorder'
+import { AutoRecorder } from './audio/autoRecorder'
 import { AudioEngine } from './audio/engine'
 import { soundAt } from './audio/automation'
 import { Scheduler } from './audio/scheduler'
@@ -44,9 +45,11 @@ export function App() {
   const takesRef = useRef<TakeRecorder | null>(null)
   const [noteRec, setNoteRec] = useState<NoteRecorder | null>(null)
   const noteRecRef = useRef<NoteRecorder | null>(null)
+  const [autoRec, setAutoRec] = useState<AutoRecorder | null>(null)
+  const autoRecRef = useRef<AutoRecorder | null>(null)
   const metronomeRef = useRef<Metronome | null>(null)
   // The recorder starts the transport for a count-in; set below, once playFrom exists.
-  const playFromRef = useRef<(fromTick: number) => Promise<void>>(async () => {})
+  const playFromRef = useRef<(fromTick: number, countInTo?: number) => Promise<void>>(async () => {})
 
   /** Starts audio (and asks for MIDI). Must run from a user gesture. Safe to call repeatedly. */
   const start = useCallback(() => {
@@ -60,13 +63,16 @@ export function App() {
         created.ctx,
         projectStore.get,
         (track, note, time, duration, glide, tick) =>
-          created.tracks.instrument(track.id)?.trigger(note.pitch, note.velocity, time, duration, glide, soundAt(projectStore.get(), track, tick)),
+          created.tracks
+            .instrument(track.id)
+            ?.trigger(note.pitch, note.velocity, time, duration, glide, soundAt(projectStore.get(), track, tick, created.automation.holds)),
         () => {
           created.tracks.stopTriggered()
           created.automation.releaseAll()
         },
         () => {
           // The song played to its end.
+          autoRecRef.current?.stop()
           created.automation.releaseLater()
           takesRef.current?.transportStopped()
           noteRecRef.current?.stop()
@@ -80,7 +86,7 @@ export function App() {
       metronomeRef.current = metronome
       scheduler.onGrid = (time0, bpm) => created.tracks.setGrid(time0, bpm)
       scheduler.onBook = (p, from, to, timeOf) => created.automation.book(p, from, to, timeOf)
-      scheduler.onBeat = (tick, time) => clicks(tick) && metronome.click(time, tick % BAR_TICKS === 0)
+      scheduler.onBeat = (tick, time, countIn) => (countIn || clickPref.get()) && metronome.click(time, tick % BAR_TICKS === 0)
       const outputDelay = () => (created.ctx.baseLatency ?? 0) + (created.ctx.outputLatency ?? 0)
       noteRecRef.current = new NoteRecorder({
         isPlaying: () => scheduler.isPlaying,
@@ -90,6 +96,15 @@ export function App() {
         latency: outputDelay,
       })
       setNoteRec(noteRecRef.current)
+      autoRecRef.current = new AutoRecorder({
+        isPlaying: () => scheduler.isPlaying,
+        tickAt: (time) => scheduler.tickAt(time),
+        start: (fromTick, countInTo) => playFromRef.current(fromTick, countInTo),
+        now: () => created.ctx.currentTime,
+        latency: outputDelay,
+        automation: () => created.automation,
+      })
+      setAutoRec(autoRecRef.current)
       takesRef.current = new TakeRecorder(
         created,
         {
@@ -147,14 +162,14 @@ export function App() {
   )
 
   /** Starts playback at `fromTick` (below 0 for a recording's count-in before bar 1). */
-  const playFrom = useCallback(async (fromTick: number) => {
+  const playFrom = useCallback(async (fromTick: number, countInTo = 0) => {
     const request = ++playRequest.current
     const e = await start()
     // Samples decode in the background; without waiting, the first loop's
     // sample hits would be skipped (most visibly on the very first Play).
     await e.tracks.samplesReady(projectStore.get())
     if (request !== playRequest.current) return // Stop was pressed while loading
-    schedulerRef.current?.start(fromTick)
+    schedulerRef.current?.start(fromTick, countInTo)
     setPlaying(true)
   }, [start])
   useEffect(() => {
@@ -172,6 +187,7 @@ export function App() {
     schedulerRef.current?.stop()
     takesRef.current?.transportStopped() // an in-time take can't finish without the loop
     noteRecRef.current?.stop()
+    autoRecRef.current?.stop()
     metronomeRef.current?.stop()
     engineRef.current?.stopPreview() // Stop means silence, previews included
     setPlaying(false)
@@ -179,10 +195,11 @@ export function App() {
 
   const position = useCallback(() => schedulerRef.current?.position ?? 0, [])
 
-  /** REC: starts audio if needed, then records the keyboard into the keyboard track. */
+  /** REC: starts audio if needed, then records the keyboard into the keyboard track (LOOP) or knob moves into lanes (SONG). */
   const record = useCallback(async () => {
     await start()
-    await noteRecRef.current?.start()
+    if (projectStore.get().song.mode === 'song') await autoRecRef.current?.start()
+    else await noteRecRef.current?.start()
   }, [start])
 
   // Dev-only handle for driving the app from automated browser checks.
@@ -190,7 +207,7 @@ export function App() {
     if (!import.meta.env.DEV) return
     void Promise.all([import('./samples/library'), import('./samples/import')]).then(([lib, imp]) =>
       Object.assign(window, {
-        __px: { projectStore, play, stop, record, engine: () => engineRef.current, takes: () => takesRef.current, noteRec: () => noteRecRef.current, samples: lib.sampleLibrary, importFiles: imp.importFiles },
+        __px: { projectStore, play, stop, record, engine: () => engineRef.current, takes: () => takesRef.current, noteRec: () => noteRecRef.current, autoRec: () => autoRecRef.current, samples: lib.sampleLibrary, importFiles: imp.importFiles },
       }),
     )
   }, [play, stop, record])
@@ -249,8 +266,8 @@ export function App() {
   }, [engine, noteOn, noteOff])
 
   const app = useMemo<AppState>(
-    () => ({ engine, midi, midiError, activeNotes, noteOn, noteOff, startAudio: start, playing, play, stop, position, preview, takes, noteRec, record }),
-    [engine, midi, midiError, activeNotes, noteOn, noteOff, start, playing, play, stop, position, preview, takes, noteRec, record],
+    () => ({ engine, midi, midiError, activeNotes, noteOn, noteOff, startAudio: start, playing, play, stop, position, preview, takes, noteRec, autoRec, record }),
+    [engine, midi, midiError, activeNotes, noteOn, noteOff, start, playing, play, stop, position, preview, takes, noteRec, autoRec, record],
   )
 
   return (

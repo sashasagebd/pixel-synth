@@ -5,17 +5,11 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { useApp } from '../app/context'
-import {
-  type AudioFormat,
-  exportAudio,
-  exportStems,
-  type ExportChoice,
-  exportOptions,
-  exportProject,
-  hasWork,
-  importProject,
-  newProject,
-} from '../io/projectActions'
+import type { AudioFormat } from '../io/projectActions'
+import { type ExportChoice, exportOptions, hasWork, newProject } from '../io/projectBasics'
+
+/** Exports and imports (with the renderer and zip code) load when first used. */
+const actions = () => import('../io/projectActions')
 import { isAudible } from '../state/tracks'
 import { renderSeconds } from '../audio/renderPlan'
 import { formatDuration } from '../samples/library'
@@ -65,7 +59,7 @@ export function ProjectMenu() {
     if (!choice && opts.all.count > 0 && opts.all.count !== opts.used.count) return setExporting('choose')
     setExporting('busy')
     try {
-      await exportProject(choice ?? 'used')
+      await (await actions()).exportProject(choice ?? 'used')
       setNotice({ tone: 'ok', lines: ['Project exported.'] })
       const next = afterExport.current
       afterExport.current = null
@@ -91,7 +85,7 @@ export function ProjectMenu() {
       return setNotice({ tone: 'ok', lines: ['Started a new project.'] })
     }
     try {
-      const r = await importProject(p.file)
+      const r = await (await actions()).importProject(p.file)
       const samples = [r.samplesAdded && `${r.samplesAdded} sample${r.samplesAdded > 1 ? 's' : ''} added`, r.samplesReused && `${r.samplesReused} already in your library`]
         .filter(Boolean)
         .join(', ')
@@ -239,11 +233,11 @@ function AudioExportDialog({ onClose }: { onClose: (n?: Notice) => void }) {
       const onProgress = (stage: string, fraction: number) => setProgress({ stage, fraction })
       const lines: string[] = []
       if (stems) {
-        const r = await exportStems(loops, tail, onProgress)
+        const r = await (await actions()).exportStems(loops, tail, onProgress)
         lines.push(`Exported ${r.count} stem${r.count === 1 ? '' : 's'} of ${formatDuration(r.seconds)} as WAV files in a zip.`)
         if (r.normalized) lines.push('Together they were louder than full scale, so all were turned down by the same amount.')
       } else {
-        const r = await exportAudio(format, loops, tail, onProgress)
+        const r = await (await actions()).exportAudio(format, loops, tail, onProgress)
         lines.push(`Exported ${formatDuration(r.seconds)} of audio as ${format.toUpperCase()}.`)
         if (r.normalized) lines.push('The mix was louder than full scale, so it was turned down to avoid distortion.')
       }

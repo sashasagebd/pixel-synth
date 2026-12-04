@@ -255,3 +255,64 @@ export function parseLanes(raw: unknown, tracks: readonly Track[]): AutoLane[] {
   }
   return lanes
 }
+
+// --- Recording knob moves (Milestone 20b) ---
+
+/** After a touch is let go, the lane ramps back to its old line over this long (a 16th). */
+export const RETURN_TICKS = PPQ / 4
+/** Recorded moves are thinned to stay within this much of the knob's travel. */
+export const THIN_TOLERANCE = 0.01
+
+/**
+ * The fewest points that keep the line within `tolerance` of every recorded
+ * one, measured in knob position (Ramer-Douglas-Peucker, vertical distance).
+ */
+export function thinPoints(points: readonly AutoPoint[], spec: ParamSpec, tolerance = THIN_TOLERANCE): AutoPoint[] {
+  if (points.length <= 2) return [...points]
+  const k = points.map((x) => toKnob(spec, x.value))
+  const keep = new Set([0, points.length - 1])
+  const split = (a: number, b: number) => {
+    let worst = -1
+    let at = -1
+    for (let i = a + 1; i < b; i++) {
+      const span = points[b].tick - points[a].tick
+      const f = span > 0 ? (points[i].tick - points[a].tick) / span : 0
+      const d = Math.abs(k[i] - (k[a] + f * (k[b] - k[a])))
+      if (d > worst) [worst, at] = [d, i]
+    }
+    if (worst <= tolerance) return
+    keep.add(at)
+    split(a, at)
+    split(at, b)
+  }
+  split(0, points.length - 1)
+  return points.filter((_, i) => keep.has(i))
+}
+
+/**
+ * Writes one touch into a setting's lane (creating the lane if needed):
+ * the recorded moves replace the lane from where the touch began to a 16th
+ * after it ended, where the lane ramps back to its old line. The old line is
+ * the lane as it was, or (no points yet) `knob`, the knob's own value, so the
+ * song before and after the touch sounds as it did.
+ */
+export function recordTouch(p: Project, trackId: string | null, key: string, samples: readonly AutoPoint[], knob: number): Project {
+  if (samples.length === 0) return p
+  let lane = laneFor(p.song, trackId, key)
+  if (!lane) {
+    const r = addLane(p, trackId, key)
+    if (!r.id) return p
+    p = r.project
+    lane = p.song.lanes.find((l) => l.id === r.id)!
+  }
+  const param = paramOf(p, lane)
+  if (!param) return p
+  const before = lane.points
+  const old = (tick: number) => (before.length > 0 ? laneValue(before, param.spec, tick) : knob)
+  const sorted = sortPoints(samples.map((x) => ({ tick: Math.max(0, Math.round(x.tick)), value: x.value })))
+  const start = sorted[0].tick
+  const back = Math.min(SONG_TICKS, sorted[sorted.length - 1].tick + RETURN_TICKS)
+  const kept = before.filter((x) => x.tick < start || x.tick > back)
+  const written = [{ tick: start, value: old(start) }, ...thinPoints(sorted, param.spec), { tick: back, value: old(back) }]
+  return setPoints(p, lane.id, [...kept, ...written])
+}

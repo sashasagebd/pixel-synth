@@ -4,7 +4,7 @@
  * knob's own. Re-renders only when the shown value moves visibly.
  */
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useApp } from '../app/context'
 import { laneActs, laneFor, laneValue, paramOf } from '../state/automation'
 import { useProject } from '../state/projectStore'
@@ -32,4 +32,38 @@ export function useAutomated(ref: AutoRef | undefined, value: number): { shown: 
   }, [following, lane, spec, position])
 
   return { shown: following && live !== null ? live : value, automated: acts }
+}
+
+/**
+ * Recording knob moves (Milestone 20b): while REC records in SONG, grabbing
+ * a knob is a touch, written into its lane instead of changing the knob's own
+ * setting. `move` returns true when it was recorded; `value` is the hand's
+ * value to show while held.
+ */
+export function useAutoTouch(ref: AutoRef | undefined) {
+  const { autoRec } = useApp()
+  const touching = useRef(false)
+  const [value, setValue] = useState<number | null>(null)
+  const setting = ref && { trackId: ref.trackId, param: ref.key }
+  return {
+    value,
+    begin(v: number) {
+      touching.current = !!setting && !!autoRec?.touch(setting, v)
+      if (touching.current) setValue(v)
+    },
+    move(v: number): boolean {
+      if (touching.current && setting && autoRec?.move(setting, v)) {
+        setValue(v)
+        return true
+      }
+      if (touching.current) setValue(null)
+      touching.current = false
+      return false
+    },
+    end() {
+      if (touching.current && setting) autoRec?.release(setting)
+      touching.current = false
+      setValue(null)
+    },
+  }
 }
