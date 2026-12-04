@@ -49,7 +49,66 @@ export const SYNTH_PARAMS = {
   mDecay: { label: 'D', min: 0.01, max: 4, default: 0.5, scale: 'log', format: ms },
   mSustain: { label: 'S', min: 0, max: 1, default: 0.3, scale: 'linear', format: pct },
   mRelease: { label: 'R', min: 0.01, max: 4, default: 0.3, scale: 'log', format: ms },
+  // LFO (Milestone 19): DEPTH 0 (off) by default, so sounds made before it don't change.
+  lfoDepth: { label: 'DEPTH', min: 0, max: 1, default: 0, scale: 'linear', format: pct },
+  lfoRate: { label: 'RATE', min: 0.05, max: 20, default: 4, scale: 'log', format: (v) => (v < 1 ? `${v.toFixed(2)}Hz` : `${v.toFixed(1)}Hz`) },
+  lfoDiv: { label: 'RATE', min: 0, max: 10, default: 7, scale: 'linear', step: 1, format: (v) => LFO_DIVS[Math.round(v)]?.label ?? '' },
 } satisfies Record<string, ParamSpec>
+
+/**
+ * Synced LFO rates, slowest first (the knob turns up to faster), as the
+ * length of one LFO cycle in beats.
+ */
+export const LFO_DIVS = [
+  { label: '4BAR', beats: 16 },
+  { label: '2BAR', beats: 8 },
+  { label: '1BAR', beats: 4 },
+  { label: '1/2', beats: 2 },
+  { label: '1/2T', beats: 4 / 3 },
+  { label: '1/4', beats: 1 },
+  { label: '1/4T', beats: 2 / 3 },
+  { label: '1/8', beats: 1 / 2 },
+  { label: '1/8T', beats: 1 / 3 },
+  { label: '1/16', beats: 1 / 4 },
+  { label: '1/16T', beats: 1 / 6 },
+] as const
+
+/** What the LFO moves. FM (the FM amount) only on the FM engine. */
+export const LFO_TARGETS = ['pitch', 'cutoff', 'volume', 'pan', 'fm'] as const
+export type LfoTarget = (typeof LFO_TARGETS)[number]
+export const LFO_TARGET_LABEL: Record<LfoTarget, string> = { pitch: 'PITCH', cutoff: 'CUT', volume: 'VOL', pan: 'PAN', fm: 'FM' }
+
+/**
+ * How far the LFO moves its target at a DEPTH (0..1), each in its own unit:
+ * pitch in cents (squared, so small vibratos get most of the knob; up to an
+ * octave), cutoff in cents (up to 4 octaves), volume as the fraction it dips,
+ * pan as the width (1 = hard left to hard right), FM as FM amount.
+ */
+export function lfoAmount(target: LfoTarget, depth: number): number {
+  switch (target) {
+    case 'pitch':
+      return 1200 * depth * depth
+    case 'cutoff':
+      return 4 * 1200 * depth
+    case 'fm':
+      return 5 * depth
+    default:
+      return depth
+  }
+}
+
+/** DEPTH's knob for a target: the same 0..1 range, read out in the target's unit. */
+export function lfoDepthSpec(target: LfoTarget): ParamSpec {
+  const a = (d: number) => lfoAmount(target, d)
+  const format: Record<LfoTarget, (d: number) => string> = {
+    pitch: (d) => `${Math.round(a(d))}c`,
+    cutoff: (d) => `${(a(d) / 1200).toFixed(1)}oct`,
+    volume: pct,
+    pan: pct,
+    fm: (d) => a(d).toFixed(1),
+  }
+  return { ...SYNTH_PARAMS.lfoDepth, format: format[target] }
+}
 
 export type SynthParamKey = keyof typeof SYNTH_PARAMS
 export const ENGINES = ['sub', 'fm'] as const
@@ -61,7 +120,17 @@ export const ENGINE_LABEL: Record<Engine, string> = { sub: 'SUB', fm: 'FM' }
  * is the subtractive oscillator, `fmWave` the FM modulator. `mono`: one note
  * at a time on a single voice, with glide (Milestone 10).
  */
-export type SynthParams = { engine: Engine; wave: Wave; fmWave: Wave; mono: boolean } & Record<SynthParamKey, number>
+export type SynthParams = {
+  engine: Engine
+  wave: Wave
+  fmWave: Wave
+  mono: boolean
+  /** LFO (Milestone 19): its wave, what it moves, synced to the tempo, and restarted by each note. */
+  lfoWave: Wave
+  lfoTarget: LfoTarget
+  lfoSync: boolean
+  lfoTrig: boolean
+} & Record<SynthParamKey, number>
 
 /** Settings only one engine uses; the rest (octave, filter, envelopes, voice, drive) are shared. */
 export const ENGINE_ONLY: Record<Engine, readonly (keyof SynthParams)[]> = {
@@ -101,7 +170,17 @@ export type FxSettings = Record<keyof typeof FX_PARAMS, number>
 const defaults = <T extends Record<string, ParamSpec>>(specs: T) =>
   Object.fromEntries(Object.entries(specs).map(([k, s]) => [k, s.default])) as Record<keyof T, number>
 
-export const defaultSynth = (): SynthParams => ({ engine: 'sub', wave: 'sawtooth', fmWave: 'sine', mono: false, ...defaults(SYNTH_PARAMS) })
+export const defaultSynth = (): SynthParams => ({
+  engine: 'sub',
+  wave: 'sawtooth',
+  fmWave: 'sine',
+  mono: false,
+  lfoWave: 'sine',
+  lfoTarget: 'pitch',
+  lfoSync: true,
+  lfoTrig: false,
+  ...defaults(SYNTH_PARAMS),
+})
 export const defaultSends = (): Sends => defaults(SEND_PARAMS)
 export const defaultEq = (): Eq => defaults(EQ_PARAMS)
 export const defaultFx = (): FxSettings => defaults(FX_PARAMS)
@@ -138,11 +217,23 @@ export function sanitize<T extends Record<string, ParamSpec>>(specs: T, raw: unk
 }
 
 export function sanitizeSynth(raw: unknown): SynthParams {
-  const r = raw as { engine?: unknown; wave?: unknown; fmWave?: unknown; mono?: unknown } | null
+  const r = raw as Partial<Record<keyof SynthParams, unknown>> | null
   const engine = ENGINES.find((e) => e === r?.engine) ?? 'sub'
   const wave = WAVES.find((w) => w === r?.wave) ?? 'sawtooth'
   const fmWave = WAVES.find((w) => w === r?.fmWave) ?? 'sine'
-  return { engine, wave, fmWave, mono: r?.mono === true, ...sanitize(SYNTH_PARAMS, raw) }
+  const lfoWave = WAVES.find((w) => w === r?.lfoWave) ?? 'sine'
+  const target = LFO_TARGETS.find((t) => t === r?.lfoTarget && (t !== 'fm' || engine === 'fm')) ?? 'pitch'
+  return {
+    engine,
+    wave,
+    fmWave,
+    mono: r?.mono === true,
+    lfoWave,
+    lfoTarget: target,
+    lfoSync: r?.lfoSync !== false,
+    lfoTrig: r?.lfoTrig === true,
+    ...sanitize(SYNTH_PARAMS, raw),
+  }
 }
 
 export type Preset = { name: string; params: SynthParams }

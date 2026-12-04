@@ -22,6 +22,7 @@ import type { RecorderCommand, RecorderResult } from './worklets/recorder.workle
 import type { SampleBank } from './sampleBank'
 import { inputDevice } from './inputDevice'
 import { driveCurve, SubtractiveSynth } from './synth'
+import type { Grid } from './lfo'
 
 type MeterListener = (r: MeterReading) => void
 const SMOOTH = 0.01 // s, for volume/mute changes without clicks
@@ -150,6 +151,8 @@ class SynthInstrument implements Instrument {
   setSustain = (on: boolean) => this.synth.setSustain(on)
   allNotesOff = () => this.synth.allNotesOff()
   stopTriggered = () => this.synth.stopTriggered()
+  setGrid = (g: Grid) => this.synth.setGrid(g)
+  dispose = () => this.synth.dispose()
 }
 
 /** Built-in drums are synthesized hot; samples play at their own level. */
@@ -446,6 +449,8 @@ export class TrackRack {
   private readonly master: AudioNode
   private readonly fx: SharedFx
   readonly bank: SampleBank
+  /** Where the bars are, for synced LFOs: tick 0's audio time (set by playback) and the tempo. */
+  private grid: Grid = { time0: 0, bpm: 120 }
 
   constructor(ctx: BaseAudioContext, master: AudioNode, fx: SharedFx, bank: SampleBank) {
     this.ctx = ctx
@@ -456,6 +461,7 @@ export class TrackRack {
 
   /** Creates, updates and removes track audio to match the project. Cheap to call on every change. */
   sync(project: Project) {
+    if (project.bpm !== this.grid.bpm) this.grid = { ...this.grid, bpm: project.bpm }
     // Decode samples that kits use (in the background); free ones no longer used.
     const used = usedSamples(project)
     for (const id of used) void this.bank.load(id)
@@ -466,7 +472,7 @@ export class TrackRack {
       if (!ids.has(id)) {
         slot.instrument.allNotesOff()
         slot.instrument.stopTriggered()
-        if (slot.instrument instanceof InputInstrument) slot.instrument.dispose()
+        if (slot.instrument instanceof InputInstrument || slot.instrument instanceof SynthInstrument) slot.instrument.dispose()
         slot.channel.dispose()
         this.slots.delete(id)
       }
@@ -485,7 +491,10 @@ export class TrackRack {
         this.slots.set(track.id, slot)
       }
       if (track.kind === 'drum' && slot.instrument instanceof DrumInstrument) slot.instrument.kit = track
-      if (track.kind === 'synth' && slot.instrument instanceof SynthInstrument) slot.instrument.setParams(track.synth)
+      if (track.kind === 'synth' && slot.instrument instanceof SynthInstrument) {
+        slot.instrument.setGrid(this.grid)
+        slot.instrument.setParams(track.synth)
+      }
       if (track.kind === 'input' && slot.instrument instanceof InputInstrument) slot.instrument.update(track)
       slot.channel.setLevel(isAudible(project, track) ? track.volume : 0)
       slot.channel.setSends(track.sends)
@@ -523,6 +532,12 @@ export class TrackRack {
 
   stopTriggered() {
     for (const s of this.slots.values()) s.instrument.stopTriggered()
+  }
+
+  /** Playback started or the tempo changed: synced LFOs line up with the bars from tick 0 at `time0`. */
+  setGrid(time0: number, bpm: number) {
+    this.grid = { time0, bpm }
+    for (const s of this.slots.values()) if (s.instrument instanceof SynthInstrument) s.instrument.setGrid(this.grid)
   }
 
   dispose() {

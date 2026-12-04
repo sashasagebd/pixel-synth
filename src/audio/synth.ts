@@ -1,6 +1,7 @@
 import { defaultSynth, type SynthParams } from '../state/sound'
 import { VELOCITY } from '../state/pattern'
 import { type Glide, glideAt } from './mono'
+import { type Grid, lfoHz, lfoSetup, startLfo, TrackLfo } from './lfo'
 
 /** What any synth engine offers, so a second engine (FM, wavetable) can slot in. */
 export interface SynthEngine {
@@ -28,6 +29,8 @@ type Tone = {
   oscs: OscillatorNode[]
   pitched: { param: AudioParam; factor: number }[]
   envs: (Shape & { release: number })[]
+  /** FM: the modulation amount, which the LFO can move. */
+  fmIndex?: AudioParam
 }
 
 /** An envelope's attack and decay, so they can be picked up again after a release is undone. */
@@ -48,7 +51,16 @@ function resume(s: Shape, t: number) {
  * `pitch`: the latest glide (or steady pitch), to know the frequency at any moment.
  * `releaseAt`: when its release is booked (Infinity if none), so a glide can undo just that.
  */
-type Voice = Tone & { amp: GainNode; filter: BiquadFilterNode; cutoff: number; pitch: Glide; releaseAt: number; shapes: Shape[] }
+type Voice = Tone & {
+  amp: GainNode
+  filter: BiquadFilterNode
+  cutoff: number
+  pitch: Glide
+  releaseAt: number
+  shapes: Shape[]
+  /** TRIG: the note's own LFO, stopped with the note. */
+  lfoSrc?: AudioBufferSourceNode
+}
 
 /** The one sounding voice of a mono part (sequencer or live), and until when it's booked to sound. */
 type MonoVoice = { voice: Voice; end: number }
@@ -106,6 +118,10 @@ export class SubtractiveSynth implements SynthEngine {
   private readonly bus: GainNode
   private readonly shaper: WaveShaperNode
   private readonly makeup: GainNode
+  /** Where the bars are, for a synced LFO. */
+  private grid: Grid = { time0: 0, bpm: 120 }
+  /** The track's free-running LFO (TRIG off), while one is in use. */
+  private trackLfo: TrackLfo | null = null
 
   constructor(ctx: BaseAudioContext, out: AudioNode, params: SynthParams = defaultSynth()) {
     this.ctx = ctx
@@ -126,6 +142,29 @@ export class SubtractiveSynth implements SynthEngine {
       // Drive makes things louder; bring the level back down a little.
       this.makeup.gain.value = 1 / (1 + p.drive * 1.5)
     }
+    this.syncLfo()
+  }
+
+  /** Tells the synth where the bars are (playback started, or the tempo changed). */
+  setGrid(grid: Grid) {
+    if (grid.time0 === this.grid.time0 && grid.bpm === this.grid.bpm) return
+    this.grid = grid
+    this.syncLfo()
+  }
+
+  /** Keeps the free-running LFO in step with the settings: there only when it's used and not per note. */
+  private syncLfo() {
+    const p = this.params
+    const setup = lfoSetup(p)
+    let lfo = this.trackLfo
+    if (lfo && (!setup || setup.trig || setup.target !== lfo.target || setup.wave !== lfo.wave)) {
+      lfo.dispose()
+      lfo = this.trackLfo = null
+    }
+    if (!setup || setup.trig) return
+    lfo ??= this.trackLfo = new TrackLfo(this.ctx, setup)
+    lfo.setAmount(setup.amount)
+    lfo.update(lfoHz(p, this.grid.bpm), this.grid, p.lfoSync)
   }
 
   noteOn(note: number, velocity = 0.8, time = this.ctx.currentTime) {
@@ -220,6 +259,7 @@ export class SubtractiveSynth implements SynthEngine {
       param.setValueAtTime(from * factor, time)
       param.exponentialRampToValueAtTime(target * factor, v.pitch.end)
     }
+    v.lfoSrc?.stop(time + 3600)
     for (const o of v.oscs) o.stop(time + 3600) // replaces the stop booked with the release; the next release books a new one
   }
 
@@ -273,6 +313,7 @@ export class SubtractiveSynth implements SynthEngine {
         { param: depth.gain, factor: ratio },
       ],
       envs: [{ param: index.gain, release: p.mRelease, attackEnd: time + p.mAttack, peak, sustain: peak * p.mSustain, decay: p.mDecay }],
+      fmIndex: index.gain,
     }
   }
 
@@ -295,14 +336,80 @@ export class SubtractiveSynth implements SynthEngine {
     amp.gain.linearRampToValueAtTime(peak, time + p.attack)
     amp.gain.setTargetAtTime(peak * p.sustain, time + p.attack, p.decay / 3)
 
-    tone.out.connect(filter).connect(amp).connect(this.bus)
-    tone.oscs[0].addEventListener('ended', () => amp.disconnect())
+    tone.out.connect(filter).connect(amp)
+    const lfo = this.voiceLfo(tone, filter, amp, time)
+    lfo.last.connect(this.bus)
+    tone.oscs[0].addEventListener('ended', () => {
+      amp.disconnect()
+      lfo.done()
+    })
     const shapes: Shape[] = [
       { param: amp.gain, attackEnd: time + p.attack, peak, sustain: peak * p.sustain, decay: p.decay },
       { param: filter.frequency, attackEnd: time + p.fAttack, peak: at(1), sustain: at(p.fSustain), decay: p.fDecay, exp: true },
       ...tone.envs,
     ]
-    return { ...tone, amp, filter, cutoff, pitch: { from: freq, to: freq, start: time, end: time }, releaseAt: Infinity, shapes }
+    return { ...tone, amp, filter, cutoff, pitch: { from: freq, to: freq, start: time, end: time }, releaseAt: Infinity, shapes, lfoSrc: lfo.src }
+  }
+
+  /**
+   * Connects the LFO to a new voice: the track's running one, or (TRIG) the
+   * note's own, started with the note. Volume and pan get a node of their own
+   * after the amp. `last`: the voice's output; `done`: unhooks the voice
+   * once it has ended, so the track's LFO doesn't keep it alive.
+   */
+  private voiceLfo(tone: Tone, filter: BiquadFilterNode, amp: GainNode, time: number) {
+    const none = { last: amp as AudioNode, src: undefined, done: () => {} }
+    const setup = lfoSetup(this.params)
+    if (!setup) return none
+    let out: AudioNode
+    let src: AudioBufferSourceNode | undefined
+    if (setup.trig) {
+      src = startLfo(this.ctx, setup.wave, setup.target, lfoHz(this.params, this.grid.bpm), time)
+      out = src.connect(new GainNode(this.ctx, { gain: setup.amount }))
+    } else {
+      if (!this.trackLfo) return none
+      out = this.trackLfo.out
+    }
+    let last: AudioNode = amp
+    const params: AudioParam[] = []
+    switch (setup.target) {
+      case 'pitch':
+        params.push(...tone.oscs.map((o) => o.detune))
+        break
+      case 'cutoff':
+        params.push(filter.detune)
+        break
+      case 'fm':
+        if (tone.fmIndex) params.push(tone.fmIndex)
+        break
+      case 'volume': {
+        const g = new GainNode(this.ctx)
+        last = amp.connect(g)
+        params.push(g.gain)
+        break
+      }
+      case 'pan': {
+        // The browser's panner puts a mono voice 3 dB down at the centre; lift it back so PAN at
+        // the centre is as loud as no LFO (as the mixer's pan does).
+        const pan = new StereoPannerNode(this.ctx)
+        last = amp.connect(new GainNode(this.ctx, { gain: Math.SQRT2 })).connect(pan)
+        params.push(pan.pan)
+        break
+      }
+    }
+    for (const param of params) out.connect(param)
+    const done = () => {
+      if (last !== amp) last.disconnect()
+      if (src) return out.disconnect()
+      for (const param of params) {
+        try {
+          out.disconnect(param)
+        } catch {
+          // already gone
+        }
+      }
+    }
+    return { last, src, done }
   }
 
   /** Fades a voice out from `time`, which may be in the future. */
@@ -318,6 +425,7 @@ export class SubtractiveSynth implements SynthEngine {
       e.param.setTargetAtTime(0, time, e.release / 3)
     }
     for (const o of v.oscs) o.stop(time + release * 2)
+    v.lfoSrc?.stop(time + release * 2)
   }
 
   noteOff(note: number, time = this.ctx.currentTime) {
@@ -348,6 +456,12 @@ export class SubtractiveSynth implements SynthEngine {
     if (!v) return
     this.voices.delete(note)
     this.releaseVoice(v, time)
+  }
+
+  /** The track is gone: stop its LFO (notes are stopped separately). */
+  dispose() {
+    this.trackLfo?.dispose()
+    this.trackLfo = null
   }
 
   allNotesOff() {

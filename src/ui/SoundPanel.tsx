@@ -1,13 +1,35 @@
 /**
  * The Sound window for one track. Synth tracks: preset, oscillator, filter,
- * filter envelope, amp envelope, drive, and effect sends. Drum tracks: sends
+ * filter envelope, amp envelope, drive, voice, LFO, and effect sends. Drum tracks: sends
  * only (each kit row's sound is chosen in the sequencer).
  */
 
 import { useState } from 'react'
 import type { Track } from '../state/project'
 import { projectStore, useProject } from '../state/projectStore'
-import { applyPreset, switchEngine, type Engine, ENGINE_LABEL, ENGINES, matchesPreset, presetsFor, EQ_PARAMS, type Eq, SEND_PARAMS, type Sends, SYNTH_PARAMS, type SynthParamKey, type SynthParams, WAVE_LABEL, WAVES } from '../state/sound'
+import {
+  applyPreset,
+  switchEngine,
+  type Engine,
+  ENGINE_LABEL,
+  ENGINES,
+  matchesPreset,
+  presetsFor,
+  EQ_PARAMS,
+  type Eq,
+  LFO_TARGET_LABEL,
+  LFO_TARGETS,
+  lfoDepthSpec,
+  type LfoTarget,
+  SEND_PARAMS,
+  type Sends,
+  SYNTH_PARAMS,
+  type SynthParamKey,
+  type SynthParams,
+  type Wave,
+  WAVE_LABEL,
+  WAVES,
+} from '../state/sound'
 import { InputControls } from './InputControls'
 import { Knob } from './Knob'
 import './sound.css'
@@ -172,6 +194,70 @@ function SynthSections({ params, onChange }: SynthProps) {
           </span>
         </div>
       </section>
+      <LfoSection params={params} onChange={onChange} />
     </>
+  )
+}
+
+const LFO_WAVES: Wave[] = ['sine', 'triangle', 'square', 'sawtooth']
+const TARGET_TITLE: Record<LfoTarget, string> = {
+  pitch: 'Pitch: vibrato (DEPTH in cents)',
+  cutoff: 'Filter cutoff: wah and sweeps (DEPTH in octaves)',
+  volume: 'Volume: tremolo and gating (DEPTH: how far it dips)',
+  pan: 'Pan: autopan (DEPTH: how wide)',
+  fm: 'FM amount: the tone gets brighter and darker',
+}
+
+/** LFO (Milestone 19): a slow wave that moves one part of the sound. DEPTH 0 is off. */
+function LfoSection({ params, onChange }: SynthProps) {
+  const set = (p: Partial<SynthParams>) => onChange({ ...params, ...p })
+  const targets = LFO_TARGETS.filter((t) => t !== 'fm' || params.engine === 'fm')
+  const rate = params.lfoSync ? 'lfoDiv' : 'lfoRate'
+  return (
+    <section className="snd-section">
+      <h3 title="A slow wave that moves one part of the sound. Turn up DEPTH to hear it.">LFO</h3>
+      <div className="snd-lfo">
+        <div className="snd-knobs">
+          <Knob spec={SYNTH_PARAMS[rate]} value={params[rate]} onChange={(v) => set({ [rate]: v })} />
+          <Knob spec={lfoDepthSpec(params.lfoTarget)} value={params.lfoDepth} onChange={(lfoDepth) => set({ lfoDepth })} />
+        </div>
+        <div className="snd-lfo-grid">
+          <span className="seq-group" role="radiogroup" aria-label="LFO target">
+            {targets.map((t) => (
+              <button key={t} className="seq-btn" aria-pressed={params.lfoTarget === t} title={TARGET_TITLE[t]} onClick={() => set({ lfoTarget: t })}>
+                {LFO_TARGET_LABEL[t]}
+              </button>
+            ))}
+          </span>
+          <button
+            className="seq-btn"
+            aria-pressed={params.lfoSync}
+            title={params.lfoSync ? 'SYNC: RATE is a note length at the tempo' : 'RATE in Hz. Turn on SYNC to follow the tempo.'}
+            onClick={() => set({ lfoSync: !params.lfoSync })}
+          >
+            SYNC
+          </button>
+          <span className="seq-group" role="radiogroup" aria-label="LFO wave">
+            {LFO_WAVES.map((w) => (
+              <button key={w} className="seq-btn" aria-pressed={params.lfoWave === w} onClick={() => set({ lfoWave: w })}>
+                {WAVE_LABEL[w]}
+              </button>
+            ))}
+          </span>
+          <button
+            className="seq-btn"
+            aria-pressed={params.lfoTrig}
+            title={
+              params.lfoTrig
+                ? 'TRIG: each note starts its own LFO from the beginning'
+                : 'One LFO for the whole track, moving all notes together. Turn on TRIG to restart it with each note.'
+            }
+            onClick={() => set({ lfoTrig: !params.lfoTrig })}
+          >
+            TRIG
+          </button>
+        </div>
+      </div>
+    </section>
   )
 }

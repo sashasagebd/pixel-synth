@@ -88,6 +88,7 @@ async function renderGraph(p: Project, music: number, total: number, limiter: bo
   const fx = new SharedFx(ctx, master)
   const bank = new SampleBank(ctx)
   const rack = new TrackRack(ctx, master, fx, bank)
+  rack.setGrid(0, p.bpm) // bar 1 at the start, for synced LFOs
   rack.sync(p)
   fx.sync(p.fx, p.bpm)
 

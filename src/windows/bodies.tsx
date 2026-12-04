@@ -11,7 +11,6 @@ import { MidiStatus } from '../ui/MidiStatus'
 import { Sequencer } from '../ui/Sequencer'
 import { EffectsPanel } from '../ui/EffectsPanel'
 import { SamplesPanel } from '../ui/SamplesPanel'
-import { SoundPanel } from '../ui/SoundPanel'
 import { TracksPanel } from '../ui/TracksPanel'
 import type { WindowType } from './types'
 
@@ -19,6 +18,7 @@ import type { WindowType } from './types'
 const AboutPanel = lazy(() => import('../ui/AboutPanel').then((m) => ({ default: m.AboutPanel })))
 const MixerPanel = lazy(() => import('../ui/MixerPanel').then((m) => ({ default: m.MixerPanel })))
 const PianoRoll = lazy(() => import('../ui/PianoRoll').then((m) => ({ default: m.PianoRoll })))
+const SoundPanel = lazy(() => import('../ui/SoundPanel').then((m) => ({ default: m.SoundPanel })))
 const SongPanel = lazy(() => import('../ui/SongPanel').then((m) => ({ default: m.SongPanel })))
 
 const MIN_WHITE_KEY_PX = 22
@@ -129,7 +129,14 @@ const BODIES: Record<WindowType, (props: { trackId?: string }) => React.ReactNod
     ) : (
       <p className="hint">No tracks yet.</p>
     ),
-  sound: ({ trackId }) => (trackId ? <SoundPanel trackId={trackId} /> : <p className="hint">No tracks yet.</p>),
+  sound: ({ trackId }) =>
+    trackId ? (
+      <Suspense fallback={<p className="hint">Loading...</p>}>
+        <SoundPanel trackId={trackId} />
+      </Suspense>
+    ) : (
+      <p className="hint">No tracks yet.</p>
+    ),
   tracks: TracksPanel,
   fx: EffectsPanel,
   samples: SamplesPanel,

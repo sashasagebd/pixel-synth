@@ -73,6 +73,7 @@ export function App() {
       const clicks = (tick: number) => tick < 0 || clickPref.get()
       const metronome = new Metronome(created.ctx, created.master)
       metronomeRef.current = metronome
+      scheduler.onGrid = (time0, bpm) => created.tracks.setGrid(time0, bpm)
       scheduler.onBeat = (tick, time) => clicks(tick) && metronome.click(time, tick % BAR_TICKS === 0)
       const outputDelay = () => (created.ctx.baseLatency ?? 0) + (created.ctx.outputLatency ?? 0)
       noteRecRef.current = new NoteRecorder({

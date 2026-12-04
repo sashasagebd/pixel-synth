@@ -76,6 +76,19 @@
 .snd-off {
   opacity: 0.4;
 }
+.snd-lfo {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--px) * 3);
+}
+.snd-lfo-grid {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-items: start;
+  align-items: center;
+  gap: calc(var(--px) * 2) calc(var(--px) * 3);
+}
+
 .take {
   display: flex;
   flex-wrap: wrap;

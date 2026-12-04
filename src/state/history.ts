@@ -90,6 +90,13 @@ const SYNTH_NAMES: Record<keyof SynthParams, string> = {
   mDecay: 'FM DECAY',
   mSustain: 'FM SUSTAIN',
   mRelease: 'FM RELEASE',
+  lfoWave: 'LFO WAVE',
+  lfoTarget: 'LFO TARGET',
+  lfoSync: 'LFO SYNC',
+  lfoTrig: 'LFO TRIG',
+  lfoDepth: 'LFO DEPTH',
+  lfoRate: 'LFO RATE',
+  lfoDiv: 'LFO RATE',
 }
 const ROW_FIELDS: Record<string, string> = {
   name: 'RENAME ROW',

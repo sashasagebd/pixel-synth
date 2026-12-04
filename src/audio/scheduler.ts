@@ -150,6 +150,8 @@ export class Scheduler {
    * its tick (negative during a count-in) and audio time.
    */
   onBeat: (tick: number, time: number) => void = () => {}
+  /** Called when playback starts and when the tempo changes, with tick 0's audio time (Milestone 19: synced LFOs). */
+  onGrid: (time0: number, bpm: number) => void = () => {}
 
   /** `onStop`: silence booked notes (Stop pressed). `onEnd`: the song played to its end (tails ring on). */
   constructor(ctx: BaseAudioContext, getProject: () => Project, play: PlayNote, onStop: () => void, onEnd: () => void = () => {}) {
@@ -194,6 +196,7 @@ export class Scheduler {
     this.clock.anchorTime = this.ctx.currentTime + START_DELAY_S
     this.nextTick = fromTick
     this.playing = true
+    this.onGrid(this.clock.timeOf(0), this.clock.bpm)
     this.worker.postMessage(TIMER_MS)
     this.pump()
   }
@@ -214,7 +217,10 @@ export class Scheduler {
     if (!this.playing) return
     const project = this.getProject()
     const now = this.ctx.currentTime
-    if (project.bpm !== this.clock.bpm) this.clock.setBpm(project.bpm, Math.max(now, this.clock.anchorTime))
+    if (project.bpm !== this.clock.bpm) {
+      this.clock.setBpm(project.bpm, Math.max(now, this.clock.anchorTime))
+      this.onGrid(this.clock.timeOf(0), project.bpm)
+    }
 
     // SONG mode stops by itself once the end has passed; what's playing rings out.
     if (project.song.mode === 'song' && this.clock.tickAt(now) >= songEndTick(project.song)) {
