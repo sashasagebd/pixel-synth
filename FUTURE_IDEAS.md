@@ -199,3 +199,10 @@ Milestone 21 shows long patterns one bar at a time with paged BAR tabs (8 per pa
 
 - **Why not now:** pages keep the steps big and clickable at any window size and change the least; the piano roll already shows the whole pattern for editing long parts.
 - **How it fits:** only the sequencer's view changes (which bars it draws, and how you move between them); the data is ticks, so any of these is a view on the same pattern.
+
+## Piano roll: draw only the visible bars
+
+The piano roll draws a grid line element for every step across the whole pattern, scrolled out of view or not: about 1,000 at 64 bars, but about 16,000 at the 999-bar limit (Milestone 21), which would make the window sluggish to scroll and redraw. Draw only the bars on screen (plus a margin), recalculated while scrolling, as native apps like FL Studio do. Noted 2026-12-03 when asked whether long patterns are expensive.
+
+- **Why not now:** for realistic lengths (up to ~64-128 bars) the cost is unnoticeable; notes and playback don't depend on pattern length at all, only the grid lines do.
+- **How it fits:** only `ui/PianoRoll.tsx` changes: compute the visible tick range from the scroll position and zoom, and render lines, bar numbers and notes for that range. The canvas keeps its full width so scrolling and the ruler stay as they are.
