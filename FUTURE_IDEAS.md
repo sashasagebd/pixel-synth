@@ -193,3 +193,9 @@ A random (sample-and-hold) wave that jumps to a new value each cycle, and a DELA
 - **Why not now:** the browser's oscillators have no random wave (it needs values booked ahead on the audio clock, or a worklet), and a fade-in only makes sense with TRIG on. Deferred 2026-12-03 while planning milestone 19.
 - **How it fits:** random as a fifth WAVE; DELAY as a knob that ramps the depth in per note.
 
+## Automation per pattern
+
+Knob moves stored in a pattern (groovebox style), so they play in LOOP mode too and repeat with the pattern, alongside milestone 20's song-timeline lanes. Asked for 2026-12-03 in the milestone 20 interview.
+
+- **Why not now:** milestone 20 starts with the song timeline only; patterns are at most 4 bars, and repeating movement inside a pattern is mostly covered by the LFO (synced, TRIG). Decide once song automation has been used.
+- **How it fits:** a pattern would carry lanes in ticks like its notes, using the same lane model, drawing and playback as song automation; where both exist, the song lane would win while SONG plays.
