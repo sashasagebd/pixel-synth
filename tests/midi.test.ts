@@ -21,8 +21,9 @@ test('parses sustain and all-notes-off controllers', () => {
   assert.deepEqual(msg(0xb0, 120, 0), { type: 'allnotesoff' })
 })
 
-test('ignores other messages', () => {
-  assert.equal(msg(0xb0, 1, 50), null) // mod wheel
+test('ignores other messages; controllers pass through for knob learn', () => {
+  assert.deepEqual(msg(0xb0, 1, 50), { type: 'cc', channel: 0, cc: 1, value: 50 }) // mod wheel (Milestone 22)
+  assert.equal(msg(0xb0, 121, 0), null) // reset controllers: a channel mode message
   assert.equal(msg(0xe0, 0, 64), null) // pitch bend
   assert.equal(msg(0xf8), null) // clock
 })

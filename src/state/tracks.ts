@@ -33,7 +33,7 @@ const mapKit = (p: Project, id: string, fn: (t: DrumTrack) => DrumTrack): Projec
   mapTrack(p, id, (t) => (t.kind === 'drum' ? fn(t) : t))
 
 /** First color not in use, or the least used one once all 8 are taken. */
-function nextColor(p: Project): number {
+export function nextColor(p: Project): number {
   const uses = Array.from({ length: TRACK_COLORS }, (_, c) => p.tracks.filter((t) => t.color === c).length)
   return uses.indexOf(Math.min(...uses))
 }

@@ -44,24 +44,30 @@ export type AutoParam = {
   /** Only acts while this engine is on (synth tracks). */
   engine?: Engine
   value: (p: Project, t: Track | undefined) => number
+  /** Sets the project's own value (the knob's), e.g. from a hardware knob (Milestone 22). */
+  set: (p: Project, t: Track, v: number) => Project
 }
+
+const onTrack = (p: Project, t: Track, fn: (t: Track) => Track): Project => ({ ...p, tracks: p.tracks.map((x) => (x.id === t.id ? fn(x) : x)) })
 
 export const VOLUME: ParamSpec = { label: 'VOL', min: 0, max: 1, default: 0.8, scale: 'fader', format: (g) => `${formatDb(g)}dB` }
 
 const MIX: AutoParam[] = [
-  { key: 'volume', name: 'VOLUME', spec: VOLUME, value: (_, t) => t?.volume ?? 0 },
-  { key: 'pan', name: 'PAN', spec: PAN, value: (_, t) => t?.pan ?? 0 },
+  { key: 'volume', name: 'VOLUME', spec: VOLUME, value: (_, t) => t?.volume ?? 0, set: (p, t, v) => onTrack(p, t, (x) => ({ ...x, volume: v })) },
+  { key: 'pan', name: 'PAN', spec: PAN, value: (_, t) => t?.pan ?? 0, set: (p, t, v) => onTrack(p, t, (x) => ({ ...x, pan: v })) },
   ...(Object.keys(SEND_PARAMS) as (keyof typeof SEND_PARAMS)[]).map((k) => ({
     key: `send.${k}`,
     name: SEND_NAMES[k],
     spec: SEND_PARAMS[k],
     value: (_: Project, t: Track | undefined) => t?.sends[k] ?? 0,
+    set: (p: Project, t: Track, v: number) => onTrack(p, t, (x) => ({ ...x, sends: { ...x.sends, [k]: v } })),
   })),
   ...(Object.keys(EQ_PARAMS) as (keyof typeof EQ_PARAMS)[]).map((k) => ({
     key: `eq.${k}`,
     name: EQ_NAMES[k],
     spec: EQ_PARAMS[k],
     value: (_: Project, t: Track | undefined) => t?.eq[k] ?? 0,
+    set: (p: Project, t: Track, v: number) => onTrack(p, t, (x) => ({ ...x, eq: { ...x.eq, [k]: v } })),
   })),
 ]
 
@@ -75,15 +81,17 @@ const SYNTH: AutoParam[] = (Object.keys(SYNTH_PARAMS) as SynthParamKey[]).map((k
   spec: SYNTH_PARAMS[k],
   engine: engineOf(k),
   value: (_, t) => (t?.kind === 'synth' ? t.synth[k] : SYNTH_PARAMS[k].default),
+  set: (p, t, v) => onTrack(p, t, (x) => (x.kind === 'synth' ? { ...x, synth: { ...x.synth, [k]: v } } : x)),
 }))
 
 export const MASTER_PARAMS: AutoParam[] = [
-  { key: 'master', name: 'MASTER LEVEL', spec: { ...VOLUME, label: 'MASTER' }, value: (p) => p.master },
+  { key: 'master', name: 'MASTER LEVEL', spec: { ...VOLUME, label: 'MASTER' }, value: (p) => p.master, set: (p, _, v) => ({ ...p, master: v }) },
   ...(Object.keys(FX_PARAMS) as (keyof typeof FX_PARAMS)[]).map((k) => ({
     key: `fx.${k}`,
     name: FX_NAMES[k],
     spec: FX_PARAMS[k],
     value: (p: Project) => p.fx[k],
+    set: (p: Project, _: Track, v: number) => ({ ...p, fx: { ...p.fx, [k]: v } }),
   })),
 ]
 
@@ -97,6 +105,24 @@ export function paramOf(p: Pick<Project, 'tracks'>, lane: Pick<AutoLane, 'trackI
   if (lane.trackId === null) return MASTER_PARAMS.find((x) => x.key === lane.param)
   const t = p.tracks.find((x) => x.id === lane.trackId)
   return t && t.kind !== 'input' ? trackParams(t.kind).find((x) => x.key === lane.param) : undefined
+}
+
+/**
+ * Sets a setting's own (knob) value: a track's (or MASTER's, trackId null).
+ * Clamped and snapped to the knob; unchanged project if it doesn't apply.
+ */
+export function setSetting(p: Project, trackId: string | null, key: string, value: number): Project {
+  const param = paramOf(p, { trackId, param: key })
+  if (!param || (param.engine && !engineOn(p, trackId, param.engine))) return p
+  const t = p.tracks.find((x) => x.id === trackId)
+  const v = clampParam(param.spec, value)
+  if (param.value(p, t) === v) return p
+  return trackId === null ? param.set(p, t as Track, v) : t ? param.set(p, t, v) : p
+}
+
+const engineOn = (p: Project, trackId: string | null, engine: Engine) => {
+  const t = p.tracks.find((x) => x.id === trackId)
+  return t?.kind === 'synth' && t.synth.engine === engine
 }
 
 /** Lanes can sit on MASTER and on tracks that have a Song lane (not the live input). */

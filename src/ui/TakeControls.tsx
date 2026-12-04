@@ -104,14 +104,8 @@ export function TakeControls({ inputOn }: { inputOn: boolean }) {
  * Shows the after-take choice wherever you are, so a take finishing while its
  * window is closed (or open twice) still asks exactly once. Rendered by App.
  */
-export function TakeDialogHost() {
-  const { takes } = useApp()
-  const state = useTake(takes)
-  return state.phase === 'done' && takes ? <TakeDialog take={state.take} onClose={() => takes.clear()} /> : null
-}
-
-/** After a take: listen, then put it on a kit, keep it in the library, or discard it. */
-function TakeDialog({ take, onClose }: { take: Take; onClose: () => void }) {
+/** After a take: listen, then put it on a kit, keep it in the library, or discard it. Shown by `TakeDialogHost`. */
+export function TakeDialog({ take, onClose }: { take: Take; onClose: () => void }) {
   const { engine } = useApp()
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)

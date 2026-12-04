@@ -9,6 +9,8 @@ export type MidiEvent =
   | { type: 'noteoff'; note: number }
   | { type: 'sustain'; on: boolean }
   | { type: 'allnotesoff' }
+  /** A knob, fader or other controller (Milestone 22: knob learn). `channel` 0..15, `value` 0..127. */
+  | { type: 'cc'; channel: number; cc: number; value: number }
 
 export type MidiDevice = { id: string; name: string }
 
@@ -31,7 +33,7 @@ export function parseMidiMessage(data: Uint8Array): MidiEvent | null {
     case 0xb0:
       if (a === CC_SUSTAIN) return { type: 'sustain', on: b >= 64 }
       if (a === CC_ALL_NOTES_OFF || a === CC_ALL_SOUND_OFF) return { type: 'allnotesoff' }
-      return null
+      return a < 120 ? { type: 'cc', channel: data[0] & 0x0f, cc: a, value: b } : null // 120+ are channel mode messages
     default:
       return null
   }

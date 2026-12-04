@@ -34,6 +34,7 @@ export function ProjectMenu() {
   const [notice, setNotice] = useState<Notice | null>(null)
   const [audioDialog, setAudioDialog] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
+  const midiInput = useRef<HTMLInputElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
   /** Replace waiting for "export first" to finish; dropped if the export is cancelled or fails. */
   const afterExport = useRef<Pending | null>(null)
@@ -95,6 +96,29 @@ export function ProjectMenu() {
     }
   }
 
+  /** MIDI files (Milestone 22): import adds tracks, so it needs no "replace?" question. */
+  const importMidiFile = async (file: File) => {
+    try {
+      const r = await (await actions()).importMidi(file)
+      const lines = [
+        r.added ? `Added ${r.added} track${r.added > 1 ? 's' : ''} from "${file.name}".` : `Nothing added from "${file.name}".`,
+        ...(r.tempo.used ? [`Tempo set to the file's ${r.tempo.file} BPM.`] : []),
+        ...r.problems,
+      ]
+      setNotice({ tone: r.problems.length || !r.added ? 'err' : 'ok', lines })
+    } catch (e) {
+      setNotice({ tone: 'err', lines: [e instanceof Error ? e.message : `Couldn't read the file: ${String(e)}`] })
+    }
+  }
+  const exportMidiFile = async () => {
+    try {
+      const ok = await (await actions()).exportMidi()
+      setNotice(ok ? { tone: 'ok', lines: ['MIDI exported.'] } : { tone: 'err', lines: ['Nothing to export: add notes (and in SONG mode, clips) first.'] })
+    } catch (e) {
+      setNotice({ tone: 'err', lines: [`MIDI export failed: ${String(e)}`] })
+    }
+  }
+
   const request = (p: Pending) => {
     setOpen(false)
     if (hasWork()) setConfirm(p)
@@ -143,6 +167,12 @@ export function ProjectMenu() {
           <button role="menuitem" onClick={() => (setOpen(false), setAudioDialog(true))}>
             Export audio...
           </button>
+          <button role="menuitem" title="Adds the file's parts as new tracks" onClick={() => (setOpen(false), midiInput.current?.click())}>
+            Import MIDI...
+          </button>
+          <button role="menuitem" title="The notes of what plays (the song in SONG mode, the loop in LOOP mode), for other music software" onClick={() => (setOpen(false), void exportMidiFile())}>
+            Export MIDI
+          </button>
         </div>
       )}
 
@@ -155,6 +185,18 @@ export function ProjectMenu() {
           const file = e.target.files?.[0]
           e.target.value = ''
           if (file) request({ kind: 'import', file })
+        }}
+      />
+
+      <input
+        ref={midiInput}
+        type="file"
+        accept=".mid,.midi,audio/midi,audio/x-midi"
+        hidden
+        onChange={(e) => {
+          const file = e.target.files?.[0]
+          e.target.value = ''
+          if (file) void importMidiFile(file)
         }}
       />
 

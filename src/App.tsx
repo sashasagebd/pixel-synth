@@ -4,6 +4,8 @@ import { clickPref } from './app/clickPref'
 import { Metronome } from './audio/click'
 import { NoteRecorder } from './audio/noteRecorder'
 import { AutoRecorder } from './audio/autoRecorder'
+import { handleControl } from './app/midiKnobs'
+import { midiLearn } from './midi/midiLearn'
 import { AudioEngine } from './audio/engine'
 import { soundAt } from './audio/automation'
 import { Scheduler } from './audio/scheduler'
@@ -12,7 +14,7 @@ import { MidiInput, MidiUnavailableError } from './midi/midi'
 import { BAR_TICKS } from './state/project'
 import { projectStore } from './state/projectStore'
 import { ProjectMenu } from './ui/ProjectMenu'
-import { TakeDialogHost } from './ui/TakeControls'
+import { TakeDialogHost } from './ui/TakeDialogHost'
 import { Transport } from './ui/Transport'
 import { UndoButtons } from './ui/UndoButtons'
 import { WindowSystem } from './windows/WindowSystem'
@@ -207,7 +209,7 @@ export function App() {
     if (!import.meta.env.DEV) return
     void Promise.all([import('./samples/library'), import('./samples/import')]).then(([lib, imp]) =>
       Object.assign(window, {
-        __px: { projectStore, play, stop, record, engine: () => engineRef.current, takes: () => takesRef.current, noteRec: () => noteRecRef.current, autoRec: () => autoRecRef.current, samples: lib.sampleLibrary, importFiles: imp.importFiles },
+        __px: { projectStore, play, stop, record, engine: () => engineRef.current, takes: () => takesRef.current, noteRec: () => noteRecRef.current, autoRec: () => autoRecRef.current, midiControl: handleControl, midiLearn, samples: lib.sampleLibrary, importFiles: imp.importFiles },
       }),
     )
   }, [play, stop, record])
@@ -248,6 +250,8 @@ export function App() {
         case 'allnotesoff':
           keys()?.allNotesOff()
           return setActiveNotes(new Set())
+        case 'cc':
+          return handleControl(e.channel, e.cc, e.value, autoRecRef.current)
       }
     })
   }, [midi, noteOn, noteOff])

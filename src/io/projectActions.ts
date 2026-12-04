@@ -117,3 +117,29 @@ export async function importProject(file: File): Promise<ImportResult> {
 
 
 
+
+// --- MIDI files (Milestone 22) ---
+
+/** Downloads what plays (the song in SONG mode, the loop in LOOP mode) as a .mid file. False if nothing would play. */
+export async function exportMidi(): Promise<boolean> {
+  const { projectToMidi } = await import('../state/midiSong')
+  const { writeMidi } = await import('./midiFile')
+  const project = projectStore.get()
+  const song = projectToMidi(project)
+  if (!song) return false
+  download(new Blob([writeMidi(song) as BlobPart], { type: 'audio/midi' }), `${fileBaseName(project.name)}.mid`)
+  return true
+}
+
+export type MidiImportResult = { added: number; problems: string[]; tempo: { file: number; used: boolean } }
+
+/** Adds a .mid file's parts to the project as new tracks (one undo step). */
+export async function importMidi(file: File): Promise<MidiImportResult> {
+  const { importMidiSong } = await import('../state/midiSong')
+  const { readMidi } = await import('./midiFile')
+  const song = readMidi(new Uint8Array(await file.arrayBuffer()))
+  if (song.parts.every((x) => x.notes.length === 0)) return { added: 0, problems: ['The MIDI file has no notes.'], tempo: { file: song.bpm, used: false } }
+  const r = importMidiSong(projectStore.get(), song)
+  if (r.added > 0) projectStore.set(() => r.project, 'IMPORT MIDI')
+  return { added: r.added, problems: r.problems, tempo: r.tempo }
+}

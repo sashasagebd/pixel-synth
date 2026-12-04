@@ -7,6 +7,8 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { fromKnob, type ParamSpec, toKnob } from '../state/sound'
 import { type AutoRef, useAutomated, useAutoTouch } from './useAutomated'
+import { isLearning, learnTargetOf, midiLearn, useMidiLearn } from '../midi/midiLearn'
+import { MidiLearnMenu } from './lazyMenus'
 
 const BLOCKS = 13
 const DRAG_PX = 150 // full range per this many pixels of vertical drag
@@ -35,6 +37,12 @@ export function Knob({ spec, value: own, onChange, label = spec.label, auto }: P
   const { shown, automated } = useAutomated(auto, own)
   const touch = useAutoTouch(auto)
   const value = touch.value ?? shown
+  // MIDI learn (Milestone 22): right-click for LEARN / FORGET.
+  const learnTarget = auto && learnTargetOf(auto)
+  const learnState = useMidiLearn()
+  const learning = !!learnTarget && isLearning(learnState, learnTarget)
+  const link = learnTarget && learnState.links.length > 0 ? midiLearn.linkFor(learnTarget) : undefined
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
   const k = toKnob(spec, value)
   // Bipolar parameters light from the centre (e.g. octave, envelope amount).
   const bipolar = spec.min < 0 && spec.max > 0
@@ -46,6 +54,7 @@ export function Knob({ spec, value: own, onChange, label = spec.label, auto }: P
   const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return
     e.preventDefault()
+    if (learning) midiLearn.cancel()
     e.currentTarget.setPointerCapture(e.pointerId)
     e.currentTarget.focus()
     drag.current = { y: e.clientY, k }
@@ -75,7 +84,7 @@ export function Knob({ spec, value: own, onChange, label = spec.label, auto }: P
 
   return (
     <div
-      className={`knob${active ? ' active' : ''}${automated ? ' auto' : ''}`}
+      className={`knob${active ? ' active' : ''}${automated ? ' auto' : ''}${learning ? ' learning' : ''}`}
       role="slider"
       tabIndex={0}
       aria-label={label}
@@ -83,7 +92,12 @@ export function Knob({ spec, value: own, onChange, label = spec.label, auto }: P
       aria-valuemax={spec.max}
       aria-valuenow={value}
       aria-valuetext={spec.format(value)}
-      title={`${label} ${spec.format(value)}${automated ? ' (automated: a Song lane moves it while SONG plays)' : ''} (double-click to reset)`}
+      title={`${label} ${spec.format(value)}${automated ? ' (automated: a Song lane moves it while SONG plays)' : ''}${link ? ` (MIDI CC ${link.cc})` : ''} (double-click to reset${learnTarget ? ', right-click for MIDI learn' : ''})`}
+      onContextMenu={(e) => {
+        if (!learnTarget) return
+        e.preventDefault()
+        setMenu({ x: e.clientX, y: e.clientY })
+      }}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={end}
@@ -96,7 +110,8 @@ export function Knob({ spec, value: own, onChange, label = spec.label, auto }: P
           <rect key={i} x={p.x} y={p.y} width={3} height={3} className={i === at ? 'tip' : lit(i) ? 'on' : 'off'} />
         ))}
       </svg>
-      <span className="knob-label">{active ? spec.format(value) : label}</span>
+      <span className="knob-label">{learning ? 'TURN' : active ? spec.format(value) : label}</span>
+      {menu && learnTarget && <MidiLearnMenu target={learnTarget} name={label} at={menu} onClose={() => setMenu(null)} />}
     </div>
   )
 }

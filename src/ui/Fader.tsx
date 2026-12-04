@@ -6,6 +6,8 @@
 
 import { useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { type AutoRef, useAutomated, useAutoTouch } from './useAutomated'
+import { isLearning, learnTargetOf, midiLearn, useMidiLearn } from '../midi/midiLearn'
+import { MidiLearnMenu } from './lazyMenus'
 import { dbToGain, FADER_FLOOR_DB, FADER_MARKS, faderToGain, formatDb, gainToDb, gainToFader } from '../state/mix'
 
 const FINE = 0.1 // Shift multiplier for dragging
@@ -24,6 +26,12 @@ export function Fader({ value: own, onChange, defaultValue, label, auto }: Props
   const { shown, automated } = useAutomated(auto, own)
   const touch = useAutoTouch(auto)
   const value = touch.value ?? shown
+  // MIDI learn (Milestone 22): right-click for LEARN / FORGET.
+  const learnTarget = auto && learnTargetOf(auto)
+  const learnState = useMidiLearn()
+  const learning = !!learnTarget && isLearning(learnState, learnTarget)
+  const link = learnTarget && learnState.links.length > 0 ? midiLearn.linkFor(learnTarget) : undefined
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
   const ref = useRef<HTMLDivElement>(null)
   const drag = useRef<{ y: number; pos: number } | null>(null)
   const [active, setActive] = useState(false)
@@ -32,6 +40,7 @@ export function Fader({ value: own, onChange, defaultValue, label, auto }: Props
   const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return
     e.preventDefault()
+    if (learning) midiLearn.cancel()
     e.currentTarget.setPointerCapture(e.pointerId)
     e.currentTarget.focus()
     drag.current = { y: e.clientY, pos }
@@ -62,7 +71,7 @@ export function Fader({ value: own, onChange, defaultValue, label, auto }: Props
   return (
     <div
       ref={ref}
-      className={`fader${active ? ' active' : ''}${automated ? ' auto' : ''}`}
+      className={`fader${active ? ' active' : ''}${automated ? ' auto' : ''}${learning ? ' learning' : ''}`}
       role="slider"
       tabIndex={0}
       aria-label={label}
@@ -71,7 +80,12 @@ export function Fader({ value: own, onChange, defaultValue, label, auto }: Props
       aria-valuemax={1}
       aria-valuenow={value}
       aria-valuetext={`${formatDb(value)} dB`}
-      title={`${label} ${formatDb(value)} dB${automated ? ' (automated: a Song lane moves it while SONG plays)' : ''} (double-click to reset)`}
+      title={`${label} ${formatDb(value)} dB${automated ? ' (automated: a Song lane moves it while SONG plays)' : ''}${link ? ` (MIDI CC ${link.cc})` : ''}${learning ? ' (MIDI learn: move a fader or knob on your device)' : ''} (double-click to reset${learnTarget ? ', right-click for MIDI learn' : ''})`}
+      onContextMenu={(e) => {
+        if (!learnTarget) return
+        e.preventDefault()
+        setMenu({ x: e.clientX, y: e.clientY })
+      }}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={end}
@@ -87,6 +101,7 @@ export function Fader({ value: own, onChange, defaultValue, label, auto }: Props
         ))}
         <span className="fader-cap" style={{ bottom: `${pos * 100}%` }} />
       </span>
+      {menu && learnTarget && <MidiLearnMenu target={learnTarget} name={label} at={menu} onClose={() => setMenu(null)} />}
     </div>
   )
 }

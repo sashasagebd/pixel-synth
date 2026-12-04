@@ -11,7 +11,7 @@ const LEVELS = [VELOCITY.soft, VELOCITY.normal, VELOCITY.accent]
 export const stepsPerBar = (r: StepResolution) => BAR_TICKS / TICKS_PER_STEP[r]
 
 let nextId = 0
-const noteId = () => `n${Date.now().toString(36)}${(nextId++).toString(36)}`
+export const noteId = () => `n${Date.now().toString(36)}${(nextId++).toString(36)}`
 
 /** The note of this pitch that starts inside [from, to), if any. */
 export function noteStartingIn(track: Track, pitch: number, from: number, to: number): NoteEvent | undefined {
