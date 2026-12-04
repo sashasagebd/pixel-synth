@@ -112,8 +112,13 @@ Short versions of decisions that constrain new work. Dates and reasons are in HI
 
 In this order, after comparing the app with FL Studio (2026-12-03): protect the work first, then speed up note entry, then quick sound wins, then the bigger editors, then the extras. Each gets its own interview before it's built; the questions listed are for that interview, not decided. Big or rarely used parts (piano roll, automation, MIDI files) load on demand.
 
-17. **Piano roll.** A track window (tag PNO): full pitch range, zoom, snap (off, step, beat), draw, move, resize, box select, a velocity lane, slide marks. Edits the same pattern as the step grid; both can be open at once. Lets note recording turn snapping off.
-   - *To decide:* drum kits too? How does the step grid show notes that aren't on a step?
+17. **Piano roll.** Decided 2026-12-03:
+   - **Its own track window,** PIANO ROLL (tag PNO), for **synth tracks only** (kits keep the step grid, which already has a row per sound). Loaded on demand. It edits the track's current pattern, the same notes as the sequencer, so both can be open side by side and every edit is undoable.
+   - **View:** the full pitch range scrolls vertically (starting on the pattern's notes, or C3), piano keys down the left (click to hear one), every bar of the pattern shown at once, zoom buttons for the width. A **velocity lane** along the bottom (a bar per note, drag to change). Slide marks on mono tracks, toggled as in the sequencer.
+   - **SNAP:** STEP (the track's step size, default), BEAT, or OFF (free timing).
+   - **No tools** (FL style): click empty space to draw a note (the length of the last one drawn or resized), drag a note to move it, drag its right edge to resize, right-click to delete, Shift-drag on empty space to select several (then drag, or delete them together). A hint line shows the gestures.
+   - **Recording with free timing** (decided after comparing: DAWs record free and quantize afterwards; grooveboxes such as Elektron, Roland MC and Novation Circuit have a record-quantize setting, and this app is closer to a groovebox): a per-track **REC: SNAP / FREE** switch in the piano roll's toolbar, saved with the track (synth tracks; kits always snap). FREE records starts and lengths as played (still corrected for latency, cut at the loop end).
+   - **The step grid shows notes that aren't on a step** in the step they start in, with a small mark; editing them there works as now.
 18. **Editing tools.** Notes: copy and paste, duplicate a selection, transpose (+-1, +-12), shift by a step, CLEAR a pattern. Patterns: optional names, shown on clips. Song: select several clips, copy and paste, Alt-drag to duplicate, insert or delete bars.
    - *To decide:* selection in the step grid too, or only the piano roll?
 19. **LFO.** One per synth track, in the Sound window: wave, rate (Hz or synced to steps), depth, target (pitch, cutoff, volume, pan, FM amount).

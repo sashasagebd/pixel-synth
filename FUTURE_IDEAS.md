@@ -156,7 +156,7 @@ A compressor per track (threshold, ratio, attack, release, makeup), for taming d
 
 Milestone 15 works well in first use (2026-12-03); the user flagged it for tuning later, after more real playing. Things to look at then:
 
-- **Snapping:** a QUANTIZE choice (off, or a strength) once the piano roll (milestone 17) can show notes between steps; today starts always snap to the nearest step.
+- **Snapping:** milestone 17 adds REC: SNAP / FREE per synth track; a quantize strength (partly towards the grid), or a QUANTIZE command for free notes, may follow from use.
 - **Timing:** MIDI messages carry their own timestamps; using them instead of the time they're handled would be a few milliseconds tighter. A latency NUDGE (as for input takes) if recordings sit slightly early or late on some setups.
 - **Feedback while recording:** the count-in isn't shown (the position reads 1.1; only the clicks tell); the sequencer could follow the playing bar while recording, so live notes on other bars are seen; a held note could be written at once instead of on release.
 - **Passes:** each loop pass is one undo step; a note held across the loop's start lands in the pass it started in.
