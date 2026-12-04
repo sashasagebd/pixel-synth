@@ -53,21 +53,29 @@ export function SongPanel() {
   const only = selected.size === 1 ? [...selected][0] : null
   const clip = song.clips.find((c) => c.id === only)
   const clipTrack = clip && tracks.find((t) => t.id === clip.trackId)
-  // Which rows show their automation lanes (MASTER is 'master'); rows with lanes start open.
-  const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set(song.lanes.map((l) => l.trackId ?? 'master')))
-  const toggle = (id: string) => {
-    const next = new Set(open)
-    if (next.has(id)) next.delete(id)
-    else next.add(id)
-    setOpen(next)
+  // Which rows show their automation lanes (MASTER is 'master'). Rows with lanes are open unless
+  // folded; a row that gets a new lane (drawn or recorded) opens, so the lane is seen.
+  const [toggled, setToggled] = useState<ReadonlyMap<string, boolean>>(new Map())
+  const [knownLanes, setKnownLanes] = useState(song.lanes)
+  if (knownLanes !== song.lanes) {
+    const fresh = song.lanes.filter((l) => !knownLanes.some((k) => k.id === l.id))
+    setKnownLanes(song.lanes)
+    if (fresh.length > 0) {
+      const next = new Map(toggled)
+      for (const l of fresh) next.set(l.trackId ?? 'master', true)
+      setToggled(next)
+    }
   }
+  const rowKey = (id: string | null) => id ?? 'master'
+  const isOpen = (key: string) => toggled.get(key) ?? song.lanes.some((l) => rowKey(l.trackId) === key)
+  const toggle = (key: string) => setToggled(new Map(toggled).set(key, !isOpen(key)))
   const foldButton = (id: string | null, name: string) => {
     const key = id ?? 'master'
     const n = song.lanes.filter((l) => l.trackId === id).length
     return (
       <button
         className={`seq-btn song-fold${n > 0 ? ' used' : ''}`}
-        aria-pressed={open.has(key)}
+        aria-pressed={isOpen(key)}
         aria-label={`Automation lanes of ${name}`}
         title={`Automation lanes of ${name}${n > 0 ? ` (${n})` : ''}: settings that move while SONG plays`}
         onClick={() => toggle(key)}
@@ -314,7 +322,7 @@ export function SongPanel() {
                   })}
                 </div>
               </div>
-              {open.has(t.id) && (
+              {isOpen(t.id) && (
                 <div className="song-autos" style={{ ['--seq-color' as string]: `var(--px-track-${t.color})` }}>
                   <AutoLanes trackId={t.id} barPx={barPx} width={width} />
                 </div>
@@ -328,7 +336,7 @@ export function SongPanel() {
             </span>
             <div className="song-master-area" />
           </div>
-          {open.has('master') && (
+          {isOpen('master') && (
             <div className="song-autos" style={{ ['--seq-color' as string]: 'var(--px-accent)' }}>
               <AutoLanes trackId={null} barPx={barPx} width={width} />
             </div>
