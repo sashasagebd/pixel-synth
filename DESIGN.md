@@ -119,7 +119,10 @@ Short versions of decisions that constrain new work. Dates and reasons are in HI
 
 In this order, after comparing the app with FL Studio (2026-12-03): protect the work first, then speed up note entry, then quick sound wins, then the bigger editors, then the extras. Each gets its own interview before it's built; the questions listed are for that interview, not decided. Big or rarely used parts (piano roll, automation, MIDI files) load on demand.
 
-20. **Automation.** 20a (lanes) is done (see What's built). **20b: record knob moves while SONG plays** into lanes; to be interviewed.
+20. **Automation.** 20a (lanes) is done (see What's built). **20b: record knob moves while SONG plays** into lanes. Decided 2026-12-03:
+   - **REC in SONG mode records knob moves** (in LOOP it still records notes): one button, and the LOOP / SONG switch says what gets recorded. Turning any knob or fader that can have a lane writes into its lane, creating the lane if there isn't one.
+   - **Touch:** it writes only while you hold the knob; when you let go, the lane carries on as it was.
+   - Defaults picked (2026-12-03): REC while stopped starts SONG from the start marker after a 1-bar count-in (as in LOOP); while SONG plays it arms at once; REC again or STOP ends. While you hold a knob you hear it, not the lane. The held stretch replaces the lane's points there; on release the lane ramps back to its old line over a 16th. A lane created by recording gets a point with the knob's earlier value where the touch began, so the song before it is unchanged. Recorded moves are thinned to the fewest points that stay within about 1% of the knob's travel, and aren't snapped to beats. Each touch is one undo step. Pointer drags only (not arrow keys); hardware knobs join once MIDI knob learn (21) exists.
 21. **MIDI: knob learn and MIDI files.** Right-click a knob, LEARN, turn a hardware knob; mappings saved per browser. Export the song or patterns as .mid; import .mid into patterns.
    - *To decide:* patterns are at most 4 bars, so do longer imported parts become several patterns plus clips?
 22. **Sampler engine.** A third ENGINE choice (SUB / FM / SMP) playing one sample across the keyboard, with a root note and loop points, sharing filter, envelopes, mono and glide via `SynthEngine`.
