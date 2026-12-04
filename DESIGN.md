@@ -1,6 +1,6 @@
 # pixel-synth: design
 
-Status (2026-12-03): v1 and milestones 9 to 18 are done, tested hands-on, and live at https://pixel-synth.sashasagebd.com. Milestones 19 to 23 are planned (see Next milestones).
+Status (2026-12-03): v1 and milestones 9 to 19 are done, tested hands-on, and live at https://pixel-synth.sashasagebd.com. Milestones 20 to 23 are planned (see Next milestones).
 
 This file holds what still steers new work: principles, the technical approach, binding decisions and the plan. The full write-ups of finished milestones, with the reasoning behind each detail, are in [HISTORY.md](HISTORY.md). Deferred ideas are in [FUTURE_IDEAS.md](FUTURE_IDEAS.md).
 
@@ -57,6 +57,7 @@ One line each; details in [HISTORY.md](HISTORY.md).
 16. Master limiter (LIMIT), per-track EQ (LOW, MID, FREQ, HIGH), stem export.
 17. Piano roll for synth tracks (SNAP, velocity lane), and REC SNAP / FREE per synth track.
 18. Editing tools: copy / paste / duplicate notes and clips, whole-pattern MOVE / PITCH / CLEAR, pattern names, +BAR / -BAR.
+19. LFO per synth track: PITCH / CUT / VOL / PAN / FM, SYNC and TRIG.
 
 ## Technical approach
 
@@ -109,19 +110,13 @@ Short versions of decisions that constrain new work. Dates and reasons are in HI
 - **Undo:** every project change goes through `projectStore.set`, which records it; never change the project another way. Steps are named by comparing the project before and after (`describeChange` in `state/history.ts`); a new field is recorded as EDIT until it gets a name there. Navigation (current pattern, keyboard track, LOOP / SONG, start marker) isn't a step but is restored with one. Things outside the project (window layout, theme, sample library) aren't undoable. Undo shows where it changed (sequencer track, bar and octave; Sound window track). Off while a take is recording.
 - **Metronome and note recording:** the scheduler books clicks with the notes (`onBeat`); a count-in before bar 1 always clicks (input takes too), otherwise only with CLICK on (saved per browser, never exported). REC writes released notes through `projectStore.set` with one undo group per loop pass (`state/noteRecording.ts` places them; `placeNote` is shared with the live preview). LOOP mode only; not alongside an input take.
 - **Editing:** the piano roll edits a synth track's current pattern through `state/noteEdit.ts`, whose operations keep note ids (so selections survive drags) and compute drags from the notes as they were when the drag began. A pitch never plays twice at once (overlaps are trimmed). Snapped edits keep notes on the grid. REC FREE (`recFree`, synth tracks) records to the tick. The clipboard is the app's own (`state/clipboard.ts`): notes paste at the times they were copied from; clips paste at the start marker. Placing clips over others replaces what's in the way; moving or Alt-dragging only goes into free room. Pattern names are `patternNames` on the track (12 characters).
+- **LFO:** one per synth track, part of the sound (`SynthParams`: presets, per engine). DEPTH 0 means no LFO nodes at all. Without TRIG it's one wave per track lined up with tick 0 (`setGrid` from the scheduler on play and tempo changes, and at an export's start); with TRIG each voice gets its own. Waves play from a looped one-cycle buffer (`audio/lfo.ts`), so they can start at any phase.
 - **License:** none for now (all rights reserved). Opening up later stays easy; closing after an open release would not be.
 
 ## Next milestones (planned 2026-12-03)
 
 In this order, after comparing the app with FL Studio (2026-12-03): protect the work first, then speed up note entry, then quick sound wins, then the bigger editors, then the extras. Each gets its own interview before it's built; the questions listed are for that interview, not decided. Big or rarely used parts (piano roll, automation, MIDI files) load on demand.
 
-19. **LFO.** Decided 2026-12-03:
-   - **One LFO per synth track,** in an LFO section of the Sound window (kits have no pitch or filter to move). A second LFO is in FUTURE_IDEAS.md.
-   - **WAVE** SIN / TRI / SQR / SAW; **DEPTH** (0 by default, so existing sounds don't change); **RATE** with a **SYNC** switch (on by default): synced 1/16, 1/8, 1/4, 1/2, 1 bar, 2 bars, 4 bars and triplets; off, 0.05 to 20 Hz.
-   - **Target picker:** PITCH / CUTOFF / VOLUME / PAN, and FM (the FM amount, on the FM engine), with one DEPTH whose meaning fits the target (cents, octaves, %, pan width).
-   - **TRIG switch:** off, one LFO for the whole track runs continuously and, when synced, lines up with the bars (all notes move together: tremolo, autopan, a sweep over a bar); on, each note starts its own LFO from the beginning (every note wobbles the same; chord notes move separately).
-   - Part of the sound: saved with presets, kept per engine (SUB / FM) like the rest of the sound. A random (sample-and-hold) wave and a fade-in delay for vibrato are in FUTURE_IDEAS.md.
-   - *Built 2026-12-03, awaiting hands-on testing.* Details picked while building: target buttons read PITCH / CUT / VOL / PAN / FM (FM only on the FM engine); DEPTH reads in cents for pitch (squared, so small vibratos get most of the knob, up to an octave), octaves for cutoff (up to 4), % for volume (how far it dips) and pan (width), and FM amount (up to 5); synced RATE defaults to 1/8, free RATE to 4 Hz; SIN and TRI start at zero going up, SQR starts high, SAW falls (an accent at each cycle's start). The LFO plays one cycle from a looped buffer so it can start at any phase: without TRIG it lines up with tick 0 (`setGrid`, from the scheduler on play and tempo changes; the start of an export), and DEPTH changes reach notes already sounding. Logic in `audio/lfo.ts` (tests in `tests/lfo.test.ts`). The Sound window now loads on demand to stay under the size budget.
 20. **Automation.** 20a: lanes under each track in the Song window; pick a parameter (any knob, plus volume, pan, sends) and draw points over bars; plays in SONG mode and in export. 20b: record knob moves while playing.
    - *To decide:* song-timeline automation (recommended) or per pattern, as in FL Studio? Tempo changes probably later (they complicate the scheduler and ruler).
 21. **MIDI: knob learn and MIDI files.** Right-click a knob, LEARN, turn a hardware knob; mappings saved per browser. Export the song or patterns as .mid; import .mid into patterns.
