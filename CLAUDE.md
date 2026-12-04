@@ -26,7 +26,7 @@ Browser synth + step sequencer with a pixel-art look. Plan, binding decisions an
 
 ## Code conventions
 
-- React 19 + TypeScript, no UI libraries. Keep the first load small: anything big or rarely used is `import()`-ed on demand (like the MP3 encoder and alternative fonts).
+- React 19 + TypeScript, no UI libraries. Keep the first load small: **lazy by default**. Only the core (shell, header, window system, audio engine, project store, sequencer, keyboard, meters, Knob / Fader / Meter / Dialog) is in the first load; new windows, dialogs, menus, editors and import / export are `lazy()` / `import()`-ed from the start. `npm run size:report` shows what the first load is made of (see "Performance and latency" in DESIGN.md).
 - Pure logic lives in plain modules with tests in `tests/` (Node's test runner, run against the `.ts` files directly). Such modules import each other with explicit `.ts` extensions so Node can load them.
 - Project data (`src/state/project.ts`) is tick-based (PPQ 96). Anything loaded from outside (autosave, zip import) goes through `parseProject`, which must never throw and fixes bad values. Adding a field means: default in `createTrack`/`createEmptyProject`, validation in `projectIO.ts`, a round-trip test.
 - Audio: nothing on the UI thread can affect timing. Notes are booked ahead on the audio clock by `src/audio/scheduler.ts`; meters and playheads update via `onFrame` without React re-renders.
