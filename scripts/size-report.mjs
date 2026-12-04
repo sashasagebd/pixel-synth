@@ -22,7 +22,6 @@ const code = readFileSync(`${dir}/${file}`, 'utf8')
 const map = new SourceMapConsumer(JSON.parse(readFileSync(`${dir}/${file}.map`, 'utf8')))
 const lines = code.split('\n')
 const bySource = new Map()
-let prev = null
 const add = (src, text) => bySource.set(src, (bySource.get(src) ?? '') + text)
 const all = []
 map.eachMapping((m) => all.push(m))
