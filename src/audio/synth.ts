@@ -1,6 +1,7 @@
 import { defaultSynth, type SynthParams } from '../state/sound'
 import { VELOCITY } from '../state/pattern'
 import { type Glide, glideAt } from './mono'
+import { type EnvelopeShape, envelopeAt, holdAt } from './hold'
 import { type Grid, lfoHz, lfoSetup, startLfo, TrackLfo } from './lfo'
 
 /** What any synth engine offers, so a second engine (FM, wavetable) can slot in. */
@@ -41,8 +42,11 @@ export type TrackAutoKey = 'drive' | 'lfoDepth' | 'lfoRate' | 'lfoDiv'
 /** Settings a lane moves in sounding voices, through an offset each voice listens to. */
 export type OffsetKey = 'cutoff' | 'resonance' | 'amount'
 
-/** An envelope's attack and decay, so they can be picked up again after a release is undone. */
-type Shape = { param: AudioParam; attackEnd: number; peak: number; sustain: number; decay: number; exp?: boolean }
+/**
+ * An envelope's attack and decay, so they can be picked up again after a
+ * release is undone, and (Firefox) so its value at any moment is known.
+ */
+type Shape = EnvelopeShape & { param: AudioParam }
 
 /** Continues an envelope from `t` as if it had never been released: finish the attack, then decay to sustain. */
 function resume(s: Shape, t: number) {
@@ -317,7 +321,7 @@ export class SubtractiveSynth implements SynthEngine {
     // been released. An envelope that wasn't released is left running as it is.
     if (v.releaseAt !== Infinity) {
       for (const s of v.shapes) {
-        s.param.cancelAndHoldAtTime(v.releaseAt)
+        holdAt(s.param, v.releaseAt, envelopeAt(s, v.releaseAt))
         resume(s, v.releaseAt)
       }
       v.releaseAt = Infinity
@@ -388,7 +392,7 @@ export class SubtractiveSynth implements SynthEngine {
         { param: mod.frequency, factor: ratio },
         { param: depth.gain, factor: ratio },
       ],
-      envs: [{ param: index.gain, release: p.mRelease, attackEnd: time + p.mAttack, peak, sustain: peak * p.mSustain, decay: p.mDecay }],
+      envs: [{ param: index.gain, release: p.mRelease, start: time, from: 0, attackEnd: time + p.mAttack, peak, sustain: peak * p.mSustain, decay: p.mDecay }],
       fmIndex: amt ? amt.gain : index.gain,
       amt: amt?.gain,
     }
@@ -465,8 +469,8 @@ export class SubtractiveSynth implements SynthEngine {
       for (const [node, param] of hooks) node.disconnect(param)
     })
     const shapes: Shape[] = [
-      { param: amp.gain, attackEnd: time + p.attack, peak, sustain: peak * p.sustain, decay: p.decay },
-      { param: filter.frequency, attackEnd: time + p.fAttack, peak: at(1), sustain: at(p.fSustain), decay: p.fDecay, exp: true },
+      { param: amp.gain, start: time, from: 0, attackEnd: time + p.attack, peak, sustain: peak * p.sustain, decay: p.decay },
+      { param: filter.frequency, start: time, from: cutoff, attackEnd: time + p.fAttack, peak: at(1), sustain: at(p.fSustain), decay: p.fDecay, exp: true },
       ...tone.envs,
     ]
     return { ...tone, amp, filter, cutoff, pitch: { from: freq, to: freq, start: time, end: time }, releaseAt: Infinity, shapes, lfoSrc: lfo.src }
@@ -537,12 +541,13 @@ export class SubtractiveSynth implements SynthEngine {
   private releaseVoice(v: Voice, time: number, release = this.params.release) {
     v.releaseAt = time
     // Holds whatever the envelopes will be at `time`, even if that's later.
-    v.amp.gain.cancelAndHoldAtTime(time)
-    v.amp.gain.setTargetAtTime(0, time, release / 3)
-    v.filter.frequency.cancelAndHoldAtTime(time)
-    v.filter.frequency.setTargetAtTime(v.cutoff, time, this.params.fRelease / 3)
+    const [amp, filter] = v.shapes
+    holdAt(amp.param, time, envelopeAt(amp, time))
+    amp.param.setTargetAtTime(0, time, release / 3)
+    holdAt(filter.param, time, envelopeAt(filter, time))
+    filter.param.setTargetAtTime(v.cutoff, time, this.params.fRelease / 3)
     for (const e of v.envs) {
-      e.param.cancelAndHoldAtTime(time)
+      holdAt(e.param, time, envelopeAt(e, time))
       e.param.setTargetAtTime(0, time, e.release / 3)
     }
     for (const o of v.oscs) o.stop(time + release * 2)

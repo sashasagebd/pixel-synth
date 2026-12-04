@@ -41,6 +41,10 @@ export function parseMidiMessage(data: Uint8Array): MidiEvent | null {
 
 export class MidiUnavailableError extends Error {}
 
+/** Does this browser have Web MIDI at all? (Safari doesn't; Milestone 24 hides MIDI there.) */
+export const hasWebMidi = typeof navigator !== 'undefined' && 'requestMIDIAccess' in navigator
+export const NO_MIDI_NOTE = 'This browser has no MIDI: use Chrome, Edge or Firefox for a MIDI keyboard. MIDI files still work (Project menu).'
+
 type Listener<T> = (value: T) => void
 
 export class MidiInput {
@@ -63,7 +67,7 @@ export class MidiInput {
   /** Asks for MIDI permission. Call from a user gesture. */
   static async request(): Promise<MidiInput> {
     if (!('requestMIDIAccess' in navigator)) {
-      throw new MidiUnavailableError('Web MIDI is not supported in this browser. Use Chrome or Edge.')
+      throw new MidiUnavailableError(NO_MIDI_NOTE)
     }
     try {
       return new MidiInput(await navigator.requestMIDIAccess({ sysex: false }))

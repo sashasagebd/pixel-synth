@@ -112,13 +112,17 @@ async function renderGraph(p: Project, music: number, total: number, limiter: bo
     if (frame <= 0 || frame >= length) return
     pauses.set(frame, [...(pauses.get(frame) ?? []), fn])
   }
+  // Firefox can't pause an offline render (no suspend): everything is booked up front, and settings
+  // that change when booked (DRIVE, the LFO, reverb SIZE) keep their value at the start.
+  const canPause = typeof ctx.suspend === 'function'
   if (automated) {
     const auto = new Automator(resolver(rack, fx, new Knobbed(ctx, master.gain)), () => ctx.currentTime)
-    const book = (t: number) => auto.book(p, Math.floor(clock.tickAt(t)), Math.floor(clock.tickAt(t + AUTO_CHUNK_S)), (tick) => clock.timeOf(tick))
+    const book = (t: number) => auto.book(p, Math.floor(clock.tickAt(t)), Math.floor(clock.tickAt(t + AUTO_CHUNK_S)), (tick) => clock.timeOf(tick), !canPause && t > 0)
     book(0)
     for (let t = AUTO_CHUNK_S; t < music; t += AUTO_CHUNK_S) {
       const from = t
-      at(from - AUTO_CHUNK_S / 2, () => book(from))
+      if (canPause) at(from - AUTO_CHUNK_S / 2, () => book(from))
+      else book(from)
     }
   }
 
@@ -131,7 +135,7 @@ async function renderGraph(p: Project, music: number, total: number, limiter: bo
   }
 
   // Progress: pause the render at each tenth to report it.
-  if (onProgress) for (let i = 1; i < 10; i++) at((total * i) / 10, () => onProgress(i / 10))
+  if (onProgress && canPause) for (let i = 1; i < 10; i++) at((total * i) / 10, () => onProgress(i / 10))
   for (const [frame, fns] of pauses) {
     void ctx.suspend(frame / RENDER_SAMPLE_RATE).then(() => {
       for (const fn of fns) fn()

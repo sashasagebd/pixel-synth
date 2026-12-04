@@ -136,6 +136,7 @@ export function App() {
   // volume, mute, solo, kit rows).
   useEffect(() => {
     if (!engine) return
+    engine.sync(projectStore.get()) // changes made between creating the engine and getting here
     return projectStore.subscribe(() => engine.sync(projectStore.get()))
   }, [engine])
 

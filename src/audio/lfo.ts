@@ -103,6 +103,8 @@ export class TrackLfo {
   readonly target: LfoTarget
   readonly wave: Wave
   private src: AudioBufferSourceNode | null = null
+  /** Silent path to the speakers: Chrome stops running a source nothing audible pulls, which would let the LFO drift between notes. */
+  private readonly keepAlive: GainNode
   private hz = 0
   private grid: Grid | null = null
   private readonly ctx: BaseAudioContext
@@ -112,6 +114,8 @@ export class TrackLfo {
     this.target = setup.target
     this.wave = setup.wave
     this.out = new GainNode(ctx, { gain: setup.amount })
+    this.keepAlive = new GainNode(ctx, { gain: 0 })
+    this.out.connect(this.keepAlive).connect(ctx.destination)
   }
 
   setAmount(amount: number) {
@@ -140,5 +144,6 @@ export class TrackLfo {
     this.src?.stop()
     this.src?.disconnect()
     this.src = null
+    this.keepAlive.disconnect()
   }
 }

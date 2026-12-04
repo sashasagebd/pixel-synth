@@ -9,7 +9,8 @@ type Props = {
 /** Device picker plus an activity light, shown in the MIDI window. */
 export function MidiStatus({ midi, error }: Props) {
   if (error) return <span className="midi-error" role="status">{error}</span>
-  if (!midi) return null
+  // Asked but not answered yet (Firefox asks with its own dialog, about a small site permission add-on).
+  if (!midi) return <span className="hint">Waiting for MIDI access: allow it when the browser asks.</span>
   return <MidiPicker midi={midi} />
 }
 

@@ -113,5 +113,5 @@ test('a replugged device plays again', async () => {
 
 test('reports a clear error when Web MIDI is missing', async () => {
   Object.defineProperty(globalThis, 'navigator', { configurable: true, value: {} })
-  await assert.rejects(MidiInput.request(), /not supported/)
+  await assert.rejects(MidiInput.request(), /has no MIDI/)
 })

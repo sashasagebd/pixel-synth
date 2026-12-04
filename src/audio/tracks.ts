@@ -24,6 +24,7 @@ import { inputDevice } from './inputDevice'
 import { driveCurve, SubtractiveSynth } from './synth'
 import type { Grid } from './lfo'
 import { type AutoTarget, Knobbed } from './automation'
+import { holdAt } from './hold'
 
 type MeterListener = (r: MeterReading) => void
 const SMOOTH = 0.01 // s, for volume/mute changes without clicks
@@ -227,7 +228,7 @@ class DrumInstrument implements Instrument {
 
   /** Fades a hit out from `time` (used by cut-offs and gates). */
   private fadeOut(hit: { src: AudioBufferSourceNode; gain: GainNode }, time: number) {
-    hit.gain.gain.cancelAndHoldAtTime(time)
+    holdAt(hit.gain.gain, time, { value: hit.gain.gain.value })
     hit.gain.gain.setTargetAtTime(0, time, CUT_FADE)
     hit.src.stop(time + CUT_FADE * 6)
   }

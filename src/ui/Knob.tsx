@@ -9,6 +9,7 @@ import { fromKnob, type ParamSpec, toKnob } from '../state/sound'
 import { type AutoRef, useAutomated, useAutoTouch } from './useAutomated'
 import { isLearning, learnTargetOf, midiLearn, useMidiLearn } from '../midi/midiLearn'
 import { MidiLearnMenu } from './lazyMenus'
+import { hasWebMidi } from '../midi/midi'
 
 const BLOCKS = 13
 const DRAG_PX = 150 // full range per this many pixels of vertical drag
@@ -38,7 +39,7 @@ export function Knob({ spec, value: own, onChange, label = spec.label, auto }: P
   const touch = useAutoTouch(auto)
   const value = touch.value ?? shown
   // MIDI learn (Milestone 22): right-click for LEARN / FORGET.
-  const learnTarget = auto && learnTargetOf(auto)
+  const learnTarget = auto && hasWebMidi ? learnTargetOf(auto) : undefined // no MIDI in this browser: no learn
   const learnState = useMidiLearn()
   const learning = !!learnTarget && isLearning(learnState, learnTarget)
   const link = learnTarget && learnState.links.length > 0 ? midiLearn.linkFor(learnTarget) : undefined

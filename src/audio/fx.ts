@@ -104,6 +104,7 @@ export class SharedFx {
       return {
         kind: 'step',
         set: (v, time) => knob.param.setTargetAtTime(delaySeconds(v, bpm), time, SMOOTH),
+        timed: true,
         take: () => knob.take(),
         release: () => knob.release(),
       }

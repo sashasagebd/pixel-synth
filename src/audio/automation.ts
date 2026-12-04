@@ -19,6 +19,7 @@
 
 import { type AutoLane, laneActs, laneValue, LIVE_SYNTH_KEYS, noteSound, paramOf } from '../state/automation.ts'
 import type { Project, Track } from '../state/project.ts'
+import { holdAt } from './hold.ts'
 import type { SynthParams } from '../state/sound.ts'
 import type { SharedFx } from './fx.ts'
 import type { OffsetKey, TrackAutoKey } from './synth.ts'
@@ -58,7 +59,7 @@ export class Knobbed {
     if (!this.auto) return
     this.auto = false
     const now = this.ctx.currentTime
-    this.param.cancelAndHoldAtTime(now)
+    holdAt(this.param, now)
     this.param.setTargetAtTime(this.value, now, this.smooth)
   }
 }
@@ -69,7 +70,8 @@ export class Knobbed {
  */
 export type AutoTarget =
   | { kind: 'ramp'; params: AudioParam[]; map: (v: number) => number[]; take: () => void; release: () => void }
-  | { kind: 'step'; set: (v: number, time: number) => void; take: () => void; release: () => void }
+  /** `timed`: `set` books the change at `time` on the audio clock (else it applies when called). */
+  | { kind: 'step'; set: (v: number, time: number) => void; take: () => void; release: () => void; timed?: boolean }
 
 /** Which setting: a track's (or MASTER's, trackId null) automation key. */
 export type AutoSetting = Pick<AutoLane, 'trackId' | 'param'>
@@ -119,7 +121,7 @@ export class Automator {
     }
     const v = target.map(value)
     target.params.forEach((prm, i) => {
-      prm.cancelAndHoldAtTime(now)
+      holdAt(prm, now)
       prm.setTargetAtTime(v[i], now, 0.005)
     })
   }
@@ -141,8 +143,12 @@ export class Automator {
     this.holds.delete(settingKey(s))
   }
 
-  /** Books every lane over ticks [from, to). LOOP mode lets go of everything. */
-  book(p: Project, from: number, to: number, timeOf: (tick: number) => number) {
+  /**
+   * Books every lane over ticks [from, to). LOOP mode lets go of everything.
+   * `timedOnly`: skip settings that change when called rather than on the
+   * audio clock (an export booked all at once, where the browser can't pause it).
+   */
+  book(p: Project, from: number, to: number, timeOf: (tick: number) => number, timedOnly = false) {
     this.gen++
     if (p.song.mode !== 'song') return this.releaseAll()
     const seen = new Set<string>(this.holds.keys())
@@ -163,6 +169,7 @@ export class Automator {
       state.first = false
       const value = (tick: number) => laneValue(lane.points, param.spec, tick)
       if (target.kind === 'step') {
+        if (timedOnly && !target.timed && !first) continue
         const v = value(from)
         if (first || v !== state.last) target.set(v, Math.max(0, timeOf(from)))
         state.last = v
@@ -238,7 +245,7 @@ export function resolver(rack: TrackRack, fx: SharedFx, master: Knobbed): Resolv
         map: k === 'cutoff' ? (v) => [1200 * Math.log2(v / knob)] : (v) => [v - knob],
         take: () => {},
         release: () => {
-          param.cancelAndHoldAtTime(ctx.currentTime)
+          holdAt(param, ctx.currentTime)
           param.setTargetAtTime(0, ctx.currentTime, SMOOTH)
         },
       }

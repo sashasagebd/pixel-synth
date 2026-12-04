@@ -8,6 +8,7 @@ import { useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointer
 import { type AutoRef, useAutomated, useAutoTouch } from './useAutomated'
 import { isLearning, learnTargetOf, midiLearn, useMidiLearn } from '../midi/midiLearn'
 import { MidiLearnMenu } from './lazyMenus'
+import { hasWebMidi } from '../midi/midi'
 import { dbToGain, FADER_FLOOR_DB, FADER_MARKS, faderToGain, formatDb, gainToDb, gainToFader } from '../state/mix'
 
 const FINE = 0.1 // Shift multiplier for dragging
@@ -27,7 +28,7 @@ export function Fader({ value: own, onChange, defaultValue, label, auto }: Props
   const touch = useAutoTouch(auto)
   const value = touch.value ?? shown
   // MIDI learn (Milestone 22): right-click for LEARN / FORGET.
-  const learnTarget = auto && learnTargetOf(auto)
+  const learnTarget = auto && hasWebMidi ? learnTargetOf(auto) : undefined // no MIDI in this browser: no learn
   const learnState = useMidiLearn()
   const learning = !!learnTarget && isLearning(learnState, learnTarget)
   const link = learnTarget && learnState.links.length > 0 ? midiLearn.linkFor(learnTarget) : undefined

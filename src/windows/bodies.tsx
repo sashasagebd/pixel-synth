@@ -8,6 +8,8 @@ import { FONTS, PALETTES } from '../theme/themes'
 import { Keyboard } from '../ui/Keyboard'
 import { Meter } from '../ui/Meter'
 import { MidiStatus } from '../ui/MidiStatus'
+import { hasWebMidi, NO_MIDI_NOTE } from '../midi/midi'
+import { AudioDelay } from '../ui/AudioDelay'
 import { Sequencer } from '../ui/Sequencer'
 import type { WindowType } from './types'
 
@@ -57,6 +59,7 @@ function MeterBody() {
 
 function MidiBody() {
   const { engine, midi, midiError } = useApp()
+  if (!hasWebMidi) return <p className="hint">{NO_MIDI_NOTE}</p>
   if (!engine) return <p className="hint">Click START AUDIO to enable MIDI.</p>
   return <MidiStatus midi={midi} error={midiError} />
 }
@@ -111,6 +114,7 @@ function SettingsBody() {
         <br />
         The quick brown fox jumps over the lazy dog. 0123456789
       </p>
+      <AudioDelay />
     </div>
   )
 }
