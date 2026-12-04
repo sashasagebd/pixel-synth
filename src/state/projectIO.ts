@@ -33,7 +33,7 @@ import {
   MAX_PATTERN_NAME,
 } from './project.ts'
 import { parseSong } from './song.ts'
-import { EQ_PARAMS, FX_PARAMS, sanitize, sanitizeSynth, SEND_PARAMS } from './sound.ts'
+import { EQ_PARAMS, FX_PARAMS, type OtherSounds, sanitize, sanitizeSynth, SEND_PARAMS } from './sound.ts'
 
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
@@ -135,10 +135,18 @@ function parseTrack(raw: unknown, index: number): Track | null {
   }
   if (t.kind === 'synth') {
     const synth = sanitizeSynth(t.synth)
-    const other = t.otherSound ? sanitizeSynth(t.otherSound) : null
+    // Each other engine's last sound (Milestone 23); files from before kept just one, as `otherSound`.
+    const stored = (t as { otherSound?: unknown }).otherSound
+    const raw = [...Object.values((t.otherSounds ?? {}) as Record<string, unknown>), ...(stored ? [stored] : [])]
+    const others: OtherSounds = {}
+    for (const r of raw) {
+      if (!r || typeof r !== 'object') continue
+      const s = sanitizeSynth(r)
+      if (s.engine !== synth.engine && !others[s.engine]) others[s.engine] = s
+    }
     // Only keep a stored sound of the other engine.
     const recFree = (t as Partial<SynthTrack>).recFree === true
-    return { ...base, kind: 'synth', synth, recFree, ...(other && other.engine !== synth.engine ? { otherSound: other } : {}) }
+    return { ...base, kind: 'synth', synth, recFree, ...(Object.keys(others).length ? { otherSounds: others } : {}) }
   }
   if (t.kind === 'input') {
     const i = t as Partial<InputTrack>

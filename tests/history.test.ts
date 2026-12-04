@@ -30,7 +30,7 @@ test('presets and engine switches are one named change', () => {
   const t = synthOf(p)
   const preset = PRESETS.find((x) => x.params.engine === 'sub' && x.params.cutoff !== t.synth.cutoff)!
   assert.equal(label(p, mapTrack(p, 0, () => ({ ...t, synth: applyPreset(t.synth, preset) }))), 'PRESET (SYNTH 1)')
-  const sw = switchEngine(t.synth, t.otherSound, 'fm')!
+  const sw = switchEngine(t.synth, t.otherSounds, 'fm')!
   assert.equal(label(p, mapTrack(p, 0, () => ({ ...t, ...sw }))), 'ENGINE (SYNTH 1)')
 })
 

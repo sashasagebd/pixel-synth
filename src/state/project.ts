@@ -7,7 +7,7 @@
  * 16th triplets (16).
  */
 import type { AutoLane } from './automation.ts'
-import { defaultEq, defaultFx, defaultSends, defaultSynth, type Eq, type FxSettings, type Sends, type SynthParams } from './sound.ts'
+import { defaultEq, defaultFx, defaultSends, defaultSynth, type Eq, type FxSettings, type OtherSounds, type Sends, type SynthParams } from './sound.ts'
 
 export const PPQ = 96
 export const BEATS_PER_BAR = 4 // 4/4 only for now
@@ -70,13 +70,13 @@ type TrackBase = {
 }
 
 /**
- * `synth`: the sound playing now. `otherSound`: the other engine's last sound
+ * `synth`: the sound playing now. `otherSounds`: the other engines' last sounds
  * (Milestone 12), so switching SUB / FM back and forth restores each whole sound.
  */
 export type SynthTrack = TrackBase & {
   kind: 'synth'
   synth: SynthParams
-  otherSound?: SynthParams
+  otherSounds?: OtherSounds
   /** REC keeps the timing as played instead of snapping to steps (Milestone 17). */
   recFree: boolean
 }

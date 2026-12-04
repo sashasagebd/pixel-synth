@@ -97,7 +97,7 @@ test('LFO settings round-trip, are fixed on load, and are kept per engine', () =
   // Switching to FM and back brings the subtractive sound's LFO back with it.
   const toFm = switchEngine(t.synth, undefined, 'fm')!
   assert.equal(toFm.synth.lfoDepth, 0)
-  const back = switchEngine(toFm.synth, toFm.otherSound, 'sub')!
+  const back = switchEngine(toFm.synth, toFm.otherSounds, 'sub')!
   assert.deepEqual(back.synth, t.synth)
 
   // Turning up the LFO means the sound no longer matches its preset.

@@ -86,12 +86,19 @@ export async function unpackProject(zip: Uint8Array): Promise<{ project: unknown
   return { project: manifest.project, samples }
 }
 
-/** Points kit rows at new sample ids (after import stored or matched them). */
+/** Points kit rows and samplers at new sample ids (after import stored or matched them). */
 export function remapSamples(p: Project, map: ReadonlyMap<string, string>): Project {
+  const sound = <S extends { sampleId: string } | undefined>(s: S): S => (s && map.has(s.sampleId) ? { ...s, sampleId: map.get(s.sampleId)! } : s)
   return {
     ...p,
     tracks: p.tracks.map((t) =>
-      t.kind !== 'drum'
+      t.kind === 'synth'
+        ? {
+            ...t,
+            synth: sound(t.synth),
+            ...(t.otherSounds ? { otherSounds: Object.fromEntries(Object.entries(t.otherSounds).map(([e, s]) => [e, sound(s)])) } : {}),
+          }
+        : t.kind !== 'drum'
         ? t
         : {
             ...t,

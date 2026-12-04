@@ -144,8 +144,8 @@ function trackChange(a: Track, b: Track): TrackWhat | null {
   const ra = a as unknown as Record<string, unknown>
   const rb = b as unknown as Record<string, unknown>
   for (const k of Object.keys(rb)) {
-    // synth and rows were compared above; otherSound changes only with the engine.
-    if (PATTERN_FIELDS.has(k) || k === 'synth' || k === 'rows' || k === 'otherSound' || same(ra[k], rb[k])) continue
+    // synth and rows were compared above; otherSounds changes only with the engine.
+    if (PATTERN_FIELDS.has(k) || k === 'synth' || k === 'rows' || k === 'otherSounds' || same(ra[k], rb[k])) continue
     if (k === 'sends') {
       const s = Object.keys(b.sends).find((s) => a.sends[s as keyof typeof a.sends] !== b.sends[s as keyof typeof b.sends])
       return { what: SEND_NAMES[s ?? ''] ?? 'SENDS', window: 'sound' }

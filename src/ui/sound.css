@@ -152,3 +152,21 @@
 .knob.auto .knob-label {
   color: var(--px-accent-2);
 }
+
+/* Sampler (Milestone 23): the SAMPLE section, its loop waveform, and dropping a file on the window. */
+.snd-sample {
+  flex: 1 1 100%;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--px) * 2);
+}
+.snd-wave {
+  min-width: 0;
+}
+.snd-error {
+  color: var(--px-red);
+}
+.snd.snd-drop {
+  outline: var(--px) dashed var(--px-accent);
+  outline-offset: calc(var(--px) * -1);
+}

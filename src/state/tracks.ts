@@ -206,20 +206,24 @@ export function setRowSampleOptions(
   })
 }
 
-/** How many kit rows use a sample, across the project. */
-export function sampleUses(p: Project, sampleId: string): number {
-  let n = 0
-  for (const t of p.tracks) {
-    if (t.kind === 'drum') for (const r of t.rows) if (r.source.kind === 'sample' && r.source.sampleId === sampleId) n++
-  }
-  return n
+/**
+ * The samples a track uses: its kit rows', or its sampler's (Milestone 23).
+ * `stored`: also samplers in sounds it isn't playing now (other engines'),
+ * so switching back finds them, e.g. in an exported zip.
+ */
+export function trackSampleIds(t: Track, stored = true): string[] {
+  if (t.kind === 'drum') return t.rows.flatMap((r) => (r.source.kind === 'sample' ? [r.source.sampleId] : []))
+  if (t.kind !== 'synth') return []
+  const sounds = [t.synth, ...(stored ? Object.values(t.otherSounds ?? {}) : [])]
+  return sounds.flatMap((s) => (s && s.engine === 'smp' && s.sampleId ? [s.sampleId] : []))
 }
 
-/** Sample ids the project's kits use. */
+/** How many kit rows and samplers use a sample, across the project. */
+export function sampleUses(p: Project, sampleId: string): number {
+  return p.tracks.reduce((n, t) => n + trackSampleIds(t).filter((id) => id === sampleId).length, 0)
+}
+
+/** Sample ids the project uses (kits and samplers, including sounds not playing now). */
 export function usedSampleIds(p: Project): Set<string> {
-  const ids = new Set<string>()
-  for (const t of p.tracks) {
-    if (t.kind === 'drum') for (const r of t.rows) if (r.source.kind === 'sample') ids.add(r.source.sampleId)
-  }
-  return ids
+  return new Set(p.tracks.flatMap((t) => trackSampleIds(t)))
 }

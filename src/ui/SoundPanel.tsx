@@ -5,7 +5,7 @@
  */
 
 import { useState } from 'react'
-import type { Track } from '../state/project'
+import type { SynthTrack, Track } from '../state/project'
 import { projectStore, useProject } from '../state/projectStore'
 import {
   applyPreset,
@@ -31,6 +31,10 @@ import {
   WAVES,
 } from '../state/sound'
 import { InputControls } from './InputControls'
+import { hasFiles, importFiles } from '../samples/import'
+import { sampleLibrary, useSamples } from '../samples/library'
+import { detectPitch, monoOf } from '../audio/pitchDetect'
+import { Waveform } from './Waveform'
 import { Knob } from './Knob'
 import './sound.css'
 
@@ -49,10 +53,13 @@ const SECTIONS: Record<Engine, Section[]> = {
     { title: 'AMOUNT ENV', keys: ['mAttack', 'mDecay', 'mSustain', 'mRelease'] },
     ...SHARED,
   ],
+  smp: SHARED, // after the SAMPLE section (SampleSection)
 }
 
 export function SoundPanel({ trackId }: { trackId: string }) {
   const track = useProject((p) => p.tracks.find((t) => t.id === trackId))
+  const [dropError, setDropError] = useState<string | null>(null)
+  const [dropping, setDropping] = useState(false)
   if (!track) return <p className="hint">This track no longer exists.</p>
   const update = (fn: (t: Track) => Track) => projectStore.updateTrack(track.id, fn)
   const setSend = (key: keyof Sends, v: number) => update((t) => ({ ...t, sends: { ...t.sends, [key]: v } }))
@@ -79,19 +86,45 @@ export function SoundPanel({ trackId }: { trackId: string }) {
   )
 
   return (
-    <div className="snd" style={{ ['--snd-color' as string]: `var(--px-track-${track.color})` }}>
+    <div
+      className={`snd${dropping ? ' snd-drop' : ''}`}
+      style={{ ['--snd-color' as string]: `var(--px-track-${track.color})` }}
+      // Milestone 23: an audio file dropped on a synth track's Sound window goes into the sampler.
+      onDragOver={(e) => {
+        if (track.kind !== 'synth' || !hasFiles(e)) return
+        e.preventDefault()
+        setDropping(true)
+      }}
+      onDragLeave={() => setDropping(false)}
+      onDrop={async (e) => {
+        if (track.kind !== 'synth' || !hasFiles(e)) return
+        e.preventDefault()
+        setDropping(false)
+        const { added, errors } = await importFiles([...e.dataTransfer.files].slice(0, 1))
+        setDropError(errors[0] ?? null)
+        if (added[0]) update((t) => (t.kind === 'synth' ? loadSample(t, added[0].id) : t))
+      }}
+    >
+      {dropError && (
+        <p className="hint snd-error" onClick={() => setDropError(null)}>
+          {dropError}
+        </p>
+      )}
       {track.kind === 'drum' && <p className="hint">Each row's sound is set in the sequencer (click a row name).</p>}
       {track.kind === 'synth' && (
         <SynthToolbar
           params={track.synth}
           onChange={(synth) => update((t) => (t.kind === 'synth' ? { ...t, synth } : t))}
-          onEngine={(e) => update((t) => (t.kind === 'synth' ? { ...t, ...switchEngine(t.synth, t.otherSound, e) } : t))}
+          onEngine={(e) => update((t) => (t.kind === 'synth' ? { ...t, ...switchEngine(t.synth, t.otherSounds, e) } : t))}
         />
       )}
       {track.kind === 'input' ? (
         <InputControls track={track}>{sends}</InputControls>
       ) : (
         <div className="snd-sections">
+          {track.kind === 'synth' && track.synth.engine === 'smp' && (
+            <SampleSection trackId={track.id} params={track.synth} onChange={(synth) => update((t) => (t.kind === 'synth' ? { ...t, synth } : t))} />
+          )}
           {track.kind === 'synth' && (
             <SynthSections trackId={track.id} params={track.synth} onChange={(synth) => update((t) => (t.kind === 'synth' ? { ...t, synth } : t))} />
           )}
@@ -154,14 +187,18 @@ function SynthToolbar({ params, onChange, onEngine }: SynthProps & { onEngine: (
             ))}
           </select>
         </label>
-        <span className="seq-group" role="radiogroup" aria-label={fm ? 'Modulator waveform' : 'Waveform'}>
-          {fm && <span className="hint" title="The modulator's wave: sine is smooth, the others add grit">MOD</span>}
-          {WAVES.map((w) => (
-            <button key={w} className="seq-btn" aria-pressed={wave === w} onClick={() => onChange(fm ? { ...params, fmWave: w } : { ...params, wave: w })}>
-              {WAVE_LABEL[w]}
-            </button>
-          ))}
-        </span>
+        {params.engine === 'smp' ? (
+          <SamplePicker params={params} onChange={onChange} />
+        ) : (
+          <span className="seq-group" role="radiogroup" aria-label={fm ? 'Modulator waveform' : 'Waveform'}>
+            {fm && <span className="hint" title="The modulator's wave: sine is smooth, the others add grit">MOD</span>}
+            {WAVES.map((w) => (
+              <button key={w} className="seq-btn" aria-pressed={wave === w} onClick={() => onChange(fm ? { ...params, fmWave: w } : { ...params, wave: w })}>
+                {WAVE_LABEL[w]}
+              </button>
+            ))}
+          </span>
+        )}
     </div>
   )
 }
@@ -260,6 +297,94 @@ function LfoSection({ trackId, params, onChange }: SynthProps & { trackId: strin
           </button>
         </div>
       </div>
+    </section>
+  )
+}
+
+/** Puts a sample on a synth track's sampler (switching it to SMP if needed), keeping its other sounds. */
+function loadSample(t: SynthTrack, sampleId: string): SynthTrack {
+  const sw = t.synth.engine === 'smp' ? null : switchEngine(t.synth, t.otherSounds, 'smp')
+  const next = sw ? { ...t, ...sw } : t
+  return { ...next, synth: { ...next.synth, sampleId } }
+}
+
+/** SMP (Milestone 23): which library sample the sampler plays. */
+function SamplePicker({ params, onChange }: SynthProps) {
+  const samples = useSamples()
+  const missing = params.sampleId !== '' && !samples.some((x) => x.id === params.sampleId)
+  return (
+    <label className="snd-preset" title="The sample the keys play. You can also drop an audio file on this window.">
+      SAMPLE
+      <select className="px-select" value={params.sampleId} onChange={(e) => onChange({ ...params, sampleId: e.target.value })}>
+        <option value="">{samples.length ? 'Pick a sample' : 'No samples yet'}</option>
+        {missing && <option value={params.sampleId}>? Missing sample</option>}
+        {samples.map((x) => (
+          <option key={x.id} value={x.id}>
+            {x.name}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
+}
+
+/** SMP: the loop on a waveform, ROOT with DETECT, FINE, START, LOOP. */
+function SampleSection({ trackId, params, onChange }: SynthProps & { trackId: string }) {
+  const samples = useSamples()
+  const sample = samples.find((x) => x.id === params.sampleId)
+  const [detect, setDetect] = useState<string | null>(null)
+  const set = (p: Partial<SynthParams>) => onChange({ ...params, ...p })
+  const knob = (key: SynthParamKey) => <Knob spec={SYNTH_PARAMS[key]} value={params[key]} auto={synthAuto(trackId, key)} onChange={(v) => set({ [key]: v })} />
+
+  const runDetect = async () => {
+    setDetect('...')
+    try {
+      const bytes = await sampleLibrary.bytes(params.sampleId)
+      const buffer = bytes && (await new OfflineAudioContext(1, 1, 44100).decodeAudioData(bytes))
+      const note = buffer ? detectPitch(monoOf(buffer), buffer.sampleRate) : null
+      if (note === null) return setDetect('No clear pitch: set ROOT by ear.')
+      set({ root: Math.max(0, Math.min(127, note)) })
+      setDetect(null)
+    } catch {
+      setDetect("Couldn't read the sample.")
+    }
+  }
+
+  return (
+    <section className="snd-section snd-sample">
+      <h3>SAMPLE</h3>
+      {!params.sampleId ? (
+        <p className="hint">Pick a sample above, or drop an audio file on this window.</p>
+      ) : !sample ? (
+        <p className="hint snd-error">This sample isn't in your library any more: pick another, or import it again.</p>
+      ) : (
+        <>
+          <div className={`snd-wave${params.smpLoop ? '' : ' snd-off'}`} title="The loop: drag its edges (LOOP must be on)">
+            <Waveform sampleId={sample.id} length={sample.duration} start={params.loopStart} end={params.loopEnd} reverse={false} noun="loop" onChange={({ start, end }) => set({ loopStart: start, loopEnd: end })} />
+          </div>
+          <div className="snd-knobs">
+            {knob('root')}
+            <button className="seq-btn snd-mono" title="Guess ROOT from the sample (works for single clear notes)" onClick={() => void runDetect()}>
+              DETECT
+            </button>
+            {knob('smpFine')}
+            {knob('smpStart')}
+            <button
+              className="seq-btn snd-mono"
+              aria-pressed={params.smpLoop}
+              title={params.smpLoop ? 'LOOP: while a key is held, the part between FROM and TO repeats' : 'Plays once. Turn on LOOP to hold sounds by repeating a part.'}
+              onClick={() => set({ smpLoop: !params.smpLoop })}
+            >
+              LOOP
+            </button>
+            <span className={params.smpLoop ? 'snd-knobs' : 'snd-knobs snd-off'}>
+              {knob('loopStart')}
+              {knob('loopEnd')}
+            </span>
+          </div>
+          {detect && <p className="hint">{detect}</p>}
+        </>
+      )}
     </section>
   )
 }

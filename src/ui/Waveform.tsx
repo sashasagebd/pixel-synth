@@ -20,9 +20,11 @@ type Props = {
   end: number
   reverse: boolean
   onChange: (trim: { start: number; end: number }) => void
+  /** What the marked part is called in the caption ("plays" for a trim, "loop" for the sampler's loop). */
+  noun?: string
 }
 
-export function Waveform({ sampleId, length, start, end, reverse, onChange }: Props) {
+export function Waveform({ sampleId, length, start, end, reverse, onChange, noun = 'plays' }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const boxRef = useRef<HTMLDivElement>(null)
   const [peaks, setPeaks] = useState<Float32Array | null>(null)
@@ -130,7 +132,7 @@ export function Waveform({ sampleId, length, start, end, reverse, onChange }: Pr
           {formatDuration(left * length)} - {formatDuration(right * length)}
         </span>
         <span className="hint">
-          plays {formatDuration((right - left) * length)}
+          {noun} {formatDuration((right - left) * length)}
           {reverse && ', reversed'}
         </span>
       </div>

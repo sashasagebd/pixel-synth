@@ -6,7 +6,7 @@
  */
 
 import type { Project, Track } from '../state/project'
-import { isAudible } from '../state/tracks'
+import { isAudible, trackSampleIds } from '../state/tracks'
 import { createLimiter, limiterWorkletUrl } from './engine'
 import { SharedFx } from './fx'
 import { renderSeconds } from './renderPlan'
@@ -97,7 +97,7 @@ async function renderGraph(p: Project, music: number, total: number, limiter: bo
 
   // Samples must be decoded before notes are booked (playback never waits).
   const used = new Set<string>()
-  for (const t of p.tracks) if (t.kind === 'drum') for (const r of t.rows) if (r.source.kind === 'sample') used.add(r.source.sampleId)
+  for (const t of p.tracks) for (const id of trackSampleIds(t, false)) used.add(id)
   await Promise.all([...used].map((id) => bank.load(id)))
 
   const clock = new Clock()

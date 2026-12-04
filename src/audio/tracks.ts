@@ -13,7 +13,7 @@
 
 import { type DrumRow, type DrumTrack, type InputTrack, type Project, samplePlayback, type Track } from '../state/project'
 import { panGains } from '../state/mix'
-import { isAudible } from '../state/tracks'
+import { isAudible, trackSampleIds } from '../state/tracks'
 import { EQ_HIGH_HZ, EQ_LOW_HZ, EQ_MID_Q, type Eq, type Sends, type SynthParams } from '../state/sound'
 import { playDrum } from './drums'
 import type { MeterReading } from './engine'
@@ -177,9 +177,9 @@ interface Instrument {
 class SynthInstrument implements Instrument {
   readonly synth: SubtractiveSynth
   params: SynthParams
-  constructor(ctx: BaseAudioContext, out: AudioNode, params: SynthParams) {
+  constructor(ctx: BaseAudioContext, out: AudioNode, params: SynthParams, bank: SampleBank) {
     this.params = params
-    this.synth = new SubtractiveSynth(ctx, out, params)
+    this.synth = new SubtractiveSynth(ctx, out, params, (id) => (id ? bank.get(id) : undefined))
   }
   setParams(p: SynthParams) {
     if (p === this.params) return
@@ -473,12 +473,9 @@ export class InputInstrument implements Instrument {
   stopTriggered() {}
 }
 
+/** Samples to keep decoded: what kits and samplers play now. */
 function usedSamples(project: Project): Set<string> {
-  const used = new Set<string>()
-  for (const t of project.tracks) {
-    if (t.kind === 'drum') for (const r of t.rows) if (r.source.kind === 'sample') used.add(r.source.sampleId)
-  }
-  return used
+  return new Set(project.tracks.flatMap((t) => trackSampleIds(t, false)))
 }
 
 type Slot = { kind: Track['kind']; channel: Channel; instrument: Instrument }
@@ -524,7 +521,7 @@ export class TrackRack {
         const channel = new Channel(this.ctx, this.master, this.fx)
         const instrument =
           track.kind === 'synth'
-            ? new SynthInstrument(this.ctx, channel.input, track.synth)
+            ? new SynthInstrument(this.ctx, channel.input, track.synth, this.bank)
             : track.kind === 'input'
               ? new InputInstrument(this.ctx, channel.input, track)
               : new DrumInstrument(this.ctx, channel.input, track, this.bank)

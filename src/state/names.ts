@@ -49,4 +49,11 @@ export const SYNTH_NAMES: Record<keyof SynthParams, string> = {
   lfoDepth: 'LFO DEPTH',
   lfoRate: 'LFO RATE',
   lfoDiv: 'LFO RATE',
+  sampleId: 'SAMPLE',
+  smpLoop: 'LOOP',
+  root: 'ROOT NOTE',
+  smpFine: 'SAMPLE FINE',
+  smpStart: 'SAMPLE START',
+  loopStart: 'LOOP START',
+  loopEnd: 'LOOP END',
 }

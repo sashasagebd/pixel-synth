@@ -26,7 +26,8 @@ export interface SynthEngine {
  */
 type Tone = {
   out: AudioNode
-  oscs: OscillatorNode[]
+  /** What plays (oscillators, or the sampler's buffer source); the first one's end frees the voice. */
+  oscs: (OscillatorNode | AudioBufferSourceNode)[]
   pitched: { param: AudioParam; factor: number }[]
   envs: (Shape & { release: number })[]
   /** FM: the modulation amount, which the LFO can move. */
@@ -74,6 +75,8 @@ type MonoVoice = { voice: Voice; end: number }
 
 const MAX_VOICES = 8
 const VOICE_LEVEL = 0.3 // per voice at full velocity; leaves headroom for chords
+/** The sampler plays a sample louder than an oscillator: at full velocity, 0.6 of its own level. */
+const SAMPLE_GAIN = 2
 const ENV_OCTAVES = 4 // filter envelope amount 1.0 = sweep 4 octaves
 const CUT_S = 0.005 // mono: how fast a note is cut when the next one starts without gliding
 const LEGATO_SLACK_S = 0.002 // timing rounding allowed when checking a glide joins up
@@ -135,9 +138,13 @@ export class SubtractiveSynth implements SynthEngine {
   private readonly offsets: Partial<Record<OffsetKey, ConstantSourceNode>> = {}
   private drive = NaN
 
-  constructor(ctx: BaseAudioContext, out: AudioNode, params: SynthParams = defaultSynth()) {
+  /** The sampler engine's decoded samples (Milestone 23), by library id; undefined while loading or missing. */
+  private readonly samples: (id: string) => AudioBuffer | undefined
+
+  constructor(ctx: BaseAudioContext, out: AudioNode, params: SynthParams = defaultSynth(), samples: (id: string) => AudioBuffer | undefined = () => undefined) {
     this.ctx = ctx
     this.params = params
+    this.samples = samples
     this.bus = new GainNode(ctx)
     this.shaper = new WaveShaperNode(ctx, { oversample: '2x' })
     this.makeup = new GainNode(ctx)
@@ -387,10 +394,42 @@ export class SubtractiveSynth implements SynthEngine {
     }
   }
 
+  /**
+   * Sampler tone (Milestone 23): the sample played faster or slower so that
+   * ROOT sounds at its own pitch (higher notes are shorter), from START, with
+   * an optional sustain loop between the loop markers. A missing or still
+   * loading sample plays silence.
+   */
+  private smpTone(freq: number, time: number): Tone {
+    const p = this.params
+    const buffer = this.samples(p.sampleId)
+    const out = new GainNode(this.ctx, { gain: SAMPLE_GAIN })
+    if (!buffer) {
+      const silent = new AudioBufferSourceNode(this.ctx) // no buffer: silence, but a voice like any other
+      silent.connect(out)
+      silent.start(time)
+      return { out, oscs: [silent], pitched: [], envs: [] }
+    }
+    const per = 2 ** (p.smpFine / 1200) / midiToHz(p.root) // playback rate per Hz
+    const dur = buffer.duration
+    const [a, b] = p.loopStart < p.loopEnd ? [p.loopStart, p.loopEnd] : [p.loopEnd, p.loopStart]
+    const src = new AudioBufferSourceNode(this.ctx, {
+      buffer,
+      playbackRate: freq * per,
+      loop: p.smpLoop,
+      loopStart: a * dur,
+      loopEnd: Math.max(a * dur + 0.005, b * dur),
+    })
+    src.playbackRate.setValueAtTime(freq * per, time) // an event to glide from
+    src.connect(out)
+    src.start(time, Math.min(p.smpStart, 0.99) * dur)
+    return { out, oscs: [src], pitched: [{ param: src.playbackRate, factor: per }], envs: [] }
+  }
+
   private createVoice(note: number, velocity: number, time: number): Voice {
     const p = this.params
     const freq = midiToHz(note) * 2 ** p.octave
-    const tone = p.engine === 'fm' ? this.fmTone(freq, velocity, time) : this.subTone(freq, time)
+    const tone = p.engine === 'fm' ? this.fmTone(freq, velocity, time) : p.engine === 'smp' ? this.smpTone(freq, time) : this.subTone(freq, time)
 
     // Filter envelope, in octaves above (or below) the cutoff.
     const cutoff = clampHz(p.cutoff)

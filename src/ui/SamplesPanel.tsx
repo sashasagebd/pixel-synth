@@ -170,12 +170,12 @@ function SampleRow({ sample: s, playing, onPreview }: RowProps) {
       )}
       <span className="smp-info">{formatDuration(s.duration)}</span>
       <span className="smp-info">{formatBytes(s.size)}</span>
-      <span className="smp-info" title="Kit rows using this sample">
+      <span className="smp-info" title="Kit rows and samplers using this sample">
         {uses > 0 ? `${uses} ROW${uses > 1 ? 'S' : ''}` : '-'}
       </span>
       <button
         className={`seq-btn trk-delete${confirm ? ' confirm' : ''}`}
-        title={uses ? `Delete (used by ${uses} kit row${uses > 1 ? 's' : ''}; they'll show it as missing)` : 'Delete (click twice)'}
+        title={uses ? `Delete (used ${uses} time${uses > 1 ? 's' : ''} in kits or samplers; they'll show it as missing)` : 'Delete (click twice)'}
         onClick={() => (confirm ? void sampleLibrary.remove(s.id) : setConfirm(true))}
       >
         {confirm ? (uses ? `DEL? ${uses} USE${uses > 1 ? 'S' : ''}` : 'DEL?') : 'x'}

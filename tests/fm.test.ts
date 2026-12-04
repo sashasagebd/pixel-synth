@@ -35,7 +35,8 @@ test('an FM track survives save and load', () => {
 test('each engine has its own presets, and every preset is valid', () => {
   assert.ok(presetsFor('sub').length >= 6)
   assert.ok(presetsFor('fm').length >= 5)
-  assert.equal(presetsFor('sub').length + presetsFor('fm').length, PRESETS.length)
+  assert.equal(presetsFor('smp').length, 1)
+  assert.equal(presetsFor('sub').length + presetsFor('fm').length + presetsFor('smp').length, PRESETS.length)
   for (const p of PRESETS) assert.deepEqual(sanitizeSynth(p.params), p.params, `${p.name} is within ranges`)
   assert.equal(new Set(PRESETS.map((p) => p.name)).size, PRESETS.length, 'names are unique')
 })
@@ -72,23 +73,35 @@ test('switching engines swaps whole sounds, so switching back restores the sound
   // First switch to FM: starts from FM Init (not the SUB filter), and keeps the SUB sound.
   const toFm = switchEngine(mySub, undefined, 'fm')!
   assert.deepEqual(toFm.synth, presetsFor('fm')[0].params)
-  assert.deepEqual(toFm.otherSound, mySub)
+  assert.deepEqual(toFm.otherSounds, { sub: mySub })
   // Make an FM sound, go back to SUB, then to FM again.
   const myFm = applyPreset(toFm.synth, PRESETS.find((p) => p.name === 'Bell')!)
-  const back = switchEngine(myFm, toFm.otherSound, 'sub')!
+  const back = switchEngine(myFm, toFm.otherSounds, 'sub')!
   assert.deepEqual(back.synth, mySub, 'SUB sound fully restored, filter and envelopes included')
-  const again = switchEngine(back.synth, back.otherSound, 'fm')!
+  const again = switchEngine(back.synth, back.otherSounds, 'fm')!
   assert.deepEqual(again.synth, myFm, 'and the FM sound too')
+  // Three engines (Milestone 23): each keeps its own last sound.
+  const toSmp = switchEngine(again.synth, again.otherSounds, 'smp')!
+  assert.deepEqual(Object.keys(toSmp.otherSounds).sort(), ['fm', 'sub'])
+  const mySmp = { ...toSmp.synth, sampleId: 's1', root: 57 }
+  const viaSub = switchEngine(mySmp, toSmp.otherSounds, 'sub')!
+  assert.deepEqual(viaSub.synth, mySub)
+  assert.deepEqual(switchEngine(viaSub.synth, viaSub.otherSounds, 'smp')!.synth, mySmp)
   assert.equal(switchEngine(mySub, undefined, 'sub'), null, 'same engine: nothing to do')
 })
 
-test('the stored other sound survives save and load; a same-engine one is dropped', () => {
+test('the stored other sounds survive save and load; same-engine ones are dropped; old files keep their one other sound', () => {
   const p = createEmptyProject()
   const t = p.tracks[0]
   if (t.kind !== 'synth') return
   const sw = switchEngine(t.synth, undefined, 'fm')!
   const project = { ...p, tracks: [{ ...t, ...sw }] }
   assert.deepEqual(parseProject(JSON.parse(JSON.stringify(project))), project)
-  const odd = { ...p, tracks: [{ ...t, otherSound: t.synth }] }
-  assert.equal('otherSound' in parseProject(JSON.parse(JSON.stringify(odd))).tracks[0], false)
+  const odd = { ...p, tracks: [{ ...t, otherSounds: { sub: t.synth } }] }
+  assert.equal('otherSounds' in parseProject(JSON.parse(JSON.stringify(odd))).tracks[0], false)
+  // A file from before Milestone 23 stored one `otherSound`.
+  const fmSound = presetsFor('fm')[0].params
+  const old = { ...p, tracks: [{ ...t, otherSound: fmSound }] }
+  const loaded = parseProject(JSON.parse(JSON.stringify(old))).tracks[0]
+  assert.deepEqual(loaded.kind === 'synth' && loaded.otherSounds, { fm: fmSound })
 })

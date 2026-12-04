@@ -25,6 +25,9 @@ export type ParamSpec = {
   format: (v: number) => string
 }
 
+const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
+/** "C4" for MIDI note 60. */
+export const noteName = (n: number) => `${NOTE_NAMES[Math.round(n) % 12]}${Math.floor(Math.round(n) / 12) - 1}`
 const ms = (v: number) => (v < 1 ? `${Math.round(v * 1000)}ms` : `${v.toFixed(2)}s`)
 const hz = (v: number) => (v < 1000 ? `${Math.round(v)}Hz` : `${(v / 1000).toFixed(1)}k`)
 const pct = (v: number) => `${Math.round(v * 100)}%`
@@ -58,6 +61,12 @@ export const SYNTH_PARAMS = {
   lfoDepth: { label: 'DEPTH', min: 0, max: 1, default: 0, scale: 'linear', format: pct },
   lfoRate: { label: 'RATE', min: 0.05, max: 20, default: 4, scale: 'log', format: (v) => (v < 1 ? `${v.toFixed(2)}Hz` : `${v.toFixed(1)}Hz`) },
   lfoDiv: { label: 'RATE', min: 0, max: 10, default: 7, scale: 'linear', step: 1, format: (v) => LFO_DIVS[Math.round(v)]?.label ?? '' },
+  // Sampler engine (Milestone 23): the sample's own pitch, fine tuning, where playback starts, and the loop (fractions of the sample).
+  root: { label: 'ROOT', min: 0, max: 127, default: 60, scale: 'linear', step: 1, format: noteName },
+  smpFine: { label: 'FINE', min: -50, max: 50, default: 0, scale: 'linear', format: (v) => `${v > 0 ? '+' : ''}${Math.round(v)}c` },
+  smpStart: { label: 'START', min: 0, max: 0.99, default: 0, scale: 'linear', format: pct },
+  loopStart: { label: 'FROM', min: 0, max: 0.99, default: 0, scale: 'linear', format: pct },
+  loopEnd: { label: 'TO', min: 0.01, max: 1, default: 1, scale: 'linear', format: pct },
 } satisfies Record<string, ParamSpec>
 
 /**
@@ -116,14 +125,16 @@ export function lfoDepthSpec(target: LfoTarget): ParamSpec {
 }
 
 export type SynthParamKey = keyof typeof SYNTH_PARAMS
-export const ENGINES = ['sub', 'fm'] as const
+export const ENGINES = ['sub', 'fm', 'smp'] as const
 export type Engine = (typeof ENGINES)[number]
-export const ENGINE_LABEL: Record<Engine, string> = { sub: 'SUB', fm: 'FM' }
+export const ENGINE_LABEL: Record<Engine, string> = { sub: 'SUB', fm: 'FM', smp: 'SMP' }
 
 /**
- * A synth track's sound. `engine`: subtractive or FM (Milestone 12); `wave`
- * is the subtractive oscillator, `fmWave` the FM modulator. `mono`: one note
- * at a time on a single voice, with glide (Milestone 10).
+ * A synth track's sound. `engine`: subtractive, FM (Milestone 12) or the
+ * sampler (Milestone 23); `wave` is the subtractive oscillator, `fmWave` the
+ * FM modulator. `mono`: one note at a time on a single voice, with glide
+ * (Milestone 10). `sampleId`: the sampler's sample in the library ('' none),
+ * `smpLoop`: its sustain loop.
  */
 export type SynthParams = {
   engine: Engine
@@ -135,13 +146,26 @@ export type SynthParams = {
   lfoTarget: LfoTarget
   lfoSync: boolean
   lfoTrig: boolean
+  sampleId: string
+  smpLoop: boolean
 } & Record<SynthParamKey, number>
 
 /** Settings only one engine uses; the rest (octave, filter, envelopes, voice, drive) are shared. */
 export const ENGINE_ONLY: Record<Engine, readonly (keyof SynthParams)[]> = {
   sub: ['wave', 'detune'],
   fm: ['fmWave', 'ratio', 'fine', 'amount', 'vel', 'mAttack', 'mDecay', 'mSustain', 'mRelease'],
+  smp: ['sampleId', 'smpLoop', 'root', 'smpFine', 'smpStart', 'loopStart', 'loopEnd'],
 }
+
+/**
+ * The sampler's sample and how it's set up (root, start, loop): kept when a
+ * preset is loaded and not part of matching one, since presets can't hold
+ * your samples.
+ */
+export const SAMPLE_KEYS: readonly (keyof SynthParams)[] = ENGINE_ONLY.smp
+
+/** Settings that belong to engines other than `engine`. */
+const othersOf = (engine: Engine) => ENGINES.filter((e) => e !== engine).flatMap((e) => ENGINE_ONLY[e])
 
 export const SEND_PARAMS = {
   delay: { label: 'DLY', min: 0, max: 1, default: 0, scale: 'linear', format: pct },
@@ -184,6 +208,8 @@ export const defaultSynth = (): SynthParams => ({
   lfoTarget: 'pitch',
   lfoSync: true,
   lfoTrig: false,
+  sampleId: '',
+  smpLoop: false,
   ...defaults(SYNTH_PARAMS),
 })
 export const defaultSends = (): Sends => defaults(SEND_PARAMS)
@@ -239,6 +265,8 @@ export function sanitizeSynth(raw: unknown): SynthParams {
     lfoTarget: target,
     lfoSync: r?.lfoSync !== false,
     lfoTrig: r?.lfoTrig === true,
+    sampleId: typeof r?.sampleId === 'string' ? r.sampleId.slice(0, 64) : '',
+    smpLoop: r?.smpLoop === true,
     ...sanitize(SYNTH_PARAMS, raw),
   }
 }
@@ -269,6 +297,7 @@ export const PRESETS: Preset[] = [
   fmPreset('FM Bass', 'sine', { octave: -1, ratio: 1, amount: 5, vel: 0.5, mDecay: 0.25, mSustain: 0.2, mRelease: 0.1, attack: 0.001, decay: 0.4, sustain: 0.6, release: 0.08, drive: 0.2 }, true),
   fmPreset('FM Pluck', 'sine', { ratio: 2, amount: 3, vel: 0.7, mDecay: 0.15, mSustain: 0, mRelease: 0.1, attack: 0.001, decay: 0.35, sustain: 0, release: 0.25 }),
   fmPreset('Metal Hit', 'square', { ratio: 1.5, fine: 0.21, amount: 7, vel: 0.5, mDecay: 0.5, mSustain: 0, mRelease: 0.4, attack: 0.001, decay: 0.7, sustain: 0, release: 0.6 }),
+  { name: 'SMP Init', params: { ...defaultSynth(), engine: 'smp', cutoff: 18000, resonance: 0, envAmount: 0, attack: 0.002, sustain: 1, release: 0.2 } },
   preset('Acid Bass', 'sawtooth', { octave: -1, detune: 0, cutoff: 380, resonance: 14, envAmount: 0.75, fDecay: 0.22, fSustain: 0.05, decay: 0.4, sustain: 0.8, release: 0.06, drive: 0.3, glide: 0.06 }, true),
 ]
 
@@ -278,23 +307,28 @@ export const presetsFor = (engine: Engine) => PRESETS.filter((p) => p.params.eng
 /** Does the sound still match the preset? Only what that engine uses counts. */
 export function matchesPreset(params: SynthParams, preset: Preset): boolean {
   if (params.engine !== preset.params.engine) return false
-  const other = ENGINE_ONLY[preset.params.engine === 'sub' ? 'fm' : 'sub']
-  return (Object.keys(preset.params) as (keyof SynthParams)[]).every((k) => other.includes(k) || preset.params[k] === params[k])
+  const ignore = [...othersOf(preset.params.engine), ...SAMPLE_KEYS]
+  return (Object.keys(preset.params) as (keyof SynthParams)[]).every((k) => ignore.includes(k) || preset.params[k] === params[k])
 }
 
-/** Loads a preset, keeping the other engine's own settings so switching back restores them. */
+/** Loads a preset, keeping the other engines' own settings and the sampler's sample. */
 export function applyPreset(current: SynthParams, preset: Preset): SynthParams {
-  const keep = ENGINE_ONLY[preset.params.engine === 'sub' ? 'fm' : 'sub']
+  const keep = [...othersOf(preset.params.engine), ...SAMPLE_KEYS]
   return { ...preset.params, ...Object.fromEntries(keep.map((k) => [k, current[k]])) }
 }
 
+/** A synth track's last sound on each engine it isn't using (Milestone 23: one per engine). */
+export type OtherSounds = Partial<Record<Engine, SynthParams>>
+
 /**
- * Switches a track's engine. The current sound is kept as the other sound, and
- * the engine's own last sound comes back (or its Init preset, the first time),
- * so switching back and forth restores each whole sound.
+ * Switches a track's engine. The current sound is kept as that engine's last
+ * sound, and the new engine's own last sound comes back (or its Init preset,
+ * the first time), so switching around restores each whole sound.
  */
-export function switchEngine(synth: SynthParams, other: SynthParams | undefined, engine: Engine): { synth: SynthParams; otherSound: SynthParams } | null {
+export function switchEngine(synth: SynthParams, others: OtherSounds | undefined, engine: Engine): { synth: SynthParams; otherSounds: OtherSounds } | null {
   if (synth.engine === engine) return null
-  const next = other?.engine === engine ? other : presetsFor(engine)[0].params
-  return { synth: next, otherSound: synth }
+  const next = others?.[engine] ?? presetsFor(engine)[0].params
+  const rest = { ...others, [synth.engine]: synth }
+  delete rest[engine]
+  return { synth: next, otherSounds: rest }
 }
