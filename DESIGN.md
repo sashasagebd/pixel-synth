@@ -115,8 +115,12 @@ Short versions of decisions that constrain new work. Dates and reasons are in HI
 
 In this order, after comparing the app with FL Studio (2026-12-03): protect the work first, then speed up note entry, then quick sound wins, then the bigger editors, then the extras. Each gets its own interview before it's built; the questions listed are for that interview, not decided. Big or rarely used parts (piano roll, automation, MIDI files) load on demand.
 
-19. **LFO.** One per synth track, in the Sound window: wave, rate (Hz or synced to steps), depth, target (pitch, cutoff, volume, pan, FM amount).
-   - *To decide:* one LFO per track (cheap, free-running) or per voice (restarts per note, costs more)? One LFO or two?
+19. **LFO.** Decided 2026-12-03:
+   - **One LFO per synth track,** in an LFO section of the Sound window (kits have no pitch or filter to move). A second LFO is in FUTURE_IDEAS.md.
+   - **WAVE** SIN / TRI / SQR / SAW; **DEPTH** (0 by default, so existing sounds don't change); **RATE** with a **SYNC** switch (on by default): synced 1/16, 1/8, 1/4, 1/2, 1 bar, 2 bars, 4 bars and triplets; off, 0.05 to 20 Hz.
+   - **Target picker:** PITCH / CUTOFF / VOLUME / PAN, and FM (the FM amount, on the FM engine), with one DEPTH whose meaning fits the target (cents, octaves, %, pan width).
+   - **TRIG switch:** off, one LFO for the whole track runs continuously and, when synced, lines up with the bars (all notes move together: tremolo, autopan, a sweep over a bar); on, each note starts its own LFO from the beginning (every note wobbles the same; chord notes move separately).
+   - Part of the sound: saved with presets, kept per engine (SUB / FM) like the rest of the sound. A random (sample-and-hold) wave and a fade-in delay for vibrato are in FUTURE_IDEAS.md.
 20. **Automation.** 20a: lanes under each track in the Song window; pick a parameter (any knob, plus volume, pan, sends) and draw points over bars; plays in SONG mode and in export. 20b: record knob moves while playing.
    - *To decide:* song-timeline automation (recommended) or per pattern, as in FL Studio? Tempo changes probably later (they complicate the scheduler and ruler).
 21. **MIDI: knob learn and MIDI files.** Right-click a knob, LEARN, turn a hardware knob; mappings saved per browser. Export the song or patterns as .mid; import .mid into patterns.

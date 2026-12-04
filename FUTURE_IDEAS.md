@@ -178,3 +178,18 @@ Patterns longer than 4 bars, e.g. for a long melody or a chord progression writt
 - **Why not now:** the 4-bar limit (`MAX_BARS`) is more than a number: the sequencer shows one bar at a time with a tab per bar and a LEN button per length, which don't scale to 16; Song clips and recording assume short patterns too. Longer parts can be built in the Song window from several patterns in a row (A then B). Not substantially easier now than later.
 - **How it fits:** raise `MAX_BARS` (older projects are unaffected); the sequencer's bar tabs and LEN become a compact stepper (or tabs that scroll); the piano roll already shows every bar and scrolls. Check song clip lengths, IN TIME take lengths (1, 2, 4) and audio export length.
 
+## A second LFO
+
+LFO 2 on synth tracks, with its own wave, rate, target and depth (milestone 19 has one). Asked for 2026-12-03 while planning milestone 19.
+
+- **Benefits:** two movements at once, e.g. vibrato on pitch plus a slow filter sweep, or autopan plus a tremolo; one LFO synced to the bars and one free-running for drift; or one LFO's TRIG on (a per-note wobble) and the other's off (a sweep across the bar). It's the most common reason people outgrow a single-LFO synth.
+- **Why not now:** one LFO covers vibrato, wobble, tremolo and autopan; a second doubles the knobs in a Sound window that's already full. Decide from use.
+- **How it fits:** the LFO is a self-contained block (settings and audio graph); a second is another instance with its own section (or LFO 1 / LFO 2 tabs to save room).
+
+## LFO extras: random wave and fade-in
+
+A random (sample-and-hold) wave that jumps to a new value each cycle, and a DELAY / fade-in so vibrato starts after a note has sounded for a moment.
+
+- **Why not now:** the browser's oscillators have no random wave (it needs values booked ahead on the audio clock, or a worklet), and a fade-in only makes sense with TRIG on. Deferred 2026-12-03 while planning milestone 19.
+- **How it fits:** random as a fifth WAVE; DELAY as a knob that ramps the depth in per note.
+
