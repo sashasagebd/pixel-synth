@@ -1,6 +1,6 @@
 # pixel-synth: design
 
-Status (2026-12-03): v1 and milestones 9 to 22 are done, tested hands-on, and live at https://pixel-synth.sashasagebd.com. Milestones 23 and 24 are planned (see Next milestones).
+Status (2026-12-03): v1 and milestones 9 to 23 are done, tested hands-on, and live at https://pixel-synth.sashasagebd.com. Milestone 24 is planned (see Next milestones).
 
 This file holds what still steers new work: principles, the technical approach, binding decisions and the plan. The full write-ups of finished milestones, with the reasoning behind each detail, are in [HISTORY.md](HISTORY.md). Deferred ideas are in [FUTURE_IDEAS.md](FUTURE_IDEAS.md).
 
@@ -61,6 +61,7 @@ One line each; details in [HISTORY.md](HISTORY.md).
 20. Automation: lanes on the song timeline (tracks and MASTER), played in SONG mode and exports; REC in SONG records knob moves into them.
 21. Long patterns: up to 999 bars, growing with their notes (FL style); LEN - n +; paged BAR tabs.
 22. MIDI knob learn (right-click a knob; track knobs follow the keyboard track) and MIDI file import / export.
+23. Sampler engine (SMP): one sample across the keyboard with ROOT / DETECT, START and a sustain loop.
 
 ## Technical approach
 
@@ -106,7 +107,7 @@ Short versions of decisions that constrain new work. Dates and reasons are in HI
 - **Song:** saved in the project (`song`: clips, start marker, LOOP/SONG mode). Clips sit on whole bars, repeat by dragging their right edge, and don't overlap in a lane. LOOP plays each track's current pattern; SONG plays from the start marker to the end of the last clip, then stops. Playback goes through `notesInRange`.
 - **Effects:** one shared delay and one shared reverb, with a send per track (starting at zero). Drive is per track. No per-track reverb (too expensive in the browser).
 - **Mix:** volume, pan, EQ, master level and LIMIT are stored in the project and used by export. A channel is EQ (low shelf, movable mid, high shelf), fader, then pan, then the sends; the centre is exactly the track's level (`panGains` in `state/mix.ts`). The master runs through our own look-ahead limiter (`audio/limiterCore.ts`, ~1 ms delay, -0.3 dB ceiling, also when off, so switching doesn't jump); the master meter reads after it. Stems render each heard track alone with its own sends, without the limiter, so they add up to the mix.
-- **Synth:** the tone source is pluggable (`SynthEngine`), so filter, envelopes, voices, mono and glide are one shared code path. Each engine keeps its whole sound, so switching engines and back restores everything. Presets belong to an engine.
+- **Synth:** the tone source is pluggable (`SynthEngine`), so filter, envelopes, voices, mono and glide are one shared code path. Three engines: SUB, FM, SMP. Each engine keeps its whole sound (`otherSounds`, one per engine), so switching engines and back restores everything. Presets belong to an engine. The sampler's sample and setup (`SAMPLE_KEYS`) aren't part of presets. A synth track's samples (its sampler, also in stored sounds) count wherever samples are tracked (`trackSampleIds`).
 - **Mono and slides:** last-note priority with legato glide; a slide note glides into the next note without restarting the envelopes; in a chord step, a mono track plays the highest note.
 - **Drum kits:** rows with any sound (built-in synthesized drums or samples), mapped to General MIDI drum notes. A new hit cuts off the row's previous hit.
 - **Samples:** the original file is stored and exported; audio is decoded only for samples in use; at most 2 minutes each; identical files are stored once.
@@ -124,13 +125,11 @@ Short versions of decisions that constrain new work. Dates and reasons are in HI
 
 In this order, after comparing the app with FL Studio (2026-12-03): protect the work first, then speed up note entry, then quick sound wins, then the bigger editors, then the extras. Each gets its own interview before it's built; the questions listed are for that interview, not decided. Big or rarely used parts (piano roll, automation, MIDI files) load on demand.
 
-23. **Sampler engine.** Decided 2026-12-03: a third ENGINE choice (SUB / FM / SMP) playing **one sample** across the keyboard, sharing filter, envelopes, drive, mono and glide, the LFO, automation and MIDI learn with the other engines.
-   - **Sustain loop:** with LOOP on, after the start the section between two loop markers repeats while the key is held, and the amp envelope fades it on release; with LOOP off the sample plays once to its end (or until the release ends it).
-   - **Getting samples in:** a sample menu in the Sound window (the library, like a kit row's sound picker), and dropping an audio file on the Sound window (imported into the library and loaded).
-   - **ROOT** (the sample's own pitch, C4 by default) is set by hand, with a **DETECT** button that guesses it from the sample (good for single clear notes).
-   - Defaults picked (2026-12-03): pitch changes by playback speed (higher notes are shorter, as in classic samplers; no time-stretch). SMP knobs: ROOT, FINE (cents), START, and LOOP with LOOP START / END, also draggable on a waveform of the sample. The sample is referenced by its library id like a kit row's, so it's included in project zips and loaded only while used; a missing sample is silent with a plain message. Each engine keeps its own last sound (a track remembers SUB, FM and SMP sounds, not just one other), so switching back restores it; older projects keep their one other sound. One SMP preset, Init (no sample: presets can't ship your samples).
-   - *Built 2026-12-03, awaiting hands-on testing.* Settled while building: the sample menu takes the wave buttons' place in the toolbar for SMP; the SAMPLE section shows the loop on the sample's waveform (dim while LOOP is off) above ROOT, DETECT, FINE, START, LOOP, FROM and TO. Dropping an audio file anywhere on a synth track's Sound window imports it and loads it into the sampler, switching the track to SMP if needed. The SMP preset is "SMP Init"; loading a preset keeps the sample and its ROOT, START and loop, and picking a sample doesn't count as editing the preset. A sample plays at 0.6 of its own level at full velocity (louder than an oscillator voice, which is quieter by design). DETECT (`audio/pitchDetect.ts`) uses normalized autocorrelation a quarter second after the attack and says so when there's no clear pitch; a chord reads as its common root. Samplers count as using their sample in the library (the delete warning), in zips (also a sampler sound kept for another engine, so switching back works) and when importing a zip (`remapSamples`). Engine-only settings, automation lanes and MIDI learn cover the new knobs automatically. Older projects' single `otherSound` loads into `otherSounds`.
-24. **Other browsers.** Test in Firefox and Safari; Safari has no Web MIDI, so hide MIDI there with a message, and fix what else breaks. Worth doing before sharing the link widely.
+24. **Other browsers.** Decided 2026-12-03:
+   - **Firefox and Safari on desktop** (Chrome / Edge stay the main target). Phones and tablets stay "may work" (touch and small screens would be a milestone of their own).
+   - **Testing:** Firefox here (headless: screenshots and audio measurements, as for Chrome); Safari by the user on a Mac, reporting back.
+   - **No Web MIDI (Safari):** MIDI features are hidden, with one plain note in the MIDI window ("This browser has no MIDI: use Chrome, Edge or Firefox for a MIDI keyboard"); LEARN is hidden from knob menus. MIDI files still work.
+   - Also: measure the latency in each browser and add the short "reducing latency" help note (see Performance and latency). Likely trouble spots: `cancelAndHoldAtTime` (missing in Firefox; envelopes, glides and automation use it), audio worklets, recording the live input, decoding sample formats, layout details.
 
 ## Open questions
 
