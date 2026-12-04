@@ -14,6 +14,7 @@ export const BAR_TICKS = PPQ * BEATS_PER_BAR
 export const MAX_TRACKS = 16
 export const MAX_BARS = 4
 export const MAX_PATTERNS = 16 // A..P
+export const MAX_PATTERN_NAME = 12
 export const TRACK_COLORS = 8 // palette-matched colors, see theme/themes.ts
 export const MAX_DRUM_ROWS = 16
 export const PROJECT_VERSION = 1
@@ -58,6 +59,8 @@ type TrackBase = {
   pattern: number
   /** The other patterns, by letter. The current one's slot is null (its contents are `notes` and `lengthBars`). */
   patterns: (Pattern | null)[]
+  /** Optional pattern names by letter ("" = none; Milestone 18), shown on song clips. */
+  patternNames: string[]
   /** How much of this track goes to the shared delay and reverb. */
   sends: Sends
   /** EQ before the fader (Milestone 16). */
@@ -198,7 +201,7 @@ export function drumRow(voice: DrumVoice, note = DRUM_VOICE_INFO[voice].note, na
 }
 
 export function createTrack(kind: Track['kind'], name: string, color: number, id = newTrackId()): Track {
-  const base = { id, name, color, muted: false, solo: false, volume: DEFAULT_VOLUME, pan: 0, resolution: '16n' as const, lengthBars: 1, notes: [], pattern: 0, patterns: [], sends: defaultSends(), eq: defaultEq() }
+  const base = { id, name, color, muted: false, solo: false, volume: DEFAULT_VOLUME, pan: 0, resolution: '16n' as const, lengthBars: 1, notes: [], pattern: 0, patterns: [], patternNames: [], sends: defaultSends(), eq: defaultEq() }
   if (kind === 'synth') return { ...base, kind, synth: defaultSynth(), recFree: false }
   if (kind === 'input') return { ...base, kind, monitor: false, stereo: false, gain: 1, drive: 0 }
   return { ...base, kind, rows: DEFAULT_KIT.map((v) => drumRow(v)) }

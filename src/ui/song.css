@@ -114,6 +114,9 @@
 .song-clip-name {
   position: absolute;
   left: var(--px);
+  right: var(--px);
+  overflow: hidden;
+  white-space: nowrap;
   line-height: calc(var(--px) * 5);
 }
 /* Each extra pass of the pattern starts at a mark. */
@@ -142,4 +145,12 @@
   z-index: 2;
   pointer-events: none;
   background: var(--px-fg);
+}
+
+/* Box selection (Milestone 18). */
+.song-box {
+  position: absolute;
+  border: var(--px) solid var(--px-fg);
+  pointer-events: none;
+  z-index: 3;
 }

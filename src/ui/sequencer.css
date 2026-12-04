@@ -317,3 +317,23 @@
   height: 3px;
   background: var(--px-fg);
 }
+
+/* Pattern names (Milestone 18): shown after DUP; click (or double-click a letter) to edit. */
+.seq-pat-name {
+  font: inherit;
+  max-width: 12ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--px-dim);
+  background: transparent;
+  border: none;
+  padding: 0 var(--px);
+  cursor: text;
+}
+.seq-pat-name:hover {
+  color: var(--px-fg);
+}
+.seq-pat-input {
+  width: 13ch;
+}

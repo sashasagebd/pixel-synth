@@ -30,6 +30,7 @@ import {
   DEFAULT_VOLUME,
   MAX_PATTERNS,
   type Pattern,
+  MAX_PATTERN_NAME,
 } from './project.ts'
 import { parseSong } from './song.ts'
 import { EQ_PARAMS, FX_PARAMS, sanitize, sanitizeSynth, SEND_PARAMS } from './sound.ts'
@@ -66,6 +67,13 @@ function parsePatterns(rawIndex: unknown, raw: unknown): { pattern: number; patt
   })
   while (patterns.length > 0 && patterns[patterns.length - 1] === null) patterns.pop()
   return { pattern, patterns }
+}
+
+/** Names by letter: strings, trimmed, at most MAX_PATTERN_NAME long; no trailing empty ones. */
+function parsePatternNames(raw: unknown): string[] {
+  const names = (Array.isArray(raw) ? raw.slice(0, MAX_PATTERNS) : []).map((n) => (typeof n === 'string' ? n.trim().slice(0, MAX_PATTERN_NAME).trim() : ''))
+  while (names.length > 0 && names[names.length - 1] === '') names.pop()
+  return names
 }
 
 function parseSource(raw: unknown): DrumSource | null {
@@ -121,6 +129,7 @@ function parseTrack(raw: unknown, index: number): Track | null {
     lengthBars: isNum(t.lengthBars) ? clamp(Math.round(t.lengthBars), 1, MAX_BARS) : 1,
     notes: Array.isArray(t.notes) ? t.notes.map(parseNote).filter((n): n is NoteEvent => n !== null) : [],
     ...parsePatterns(t.pattern, t.patterns),
+    patternNames: parsePatternNames(t.patternNames),
     sends: sanitize(SEND_PARAMS, t.sends),
     eq: sanitize(EQ_PARAMS, t.eq),
   }

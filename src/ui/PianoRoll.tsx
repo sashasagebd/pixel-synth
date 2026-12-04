@@ -12,8 +12,9 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerE
 import { useApp } from '../app/context'
 import { useNoteRec } from '../app/useNoteRec'
 import { monoHidden } from '../audio/mono'
-import { deleteNotes, drawNote, moveNotes, notesInBox, resizeNotes, setVelocities, type Snap, snapFloor, snapRound, snapTicks } from '../state/noteEdit'
+import { clearPattern, copyNotes, deleteNotes, drawNote, duplicateNotes, moveNotes, pasteNotes, notesInBox, resizeNotes, setVelocities, type Snap, snapFloor, snapRound, snapTicks } from '../state/noteEdit'
 import { placeNote } from '../state/noteRecording'
+import { clipboard } from '../state/clipboard'
 import { setLengthBars, toggleSlide, VELOCITY } from '../state/pattern'
 import { BAR_TICKS, MAX_BARS, type NoteEvent, patternLetter, PPQ, TICKS_PER_STEP, trackLengthTicks, type SynthTrack, type Track } from '../state/project'
 import { projectStore, useProject, useReveal } from '../state/projectStore'
@@ -235,7 +236,7 @@ function Roll({ track }: { track: SynthTrack }) {
       const raw = d.anchor.startTick + (p.x - d.x0) / ppt
       const dTick = (grid > 1 ? snapRound(raw, grid) : Math.round(raw)) - d.anchor.startTick
       const dPitch = Math.round((d.y0 - p.y) / ROW_H)
-      update((t) => moveNotes(t, d.original, d.ids, dTick, dPitch))
+      update((t) => moveNotes(t, d.original, d.ids, dTick, dPitch, grid))
       const pitch = Math.max(0, Math.min(127, d.anchor.pitch + dPitch))
       if (pitch !== d.lastPitch && d.ids.size === 1) preview(track.id, pitch, d.anchor.velocity)
       d.lastPitch = pitch
@@ -280,16 +281,44 @@ function Roll({ track }: { track: SynthTrack }) {
     if (d?.kind === 'vel') update((t) => setVelocities(t, d.ids, velAt(e, e.currentTarget)))
   }
 
+  const current = () => projectStore.get().tracks.find((t) => t.id === track.id)!
+  /** Applies an edit that returns new note ids, and selects them. */
+  const editAndSelect = (fn: (t: Track) => { track: Track; ids: Set<string> }) => {
+    let ids = new Set<string>()
+    update((t) => {
+      const r = fn(t)
+      ids = r.ids
+      return r.track
+    })
+    if (ids.size) setSelected(ids)
+  }
+
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    if ((e.key === 'Delete' || e.key === 'Backspace') && selected.size) {
-      e.preventDefault()
-      update((t) => deleteNotes(t, new Set(selected)))
+    const ctrl = e.ctrlKey || e.metaKey
+    const key = e.key.toLowerCase()
+    const sel = new Set(selected)
+    let handled = true
+    if ((e.key === 'Delete' || e.key === 'Backspace') && sel.size) {
+      update((t) => deleteNotes(t, sel))
       setSelected(new Set())
     } else if (e.key === 'Escape') setSelected(new Set())
-    else if (e.key.toLowerCase() === 'a' && (e.ctrlKey || e.metaKey)) {
-      e.preventDefault()
-      setSelected(new Set(notes.map((n) => n.id)))
-    }
+    else if (ctrl && key === 'a') setSelected(new Set(notes.map((n) => n.id)))
+    else if (ctrl && (key === 'c' || key === 'x') && sel.size) {
+      clipboard.setNotes(copyNotes(current(), sel))
+      if (key === 'x') {
+        update((t) => deleteNotes(t, sel))
+        setSelected(new Set())
+      }
+    } else if (ctrl && key === 'v' && clipboard.notes()) editAndSelect((t) => pasteNotes(t, clipboard.notes()!))
+    else if (ctrl && key === 'd' && sel.size) editAndSelect((t) => duplicateNotes(t, sel, grid > 1 ? grid : step))
+    else if (!ctrl && sel.size && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+      const g = grid > 1 ? grid : step
+      update((t) => moveNotes(t, t.notes, sel, g * (e.key === 'ArrowLeft' ? -1 : 1), 0, g))
+    } else if (!ctrl && sel.size && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+      const d = (e.shiftKey ? 12 : 1) * (e.key === 'ArrowDown' ? -1 : 1)
+      update((t) => moveNotes(t, t.notes, sel, 0, d))
+    } else handled = false
+    if (handled) e.preventDefault()
   }
 
   // --- Drawing ---
@@ -356,6 +385,9 @@ function Roll({ track }: { track: SynthTrack }) {
             SLIDE
           </button>
         )}
+        <button className="seq-btn" disabled={track.notes.length === 0} title="Remove every note from this pattern (Ctrl+Z brings them back)" onClick={() => projectStore.updateTrack(track.id, clearPattern, `CLEAR (${track.name.toUpperCase()})`)}>
+          CLEAR
+        </button>
         <span className="seq-group" role="radiogroup" aria-label="Recording timing">
           <span className="pr-label">REC</span>
           <button className="seq-btn" aria-pressed={!track.recFree} title="REC snaps notes to steps" onClick={() => update((t) => (t.kind === 'synth' ? { ...t, recFree: false } : t))}>
@@ -366,8 +398,15 @@ function Roll({ track }: { track: SynthTrack }) {
           </button>
         </span>
       </div>
-      <p className="hint pr-hint">
-        {slideTool && mono ? 'CLICK A NOTE TO SLIDE INTO THE NEXT' : 'CLICK: DRAW · DRAG: MOVE · EDGE: LENGTH · RIGHT-CLICK: DELETE · SHIFT-DRAG: SELECT'}
+      <p
+        className="hint pr-hint"
+        title="Click: draw. Drag: move. Drag the right edge: length. Right-click: delete. Shift-drag: select. With notes selected: Ctrl+C copy, Ctrl+X cut, Ctrl+V paste (same place), Ctrl+D duplicate after, arrows move (Shift: octave), Delete removes."
+      >
+        {slideTool && mono
+          ? 'CLICK A NOTE TO SLIDE INTO THE NEXT'
+          : selected.size
+            ? 'CTRL+C/X/V COPY · CTRL+D DUPLICATE · ARROWS MOVE (SHIFT: OCTAVE) · DELETE'
+            : 'CLICK: DRAW · DRAG: MOVE · EDGE: LENGTH · RIGHT-CLICK: DELETE · SHIFT-DRAG: SELECT'}
       </p>
       <div className="pr-scroll" ref={scrollRef} tabIndex={0} onKeyDown={onKeyDown} aria-label="Piano roll">
         <div className="pr-canvas" style={{ gridTemplateColumns: `${KEYS_W}px ${width}px`, gridTemplateRows: `${RULER_H}px ${PITCHES * ROW_H}px ${VEL_H}px` }}>

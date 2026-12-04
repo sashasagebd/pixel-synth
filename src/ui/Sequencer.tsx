@@ -12,10 +12,11 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { useApp } from '../app/context'
 import { useNoteRec } from '../app/useNoteRec'
+import { clearPattern, shiftPattern, transposePattern } from '../state/noteEdit'
 import { placeNote } from '../state/noteRecording'
-import { addNote, cycleVelocity, duplicatePattern, nextEmptyPattern, noteCovering, noteStartingIn, patternHasNotes, pitchRange, removeNote, resizeNote, selectPattern, setLengthBars, setResolution, stepsPerBar, toggleSlide, VELOCITY } from '../state/pattern'
+import { addNote, cycleVelocity, duplicatePattern, nextEmptyPattern, patternName, setPatternName, noteCovering, noteStartingIn, patternHasNotes, pitchRange, removeNote, resizeNote, selectPattern, setLengthBars, setResolution, stepsPerBar, toggleSlide, VELOCITY } from '../state/pattern'
 import { monoHidden } from '../audio/mono'
-import { BAR_TICKS, DRUM_VOICE_INFO, DRUM_VOICES, type DrumRow, type DrumSource, type DrumTrack, MAX_BARS, MAX_PATTERNS, patternLetter, type StepResolution, TICKS_PER_STEP, trackLengthTicks } from '../state/project'
+import { BAR_TICKS, DRUM_VOICE_INFO, DRUM_VOICES, type DrumRow, type DrumSource, type DrumTrack, MAX_BARS, MAX_PATTERN_NAME, MAX_PATTERNS, patternLetter, type StepResolution, TICKS_PER_STEP, trackLengthTicks } from '../state/project'
 import { clipAt } from '../state/song'
 import { projectStore, useProject, useReveal } from '../state/projectStore'
 import { addRow, canAddRow, moveRow, removeRow, renameRow, setRowSampleOptions, setRowSource, setRowVolume, toggleRowMute } from '../state/tracks'
@@ -57,6 +58,7 @@ export function Sequencer({ trackId }: { trackId: string }) {
   const [dropRow, setDropRow] = useState<string | null>(null)
   const [dropError, setDropError] = useState<string | null>(null)
   const [slideTool, setSlideTool] = useState(false)
+  const [naming, setNaming] = useState<number | null>(null) // pattern being named
   const samples = useSamples()
   const gridRef = useRef<HTMLDivElement>(null)
   const playheadRef = useRef<HTMLDivElement>(null)
@@ -240,8 +242,9 @@ export function Sequencer({ trackId }: { trackId: string }) {
               key={i}
               className={`seq-btn seq-pat${patternHasNotes(track, i) ? ' used' : ''}`}
               aria-pressed={track.pattern === i}
-              title={`Pattern ${patternLetter(i)}${patternHasNotes(track, i) ? '' : ' (empty)'}`}
+              title={`Pattern ${patternLetter(i)}${patternName(track, i) ? `: ${patternName(track, i)}` : ''}${patternHasNotes(track, i) ? '' : ' (empty)'} (double-click to name)`}
               onClick={() => update((t) => selectPattern(t, i))}
+              onDoubleClick={() => setNaming(i)}
             >
               {patternLetter(i)}
             </button>
@@ -254,6 +257,32 @@ export function Sequencer({ trackId }: { trackId: string }) {
           >
             DUP
           </button>
+          {naming !== null ? (
+            <input
+              className="px-input seq-pat-input"
+              autoFocus
+              maxLength={MAX_PATTERN_NAME}
+              defaultValue={patternName(track, naming)}
+              placeholder={`NAME ${patternLetter(naming)}`}
+              aria-label={`Name of pattern ${patternLetter(naming)}`}
+              onBlur={(e) => {
+                const i = naming
+                setNaming(null)
+                if (e.target.value.trim() !== patternName(track, i)) update((t) => setPatternName(t, i, e.target.value))
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') e.currentTarget.blur()
+                if (e.key === 'Escape') {
+                  e.currentTarget.value = patternName(track, naming)
+                  e.currentTarget.blur()
+                }
+              }}
+            />
+          ) : (
+            <button className="seq-pat-name" title="Name this pattern (shown on song clips)" onClick={() => setNaming(track.pattern)}>
+              {patternName(track, track.pattern) || 'NAME...'}
+            </button>
+          )}
         </span>
         <span className="seq-group" role="group" aria-label="Step resolution">
           {RESOLUTIONS.map((r) => (
@@ -290,6 +319,28 @@ export function Sequencer({ trackId }: { trackId: string }) {
             ))}
           </span>
         )}
+        <span className="seq-group" role="group" aria-label="Move the whole pattern">
+          MOVE
+          <button className="seq-btn" title="Shift the whole pattern a step earlier (wraps around)" onClick={() => projectStore.updateTrack(track.id, (t) => shiftPattern(t, -stepTicks), `SHIFT (${track.name.toUpperCase()})`)}>
+            ◀
+          </button>
+          <button className="seq-btn" title="Shift the whole pattern a step later (wraps around)" onClick={() => projectStore.updateTrack(track.id, (t) => shiftPattern(t, stepTicks), `SHIFT (${track.name.toUpperCase()})`)}>
+            ▶
+          </button>
+        </span>
+        {!isDrum && (
+          <span className="seq-group" role="group" aria-label="Transpose the whole pattern">
+            PITCH
+            {[-12, -1, 1, 12].map((d) => (
+              <button key={d} className="seq-btn" title={`Transpose the whole pattern ${Math.abs(d) === 12 ? 'an octave' : 'a semitone'} ${d > 0 ? 'up' : 'down'}`} onClick={() => projectStore.updateTrack(track.id, (t) => transposePattern(t, d), `TRANSPOSE (${track.name.toUpperCase()})`)}>
+                {d > 0 ? `+${d}` : d}
+              </button>
+            ))}
+          </span>
+        )}
+        <button className="seq-btn" disabled={track.notes.length === 0} title="Remove every note from this pattern (Ctrl+Z brings them back)" onClick={() => projectStore.updateTrack(track.id, clearPattern, `CLEAR (${track.name.toUpperCase()})`)}>
+          CLEAR
+        </button>
         {isDrum && (
           <button className="seq-btn" disabled={!canAddRow(track)} onClick={() => projectStore.set((p) => addRow(p, track.id))}>
             + ROW

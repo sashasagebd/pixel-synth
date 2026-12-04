@@ -83,6 +83,131 @@ export function setClipPattern(p: Project, id: string, pattern: number): Project
 export const setSongStart = (p: Project, bar: number): Project => setSong(p, { startBar: clampInt(bar, 0, MAX_SONG_BARS - 1) })
 export const setSongMode = (p: Project, mode: Song['mode']): Project => setSong(p, { mode })
 
+// --- Milestone 18: several clips at once, copies, and bars ---
+
+/** Would these clips fit (inside the song, no overlap with `others` in their lanes)? */
+function fits(placed: readonly Clip[], others: readonly Clip[]): boolean {
+  return placed.every(
+    (c) =>
+      c.startBar >= 0 &&
+      clipEnd(c) <= MAX_SONG_BARS &&
+      others.every((o) => o.trackId !== c.trackId || clipEnd(o) <= c.startBar || o.startBar >= clipEnd(c)) &&
+      placed.every((d) => d === c || d.trackId !== c.trackId || clipEnd(d) <= c.startBar || d.startBar >= clipEnd(c)),
+  )
+}
+
+/** The largest move towards `delta` (same direction) at which the clips fit; 0 if none. */
+function fittingDelta(originals: readonly Clip[], others: readonly Clip[], delta: number): number {
+  for (let d = delta; d !== 0; d -= Math.sign(d)) {
+    if (fits(originals.map((c) => ({ ...c, startBar: c.startBar + d })), others)) return d
+  }
+  return 0
+}
+
+/**
+ * Moves clips (as they were when the drag began: `originals`) by `delta`
+ * bars, as a group. If they'd overlap other clips or leave the song, they go
+ * as far as they can.
+ */
+export function moveClips(p: Project, originals: readonly Clip[], delta: number): Project {
+  const ids = new Set(originals.map((c) => c.id))
+  const others = p.song.clips.filter((c) => !ids.has(c.id))
+  const d = fittingDelta(originals, others, Math.round(delta))
+  const moved = new Map(originals.map((c) => [c.id, { ...c, startBar: c.startBar + d }]))
+  const clips = p.song.clips.map((c) => moved.get(c.id) ?? c)
+  return clips.every((c, i) => c.startBar === p.song.clips[i].startBar) ? p : setSong(p, { clips })
+}
+
+/** Alt-drag: copies of `originals` placed `delta` bars away, where they fit (the originals stay). */
+export function copyClipsBy(p: Project, originals: readonly Clip[], delta: number): { project: Project; ids: string[] } {
+  const d = fittingDelta(originals, p.song.clips, Math.round(delta))
+  if (d === 0) return { project: p, ids: [] }
+  const copies = originals.map((c) => ({ ...c, id: newClipId(), startBar: c.startBar + d }))
+  return { project: setSong(p, { clips: [...p.song.clips, ...copies] }), ids: copies.map((c) => c.id) }
+}
+
+/**
+ * Places clips, replacing what's in the way in their lanes: clips starting
+ * inside a new one are removed, a clip running into one is cut short there.
+ * Parts past the song's end are cut. Returns the new clips' ids.
+ */
+export function placeClips(p: Project, items: readonly Omit<Clip, 'id'>[]): { project: Project; ids: string[] } {
+  const lanes = new Set(p.tracks.filter(hasLane).map((t) => t.id))
+  const placed = items
+    .filter((c) => lanes.has(c.trackId) && c.startBar >= 0 && c.startBar < MAX_SONG_BARS)
+    .map((c) => ({ ...c, id: newClipId(), bars: Math.min(c.bars, MAX_SONG_BARS - c.startBar) }))
+  if (placed.length === 0) return { project: p, ids: [] }
+  const kept: Clip[] = []
+  for (const o of p.song.clips) {
+    let keep: Clip | null = o
+    for (const c of placed) {
+      if (!keep || c.trackId !== keep.trackId || clipEnd(keep) <= c.startBar || keep.startBar >= clipEnd(c)) continue
+      keep = keep.startBar < c.startBar ? { ...keep, bars: c.startBar - keep.startBar } : null
+    }
+    if (keep) kept.push(keep)
+  }
+  return { project: setSong(p, { clips: [...kept, ...placed] }), ids: placed.map((c) => c.id) }
+}
+
+/** The clips as clipboard entries: lane, pattern, length, and distance from the first one. */
+export function copyClips(p: Project, ids: ReadonlySet<string>): { trackId: string; pattern: number; offset: number; bars: number }[] {
+  const chosen = p.song.clips.filter((c) => ids.has(c.id))
+  if (chosen.length === 0) return []
+  const first = Math.min(...chosen.map((c) => c.startBar))
+  return chosen.map((c) => ({ trackId: c.trackId, pattern: c.pattern, offset: c.startBar - first, bars: c.bars }))
+}
+
+/** Pastes copied clips starting at `bar` (the start marker), each in its own lane. */
+export function pasteClips(p: Project, copies: readonly { trackId: string; pattern: number; offset: number; bars: number }[], bar: number) {
+  return placeClips(p, copies.map((c) => ({ trackId: c.trackId, pattern: c.pattern, startBar: bar + c.offset, bars: c.bars })))
+}
+
+/** Ctrl+D: the selected clips again, right after themselves (moved by the selection's length). */
+export function duplicateClips(p: Project, ids: ReadonlySet<string>) {
+  const chosen = p.song.clips.filter((c) => ids.has(c.id))
+  if (chosen.length === 0) return { project: p, ids: [] as string[] }
+  const span = Math.max(...chosen.map(clipEnd)) - Math.min(...chosen.map((c) => c.startBar))
+  return placeClips(p, chosen.map((c) => ({ trackId: c.trackId, pattern: c.pattern, startBar: c.startBar + span, bars: c.bars })))
+}
+
+/**
+ * +BAR: an empty bar at `bar`; everything from there moves a bar later. A clip
+ * across it is split: its part after `bar` continues a bar later.
+ */
+export function insertBar(p: Project, bar: number): Project {
+  const clips: Clip[] = []
+  let changed = false
+  for (const c of p.song.clips) {
+    if (clipEnd(c) <= bar) clips.push(c)
+    else if (c.startBar >= bar) {
+      changed = true
+      if (clipEnd(c) < MAX_SONG_BARS) clips.push({ ...c, startBar: c.startBar + 1 })
+    } else {
+      changed = true
+      clips.push({ ...c, bars: bar - c.startBar })
+      if (bar + 1 < MAX_SONG_BARS) clips.push({ ...c, id: newClipId(), startBar: bar + 1, bars: Math.min(clipEnd(c) - bar, MAX_SONG_BARS - bar - 1) })
+    }
+  }
+  return changed ? setSong(p, { clips }) : p
+}
+
+/** -BAR: removes bar `bar`; clips across it get a bar shorter, everything after moves a bar earlier. */
+export function deleteBar(p: Project, bar: number): Project {
+  const clips: Clip[] = []
+  let changed = false
+  for (const c of p.song.clips) {
+    if (clipEnd(c) <= bar) clips.push(c)
+    else if (c.startBar > bar) {
+      changed = true
+      clips.push({ ...c, startBar: c.startBar - 1 })
+    } else {
+      changed = true
+      if (c.bars > 1) clips.push({ ...c, bars: c.bars - 1 })
+    }
+  }
+  return changed ? setSong(p, { clips }) : p
+}
+
 /** Drops a deleted track's clips. */
 export const removeTrackClips = (song: Song, trackId: string): Song => ({ ...song, clips: song.clips.filter((c) => c.trackId !== trackId) })
 

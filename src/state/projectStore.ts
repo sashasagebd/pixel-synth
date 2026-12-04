@@ -119,8 +119,9 @@ export const projectStore = {
     listeners.add(l)
     return () => listeners.delete(l)
   },
-  updateTrack(id: string, update: (t: Track) => Track) {
-    projectStore.set((p) => ({ ...p, tracks: p.tracks.map((t) => (t.id === id ? update(t) : t)) }))
+  /** `label`: an explicit name for the undo step (e.g. CLEAR), as for set. */
+  updateTrack(id: string, update: (t: Track) => Track, label?: string) {
+    projectStore.set((p) => ({ ...p, tracks: p.tracks.map((t) => (t.id === id ? update(t) : t)) }), label)
   },
 }
 

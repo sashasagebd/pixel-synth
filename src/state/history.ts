@@ -56,6 +56,7 @@ const TRACK_FIELDS: Record<string, string> = {
   drive: 'DRIVE',
   // synth tracks
   recFree: 'REC SNAP',
+  patternNames: 'NAME PATTERN',
 }
 /** Track fields edited in the Sound window (the rest live in the Tracks and Mixer windows). */
 const SOUND_FIELDS = new Set(['monitor', 'stereo', 'gain', 'drive', 'sends'])
@@ -189,7 +190,7 @@ function trackChange(a: Track, b: Track): TrackWhat | null {
       const e = Object.keys(b.eq).find((e) => a.eq[e as keyof typeof a.eq] !== b.eq[e as keyof typeof b.eq])
       return { what: EQ_NAMES[e ?? ''] ?? 'EQ', window: 'sound' }
     }
-    if (k === 'resolution') return { what: TRACK_FIELDS[k], window: 'sequencer' }
+    if (k === 'resolution' || k === 'patternNames') return { what: TRACK_FIELDS[k], window: 'sequencer' }
     return { what: TRACK_FIELDS[k] ?? 'EDIT', window: SOUND_FIELDS.has(k) ? 'sound' : undefined }
   }
   return null
@@ -267,7 +268,9 @@ export class History {
    * else happened in between (one pass of note recording).
    */
   record(before: Project, after: Project, gesture: number, holding: boolean, now: number, label?: string, group?: string): void {
-    const change = label ? { label, key: label } : describeChange(before, after)
+    // An explicit name (NEW, IMPORT, CLEAR...) still takes where it happened from the comparison.
+    const found = describeChange(before, after)
+    const change = label ? { ...found, label, key: label } : found
     if (!change) return // nothing but navigation
     const top = this.past.at(-1)
     const sameGesture = !label && top?.key === change.key && top.gesture === gesture && (holding || now - top.time < MERGE_MS)

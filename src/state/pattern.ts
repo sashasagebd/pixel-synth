@@ -3,7 +3,7 @@
  * Each returns a new track. Notes are tick-based; a "step" is just a tick range.
  */
 
-import { BAR_TICKS, MAX_BARS, MAX_PATTERNS, type NoteEvent, type Pattern, type StepResolution, TICKS_PER_STEP, type Track } from './project.ts'
+import { BAR_TICKS, MAX_BARS, MAX_PATTERN_NAME, MAX_PATTERNS, type NoteEvent, type Pattern, type StepResolution, TICKS_PER_STEP, type Track } from './project.ts'
 
 export const VELOCITY = { soft: 0.45, normal: 0.75, accent: 1 } as const
 const LEVELS = [VELOCITY.soft, VELOCITY.normal, VELOCITY.accent]
@@ -132,6 +132,19 @@ export function selectPattern(track: Track, i: number): Track {
   if (i < patterns.length) patterns[i] = null // (never assign past the end: that leaves holes)
   while (patterns.length > 0 && patterns[patterns.length - 1] === null) patterns.pop()
   return { ...track, pattern: i, patterns, notes: next.notes, lengthBars: next.lengthBars }
+}
+
+/** A pattern's name ("" if it has none). */
+export const patternName = (track: Track, i: number) => track.patternNames[i] ?? ''
+
+/** Names (or unnames, with "") pattern `i`. */
+export function setPatternName(track: Track, i: number, name: string): Track {
+  if (i < 0 || i >= MAX_PATTERNS) return track
+  const names = [...track.patternNames]
+  while (names.length <= i) names.push('')
+  names[i] = name.trim().slice(0, MAX_PATTERN_NAME).trim()
+  while (names.length > 0 && names[names.length - 1] === '') names.pop()
+  return { ...track, patternNames: names }
 }
 
 /** The first empty letter after the current one (wrapping), or -1 if all 16 have notes. */

@@ -3,14 +3,20 @@
  * pattern clips. Click a lane to place that track's current pattern; drag a
  * clip to move it, drag its right edge to repeat or shorten it; right-click
  * or Delete removes it. The ruler sets the start marker for SONG playback.
+ *
+ * Milestone 18: Shift-click or Shift-drag selects several clips, which move
+ * together; Alt-drag copies; Ctrl+D duplicates after; Ctrl+C / Ctrl+V paste
+ * at the start marker; +BAR / -BAR insert or remove a bar there.
  */
 
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { useApp } from '../app/context'
-import { patternAt, patternHasNotes } from '../state/pattern'
+import { patternAt, patternHasNotes, patternName } from '../state/pattern'
 import { BAR_TICKS, type Clip, MAX_PATTERNS, patternLetter, type Track } from '../state/project'
 import { projectStore, useProject } from '../state/projectStore'
-import { addClip, clipsOf, hasLane, moveClip, removeClip, resizeClip, setClipPattern, setSongStart, songEndBar } from '../state/song'
+import { clipboard } from '../state/clipboard'
+import { addClip, clipEnd, clipsOf, copyClips, copyClipsBy, deleteBar, duplicateClips, hasLane, insertBar, moveClips, pasteClips, resizeClip, setClipPattern, setSongStart, songEndBar } from '../state/song'
+import type { Project } from '../state/project'
 import { onFrame } from './frameLoop'
 import './song.css'
 
@@ -19,14 +25,19 @@ const LABEL_PX = 96
 const HANDLE_PX = 8 // the right edge of a clip that stretches it
 const EXTRA_BARS = 16 // empty bars after the song's end, to place more clips
 
-type Drag = { id: string; kind: 'move' | 'resize'; x: number; startBar: number; bars: number }
+type Drag =
+  | { kind: 'move'; x: number; originals: Clip[]; copy: boolean; base: Project }
+  | { kind: 'resize'; id: string; x: number; bars: number }
+  | { kind: 'box'; bar0: number; lane0: number; add: Set<string> }
 
 export function SongPanel() {
   const { playing, position } = useApp()
   const tracks = useProject((p) => p.tracks)
   const song = useProject((p) => p.song)
   const [zoom, setZoom] = useState(2)
-  const [selected, setSelected] = useState<string | null>(null)
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
+  const [box, setBox] = useState<{ x: number; y: number; w: number; h: number } | null>(null)
+  const canvasRef = useRef<HTMLDivElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const headRef = useRef<HTMLDivElement>(null)
   const drag = useRef<Drag | null>(null)
@@ -35,7 +46,8 @@ export function SongPanel() {
   const labelEvery = barPx >= 40 ? 1 : barPx >= 24 ? 2 : 4
   const lanes = tracks.filter(hasLane)
   const totalBars = Math.max(32, songEndBar(song) + EXTRA_BARS, song.startBar + EXTRA_BARS)
-  const clip = song.clips.find((c) => c.id === selected)
+  const only = selected.size === 1 ? [...selected][0] : null
+  const clip = song.clips.find((c) => c.id === only)
   const clipTrack = clip && tracks.find((t) => t.id === clip.trackId)
 
   // Playhead (SONG mode), moved per frame; the view follows it.
@@ -57,38 +69,120 @@ export function SongPanel() {
 
   const barAt = (e: { clientX: number }, el: Element) => Math.floor((e.clientX - el.getBoundingClientRect().left) / barPx)
 
+  const removeClips = (ids: ReadonlySet<string>) => {
+    if (ids.size === 0) return
+    projectStore.set((p) => ({ ...p, song: { ...p.song, clips: p.song.clips.filter((c) => !ids.has(c.id)) } }))
+    setSelected(new Set())
+  }
+
+  /** Which lane a pointer is over (clamped to the lanes there are). */
+  const laneAt = (clientY: number) => {
+    const els = [...(canvasRef.current?.querySelectorAll('.song-lane') ?? [])]
+    const i = els.findIndex((el) => clientY < el.getBoundingClientRect().bottom)
+    return i < 0 ? els.length - 1 : i
+  }
+  const barAtX = (clientX: number) => {
+    const area = canvasRef.current?.querySelector('.song-area')
+    return area ? Math.max(0, Math.floor((clientX - area.getBoundingClientRect().left) / barPx)) : 0
+  }
+
   const onLaneDown = (e: ReactPointerEvent<HTMLDivElement>, track: Track) => {
     if (e.button !== 0 || e.target !== e.currentTarget) return
+    scrollRef.current?.focus({ preventScroll: true })
+    if (e.shiftKey) {
+      // Box select across lanes and bars.
+      e.currentTarget.setPointerCapture(e.pointerId)
+      drag.current = { kind: 'box', bar0: barAtX(e.clientX), lane0: laneAt(e.clientY), add: new Set(selected) }
+      onBoxMove(e)
+      return
+    }
     const { project, id } = addClip(projectStore.get(), track.id, barAt(e, e.currentTarget))
     if (id) {
       projectStore.set(() => project)
-      setSelected(id)
-    }
+      setSelected(new Set([id]))
+    } else setSelected(new Set())
+  }
+
+  const onBoxMove = (e: { clientX: number; clientY: number }) => {
+    const d = drag.current
+    const canvas = canvasRef.current
+    if (d?.kind !== 'box' || !canvas) return
+    const bar = barAtX(e.clientX)
+    const lane = laneAt(e.clientY)
+    const [b0, b1] = [Math.min(d.bar0, bar), Math.max(d.bar0, bar) + 1]
+    const [l0, l1] = [Math.min(d.lane0, lane), Math.max(d.lane0, lane)]
+    const laneEls = [...canvas.querySelectorAll('.song-lane')]
+    const top = laneEls[l0]?.getBoundingClientRect().top ?? 0
+    const bottom = laneEls[l1]?.getBoundingClientRect().bottom ?? 0
+    const origin = canvas.getBoundingClientRect()
+    setBox({ x: LABEL_PX + b0 * barPx, y: top - origin.top, w: (b1 - b0) * barPx, h: bottom - top })
+    const ids = new Set(lanes.slice(l0, l1 + 1).map((t) => t.id))
+    const inBox = projectStore.get().song.clips.filter((c) => ids.has(c.trackId) && c.startBar < b1 && clipEnd(c) > b0)
+    setSelected(new Set([...d.add, ...inBox.map((c) => c.id)]))
   }
 
   const onClipDown = (e: ReactPointerEvent<HTMLDivElement>, c: Clip) => {
     if (e.button !== 0) return
     e.stopPropagation()
-    e.currentTarget.setPointerCapture(e.pointerId)
-    setSelected(c.id)
     scrollRef.current?.focus({ preventScroll: true })
+    if (e.shiftKey) {
+      const next = new Set(selected)
+      if (next.has(c.id)) next.delete(c.id)
+      else next.add(c.id)
+      setSelected(next)
+      return
+    }
+    e.currentTarget.setPointerCapture(e.pointerId)
+    const group = selected.has(c.id) ? selected : new Set([c.id])
+    setSelected(group)
     const r = e.currentTarget.getBoundingClientRect()
-    drag.current = { id: c.id, kind: e.clientX > r.right - HANDLE_PX ? 'resize' : 'move', x: e.clientX, startBar: c.startBar, bars: c.bars }
+    const p = projectStore.get()
+    if (e.clientX > r.right - HANDLE_PX && !e.altKey) drag.current = { kind: 'resize', id: c.id, x: e.clientX, bars: c.bars }
+    else drag.current = { kind: 'move', x: e.clientX, originals: p.song.clips.filter((x) => group.has(x.id)), copy: e.altKey, base: p }
   }
   const onClipMove = (e: ReactPointerEvent<HTMLDivElement>) => {
     const d = drag.current
-    if (!d) return
+    if (!d || d.kind === 'box') return
     const delta = Math.round((e.clientX - d.x) / barPx)
-    projectStore.set((p) => (d.kind === 'move' ? moveClip(p, d.id, d.startBar + delta) : resizeClip(p, d.id, d.bars + delta)))
+    if (d.kind === 'resize') projectStore.set((p) => resizeClip(p, d.id, d.bars + delta))
+    else if (d.kind === 'move' && !d.copy) projectStore.set((p) => moveClips(p, d.originals, delta))
+    else if (d.kind === 'move') {
+      // Alt-drag: copies follow the pointer; the originals stay.
+      const { project, ids } = copyClipsBy(d.base, d.originals, delta)
+      projectStore.set(() => project)
+      setSelected(new Set(ids.length ? ids : d.originals.map((c) => c.id)))
+    }
   }
-  const endDrag = () => (drag.current = null)
+  const endDrag = () => {
+    drag.current = null
+    setBox(null)
+  }
+
+  /** Applies a change that returns new clip ids, and selects them. */
+  const placeAndSelect = (fn: (p: Project) => { project: Project; ids: string[] }, label: string) => {
+    let ids: string[] = []
+    projectStore.set((p) => {
+      const r = fn(p)
+      ids = r.ids
+      return r.project
+    }, label)
+    if (ids.length) setSelected(new Set(ids))
+  }
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    if ((e.key === 'Delete' || e.key === 'Backspace') && selected) {
-      e.preventDefault()
-      projectStore.set((p) => removeClip(p, selected))
-      setSelected(null)
-    }
+    const ctrl = e.ctrlKey || e.metaKey
+    const key = e.key.toLowerCase()
+    let handled = true
+    if ((e.key === 'Delete' || e.key === 'Backspace') && selected.size) removeClips(selected)
+    else if (e.key === 'Escape') setSelected(new Set())
+    else if (ctrl && key === 'a') setSelected(new Set(song.clips.map((c) => c.id)))
+    else if (ctrl && (key === 'c' || key === 'x') && selected.size) {
+      clipboard.setClips(copyClips(projectStore.get(), selected))
+      if (key === 'x') removeClips(selected)
+    } else if (ctrl && key === 'v' && clipboard.clips()) placeAndSelect((p) => pasteClips(p, clipboard.clips()!, p.song.startBar), 'PASTE CLIPS')
+    else if (ctrl && key === 'd' && selected.size) placeAndSelect((p) => duplicateClips(p, selected), 'DUPLICATE CLIPS')
+    else handled = false
+    if (handled) e.preventDefault()
   }
 
   return (
@@ -120,15 +214,23 @@ export function SongPanel() {
         ) : (
           <span
             className="hint"
-            title="Click a lane to place its track's current pattern. Drag a clip to move it, drag its right edge to repeat it. Right-click or Delete removes it. Click the ruler to set where SONG starts."
+            title="Click a lane to place its track's current pattern. Drag a clip to move it, drag its right edge to repeat it. Right-click or Delete removes it. Shift-click or Shift-drag selects several; Alt-drag copies; Ctrl+D duplicates after; Ctrl+C then Ctrl+V pastes at the start marker. Click the ruler to set where SONG starts."
           >
-            Click a lane to place a pattern
+            {selected.size > 1 ? `${selected.size} CLIPS: DRAG, ALT-DRAG, CTRL+D, CTRL+C` : 'Click a lane to place a pattern'}
           </span>
         )}
+        <span className="seq-group" role="group" aria-label="Bars at the start marker">
+          <button className="seq-btn" title={`Insert an empty bar at bar ${song.startBar + 1} (the start marker): everything after moves right`} onClick={() => projectStore.set((p) => insertBar(p, p.song.startBar), 'INSERT BAR')}>
+            +BAR
+          </button>
+          <button className="seq-btn" title={`Remove bar ${song.startBar + 1} (the start marker): everything after moves left`} onClick={() => projectStore.set((p) => deleteBar(p, p.song.startBar), 'DELETE BAR')}>
+            -BAR
+          </button>
+        </span>
       </div>
 
       <div className="song-scroll" ref={scrollRef} tabIndex={0} onKeyDown={onKeyDown} aria-label="Song">
-        <div className="song-canvas" style={{ width: LABEL_PX + totalBars * barPx, ['--bar' as string]: `${barPx}px` }}>
+        <div className="song-canvas" ref={canvasRef} style={{ width: LABEL_PX + totalBars * barPx, ['--bar' as string]: `${barPx}px` }}>
           <div className="song-ruler">
             <span className="song-corner">{song.mode === 'song' ? 'SONG' : 'LOOP'}</span>
             <div
@@ -150,27 +252,29 @@ export function SongPanel() {
               <span className="song-label" title={t.name}>
                 {t.name}
               </span>
-              <div className="song-area" onPointerDown={(e) => onLaneDown(e, t)}>
+              <div className="song-area" onPointerDown={(e) => onLaneDown(e, t)} onPointerMove={onBoxMove} onPointerUp={endDrag} onPointerCancel={endDrag}>
                 {clipsOf(song, t.id).map((c) => {
                   const pass = patternAt(t, c.pattern).lengthBars
                   const empty = !patternHasNotes(t, c.pattern)
                   return (
                     <div
                       key={c.id}
-                      className={`song-clip${c.id === selected ? ' selected' : ''}${empty ? ' empty' : ''}`}
+                      className={`song-clip${selected.has(c.id) ? ' selected' : ''}${empty ? ' empty' : ''}`}
                       style={{ left: c.startBar * barPx, width: c.bars * barPx }}
-                      title={`${t.name}: pattern ${patternLetter(c.pattern)}${empty ? ' (empty)' : ''}, bars ${c.startBar + 1}-${c.startBar + c.bars}`}
+                      title={`${t.name}: pattern ${patternLetter(c.pattern)}${patternName(t, c.pattern) ? ` (${patternName(t, c.pattern)})` : ''}${empty ? ' (empty)' : ''}, bars ${c.startBar + 1}-${c.startBar + c.bars}`}
                       onPointerDown={(e) => onClipDown(e, c)}
                       onPointerMove={onClipMove}
                       onPointerUp={endDrag}
                       onPointerCancel={endDrag}
                       onContextMenu={(e) => {
                         e.preventDefault()
-                        projectStore.set((p) => removeClip(p, c.id))
-                        if (selected === c.id) setSelected(null)
+                        removeClips(selected.has(c.id) ? selected : new Set([c.id]))
                       }}
                     >
-                      <span className="song-clip-name">{patternLetter(c.pattern)}</span>
+                      <span className="song-clip-name">
+                        {patternLetter(c.pattern)}
+                        {patternName(t, c.pattern) && ` ${patternName(t, c.pattern)}`}
+                      </span>
                       {Array.from({ length: Math.ceil(c.bars / pass) - 1 }, (_, k) => (
                         <span key={k} className="song-repeat" style={{ left: (k + 1) * pass * barPx }} aria-hidden />
                       ))}
@@ -181,6 +285,7 @@ export function SongPanel() {
               </div>
             </div>
           ))}
+          {box && <div className="song-box" style={{ left: box.x, top: box.y, width: box.w, height: box.h }} aria-hidden />}
           <div className="song-playhead" ref={headRef} aria-hidden />
         </div>
       </div>

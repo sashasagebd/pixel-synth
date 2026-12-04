@@ -56,9 +56,11 @@ export function drawNote(track: Track, pitch: number, start: number, duration: n
 
 /**
  * Moves the notes `ids` by `dTick` and `dPitch` from where they were in
- * `original`. The whole group stays inside the pattern and the pitch range.
+ * `original`. The whole group stays inside the pattern and the pitch range;
+ * when that limits the move, it stays a whole number of `grid` steps, so
+ * snapped notes stay on the grid.
  */
-export function moveNotes(track: Track, original: readonly NoteEvent[], ids: ReadonlySet<string>, dTick: number, dPitch: number): Track {
+export function moveNotes(track: Track, original: readonly NoteEvent[], ids: ReadonlySet<string>, dTick: number, dPitch: number, grid = 1): Track {
   const len = lengthOf(track)
   const group = original.filter((n) => ids.has(n.id))
   if (group.length === 0) return track
@@ -66,7 +68,8 @@ export function moveNotes(track: Track, original: readonly NoteEvent[], ids: Rea
   const last = Math.max(...group.map((n) => n.startTick))
   const low = Math.min(...group.map((n) => n.pitch))
   const high = Math.max(...group.map((n) => n.pitch))
-  const dt = Math.max(-first, Math.min(len - 1 - last, dTick))
+  let dt = Math.max(-first, Math.min(len - 1 - last, dTick))
+  if (dt !== dTick && grid > 1) dt = Math.sign(dt) * Math.floor(Math.abs(dt) / grid) * grid
   const dp = Math.max(-low, Math.min(127 - high, dPitch))
   const moved = group.map((n) => {
     const startTick = n.startTick + dt
@@ -109,4 +112,63 @@ export function notesInBox(track: Track, fromTick: number, toTick: number, lowPi
   return new Set(
     track.notes.filter((n) => n.pitch >= lo && n.pitch <= hi && n.startTick <= b && n.startTick + n.durationTicks >= a && n.startTick < lengthOf(track)).map((n) => n.id),
   )
+}
+
+// --- Milestone 18: copy, paste, duplicate, and whole-pattern edits ---
+
+let pasteId = 0
+const newNoteId = () => `n${Date.now().toString(36)}p${(pasteId++).toString(36)}`
+
+/** The selected notes, for the clipboard. */
+export function copyNotes(track: Track, ids: ReadonlySet<string>): NoteEvent[] {
+  return track.notes.filter((n) => ids.has(n.id)).map((n) => ({ ...n }))
+}
+
+/**
+ * Pastes notes at the times they were copied from (as new notes), into the
+ * current pattern. Notes past its end are left out; ones running past it are
+ * cut. Returns the new notes' ids, to select them.
+ */
+export function pasteNotes(track: Track, notes: readonly NoteEvent[]): { track: Track; ids: Set<string> } {
+  const len = lengthOf(track)
+  const pasted = notes
+    .filter((n) => n.startTick < len)
+    .map((n) => ({ ...n, id: newNoteId(), durationTicks: Math.min(n.durationTicks, len - n.startTick) }))
+  if (pasted.length === 0) return { track, ids: new Set() }
+  return { track: { ...track, notes: applyMoved(track.notes, pasted) }, ids: new Set(pasted.map((n) => n.id)) }
+}
+
+/**
+ * Copies the selection right after itself: moved by its own length (first
+ * start to last end), rounded up to the snap grid. Returns the copies' ids.
+ */
+export function duplicateNotes(track: Track, ids: ReadonlySet<string>, grid: number): { track: Track; ids: Set<string> } {
+  const group = track.notes.filter((n) => ids.has(n.id))
+  if (group.length === 0) return { track, ids: new Set() }
+  const first = Math.min(...group.map((n) => n.startTick))
+  const end = Math.max(...group.map((n) => n.startTick + n.durationTicks))
+  const span = Math.max(grid, Math.ceil((end - first) / grid) * grid)
+  return pasteNotes(track, group.map((n) => ({ ...n, startTick: n.startTick + span })))
+}
+
+/** Shifts the whole current pattern by `dTick`, wrapping around its end (a groove nudged a step later). */
+export function shiftPattern(track: Track, dTick: number): Track {
+  const len = lengthOf(track)
+  const inside = track.notes.filter((n) => n.startTick < len)
+  if (inside.length === 0 || dTick % len === 0) return track
+  const moved = inside.map((n) => {
+    const startTick = (((n.startTick + dTick) % len) + len) % len
+    return { ...n, startTick, durationTicks: Math.min(n.durationTicks, len - startTick) }
+  })
+  return { ...track, notes: applyMoved(track.notes.filter((n) => n.startTick >= len), moved) }
+}
+
+/** Transposes the whole current pattern (kept inside the pitch range as a group). */
+export function transposePattern(track: Track, semitones: number): Track {
+  if (track.notes.length === 0) return track
+  return moveNotes(track, track.notes, new Set(track.notes.map((n) => n.id)), 0, semitones)
+}
+
+export function clearPattern(track: Track): Track {
+  return track.notes.length === 0 ? track : { ...track, notes: [] }
 }
