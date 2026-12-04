@@ -55,9 +55,10 @@ test('velocity cycles soft -> normal -> accent -> soft', () => {
   assert.deepEqual(seen, [VELOCITY.accent, VELOCITY.soft, VELOCITY.normal])
 })
 
-test('pattern length is clamped to 1..4 bars', () => {
+test('pattern length is clamped to 1..999 bars', () => {
   assert.equal(setLengthBars(blank(), 0).lengthBars, 1)
-  assert.equal(setLengthBars(blank(), 9).lengthBars, 4)
+  assert.equal(setLengthBars(blank(), 9).lengthBars, 9)
+  assert.equal(setLengthBars(blank(), 5000).lengthBars, 999)
 })
 
 // --- Scheduling ---

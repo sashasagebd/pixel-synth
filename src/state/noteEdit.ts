@@ -9,7 +9,7 @@
  */
 
 import { addNote, VELOCITY } from './pattern.ts'
-import { BAR_TICKS, type NoteEvent, PPQ, TICKS_PER_STEP, type Track } from './project.ts'
+import { BAR_TICKS, MAX_BARS, type NoteEvent, PPQ, TICKS_PER_STEP, type Track } from './project.ts'
 
 export type Snap = 'step' | 'beat' | 'off'
 
@@ -23,6 +23,19 @@ export const snapFloor = (tick: number, grid: number) => Math.floor(tick / grid)
 
 const lengthOf = (track: Track) => track.lengthBars * BAR_TICKS
 const MIN_LENGTH = PPQ / 16 // shortest note when snapping is off
+/** Notes can go anywhere up to the longest pattern; the pattern grows to fit them (Milestone 21). */
+const MAX_TICKS = MAX_BARS * BAR_TICKS
+
+/**
+ * Lengthens the pattern to the bar where the last of `notes` ends (FL style).
+ * Only the notes just edited count, so notes hidden by shortening LEN don't
+ * bring the length back. Never shrinks.
+ */
+export function growTo(track: Track, notes: readonly NoteEvent[]): Track {
+  const end = notes.reduce((m, n) => Math.max(m, n.startTick + n.durationTicks), 0)
+  const bars = Math.min(MAX_BARS, Math.ceil(end / BAR_TICKS))
+  return bars > track.lengthBars ? { ...track, lengthBars: bars } : track
+}
 
 /**
  * Puts `moved` (by id) into `original` in place of their old versions. Other
@@ -46,22 +59,22 @@ export function applyMoved(original: readonly NoteEvent[], moved: readonly NoteE
   return [...others, ...moved]
 }
 
-/** Draws a note at `start` (already snapped) and returns the track and the new note's id. */
+/** Draws a note at `start` (already snapped) and returns the track and the new note's id. Past the end, the pattern grows. */
 export function drawNote(track: Track, pitch: number, start: number, duration: number, velocity: number = VELOCITY.normal): { track: Track; id: string } {
-  const len = lengthOf(track)
-  const at = Math.max(0, Math.min(len - 1, start))
-  const next = addNote(track, pitch, at, Math.max(1, Math.min(duration, len - at)), velocity)
-  return { track: next, id: next.notes[next.notes.length - 1].id }
+  const at = Math.max(0, Math.min(MAX_TICKS - 1, start))
+  const next = addNote(track, pitch, at, Math.max(1, Math.min(duration, MAX_TICKS - at)), velocity)
+  const note = next.notes[next.notes.length - 1]
+  return { track: growTo(next, [note]), id: note.id }
 }
 
 /**
  * Moves the notes `ids` by `dTick` and `dPitch` from where they were in
- * `original`. The whole group stays inside the pattern and the pitch range;
- * when that limits the move, it stays a whole number of `grid` steps, so
- * snapped notes stay on the grid.
+ * `original`. The whole group stays after bar 1 and inside the pitch range
+ * (moved past the end, the pattern grows); when that limits the move, it
+ * stays a whole number of `grid` steps, so snapped notes stay on the grid.
  */
 export function moveNotes(track: Track, original: readonly NoteEvent[], ids: ReadonlySet<string>, dTick: number, dPitch: number, grid = 1): Track {
-  const len = lengthOf(track)
+  const len = MAX_TICKS
   const group = original.filter((n) => ids.has(n.id))
   if (group.length === 0) return track
   const first = Math.min(...group.map((n) => n.startTick))
@@ -75,16 +88,16 @@ export function moveNotes(track: Track, original: readonly NoteEvent[], ids: Rea
     const startTick = n.startTick + dt
     return { ...n, startTick, pitch: n.pitch + dp, durationTicks: Math.min(n.durationTicks, len - startTick) }
   })
-  return { ...track, notes: applyMoved(original, moved) }
+  return growTo({ ...track, notes: applyMoved(original, moved) }, moved)
 }
 
 /**
  * Changes the length of the notes `ids` by `dTick` (each from its length in
  * `original`), snapping their ends to `grid`. Never shorter than one grid
- * step (or a 64th when free), never past the pattern's end.
+ * step (or a 64th when free). Past the pattern's end, the pattern grows.
  */
 export function resizeNotes(track: Track, original: readonly NoteEvent[], ids: ReadonlySet<string>, dTick: number, grid: number): Track {
-  const len = lengthOf(track)
+  const len = MAX_TICKS
   const min = grid > 1 ? grid : MIN_LENGTH
   const moved = original
     .filter((n) => ids.has(n.id))
@@ -93,7 +106,7 @@ export function resizeNotes(track: Track, original: readonly NoteEvent[], ids: R
       return { ...n, durationTicks: Math.max(Math.min(min, len - n.startTick), Math.min(len - n.startTick, end - n.startTick)) }
     })
   if (moved.length === 0) return track
-  return { ...track, notes: applyMoved(original, moved) }
+  return growTo({ ...track, notes: applyMoved(original, moved) }, moved)
 }
 
 export function deleteNotes(track: Track, ids: ReadonlySet<string>): Track {
@@ -126,16 +139,16 @@ export function copyNotes(track: Track, ids: ReadonlySet<string>): NoteEvent[] {
 
 /**
  * Pastes notes at the times they were copied from (as new notes), into the
- * current pattern. Notes past its end are left out; ones running past it are
- * cut. Returns the new notes' ids, to select them.
+ * current pattern, which grows to fit them. Returns the new notes' ids, to
+ * select them.
  */
 export function pasteNotes(track: Track, notes: readonly NoteEvent[]): { track: Track; ids: Set<string> } {
-  const len = lengthOf(track)
+  const len = MAX_TICKS
   const pasted = notes
     .filter((n) => n.startTick < len)
     .map((n) => ({ ...n, id: newNoteId(), durationTicks: Math.min(n.durationTicks, len - n.startTick) }))
   if (pasted.length === 0) return { track, ids: new Set() }
-  return { track: { ...track, notes: applyMoved(track.notes, pasted) }, ids: new Set(pasted.map((n) => n.id)) }
+  return { track: growTo({ ...track, notes: applyMoved(track.notes, pasted) }, pasted), ids: new Set(pasted.map((n) => n.id)) }
 }
 
 /**

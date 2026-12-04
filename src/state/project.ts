@@ -13,7 +13,8 @@ export const PPQ = 96
 export const BEATS_PER_BAR = 4 // 4/4 only for now
 export const BAR_TICKS = PPQ * BEATS_PER_BAR
 export const MAX_TRACKS = 16
-export const MAX_BARS = 4
+/** The longest a pattern can be (Milestone 21: patterns grow with their notes, like the song, up to 999 bars). */
+export const MAX_BARS = 999
 export const MAX_PATTERNS = 16 // A..P
 export const MAX_PATTERN_NAME = 12
 export const TRACK_COLORS = 8 // palette-matched colors, see theme/themes.ts

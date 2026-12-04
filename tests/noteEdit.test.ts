@@ -17,8 +17,10 @@ test('snap grids and drawing', () => {
   assert.equal(snapTicks(t, 'off'), 1)
   assert.equal(snapFloor(S * 2 + 17, S), S * 2)
   const { track, id } = drawNote(t, 60, S * 15, S * 4)
-  assert.deepEqual(shape(track), [[60, S * 15, S]], 'cut at the pattern end')
+  assert.deepEqual(shape(track), [[60, S * 15, S * 4]], 'runs past the end')
+  assert.equal(track.lengthBars, 2, 'the pattern grows to the bar the note ends in')
   assert.equal(track.notes[0].id, id)
+  assert.equal(drawNote(t, 60, BAR_TICKS * 6 + S, S).track.lengthBars, 7)
 })
 
 test('moving keeps ids and the group inside the pattern and pitch range', () => {
@@ -37,7 +39,9 @@ test('moving keeps ids and the group inside the pattern and pitch range', () => 
     [127, S * 4, S],
   ])
   const late = moveNotes(t, original, ids, BAR_TICKS * 3, 0)
-  assert.ok(late.notes.every((n) => n.startTick < BAR_TICKS))
+  assert.deepEqual(shape(late).map((n) => n[1]), [BAR_TICKS * 3, BAR_TICKS * 3 + S * 4], 'moved past the end')
+  assert.equal(late.lengthBars, 4, 'grows to fit')
+  assert.equal(moveNotes(t, original, ids, -S, 0).lengthBars, 1, 'never shrinks')
 })
 
 test('a moved note trims notes it lands on, but only where it ends up', () => {
@@ -56,12 +60,14 @@ test('a moved note trims notes it lands on, but only where it ends up', () => {
   assert.deepEqual(shape({ ...t, notes: applyMoved(t.notes, [{ ...mover, pitch: 60, startTick: 0 }]) }), [[60, 0, S]])
 })
 
-test('resizing snaps the end; never shorter than a step, never past the end', () => {
+test('resizing snaps the end; never shorter than a step; past the end the pattern grows', () => {
   const t = addNote(synth(), 60, S * 2, S)
   const ids = new Set(t.notes.map((n) => n.id))
   assert.deepEqual(shape(resizeNotes(t, t.notes, ids, S * 2 + 5, S)), [[60, S * 2, S * 3]])
   assert.deepEqual(shape(resizeNotes(t, t.notes, ids, -S * 5, S)), [[60, S * 2, S]])
-  assert.deepEqual(shape(resizeNotes(t, t.notes, ids, BAR_TICKS, S)), [[60, S * 2, S * 14]])
+  const long = resizeNotes(t, t.notes, ids, BAR_TICKS, S)
+  assert.deepEqual(shape(long), [[60, S * 2, S * 17]])
+  assert.equal(long.lengthBars, 2)
   assert.deepEqual(shape(resizeNotes(t, t.notes, ids, 7, 1)), [[60, S * 2, S + 7]], 'free')
 })
 

@@ -20,6 +20,7 @@ import { BAR_TICKS, MAX_BARS, type NoteEvent, patternLetter, PPQ, TICKS_PER_STEP
 import { projectStore, useProject, useReveal } from '../state/projectStore'
 import { clipAt } from '../state/song'
 import { onFrame } from './frameLoop'
+import { LengthControl } from './LengthControl'
 import './pianoroll.css'
 
 const ROW_H = 16 // px per pitch: one line of the 16px font
@@ -30,6 +31,7 @@ const PITCHES = 128
 const EDGE_PX = 5 // grab a note this close to its right end to resize it
 const ZOOMS = [6, 8, 12, 16, 24, 32] // px per 16th note
 const DEFAULT_ZOOM = 3
+const EXTRA_BARS = 4 // empty bars shown after the pattern, to draw into
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
 const BLACK = new Set([1, 3, 6, 8, 10])
 const noteName = (p: number) => `${NAMES[p % 12]}${Math.floor(p / 12) - 1}`
@@ -71,7 +73,10 @@ function Roll({ track }: { track: SynthTrack }) {
 
   const ppt = ZOOMS[zoom] / (PPQ / 4) // px per tick
   const len = trackLengthTicks(track)
-  const width = Math.round(len * ppt)
+  // Room after the pattern to draw into: a note there lengthens it (Milestone 21).
+  const viewBars = Math.min(MAX_BARS, track.lengthBars + EXTRA_BARS)
+  const viewLen = viewBars * BAR_TICKS
+  const width = Math.round(viewLen * ppt)
   const grid = snapTicks(track, snap)
   const step = TICKS_PER_STEP[track.resolution]
   const mono = track.synth.mono
@@ -167,7 +172,7 @@ function Roll({ track }: { track: SynthTrack }) {
     const r = gridRef.current!.getBoundingClientRect()
     const x = e.clientX - r.left
     const y = e.clientY - r.top
-    return { x, y, tick: Math.max(0, Math.min(len - 1, x / ppt)), pitch: Math.max(0, Math.min(127, 127 - Math.floor(y / ROW_H))) }
+    return { x, y, tick: Math.max(0, Math.min(viewLen - 1, x / ppt)), pitch: Math.max(0, Math.min(127, 127 - Math.floor(y / ROW_H))) }
   }
   const noteOf = (target: EventTarget) => {
     const id = (target as HTMLElement).closest<HTMLElement>('[data-note]')?.dataset.note
@@ -323,14 +328,13 @@ function Roll({ track }: { track: SynthTrack }) {
 
   // --- Drawing ---
 
-  const bars = track.lengthBars
-  const ruler = Array.from({ length: bars }, (_, b) => (
-    <span key={b} className="pr-bar-num" style={{ left: b * BAR_TICKS * ppt }}>
+  const ruler = Array.from({ length: viewBars }, (_, b) => (
+    <span key={b} className={`pr-bar-num${b >= track.lengthBars ? ' after' : ''}`} style={{ left: b * BAR_TICKS * ppt }}>
       {b + 1}
     </span>
   ))
   const lines = []
-  for (let t = step; t < len; t += step) {
+  for (let t = step; t < viewLen; t += step) {
     const cls = t % BAR_TICKS === 0 ? 'bar' : t % PPQ === 0 ? 'beat' : 'step'
     if (cls === 'step' && ZOOMS[zoom] < 8) continue // too dense to help
     lines.push(<div key={t} className={`pr-line ${cls}`} style={{ left: Math.round(t * ppt) }} />)
@@ -356,14 +360,7 @@ function Roll({ track }: { track: SynthTrack }) {
         <span className="pr-pat" title="The pattern shown (pick it in the sequencer)">
           PAT {patternLetter(track.pattern)}
         </span>
-        <span className="seq-group" role="radiogroup" aria-label="Pattern length in bars">
-          <span className="pr-label">LEN</span>
-          {Array.from({ length: MAX_BARS }, (_, i) => i + 1).map((n) => (
-            <button key={n} className="seq-btn" aria-pressed={track.lengthBars === n} title={`${n} bar${n > 1 ? 's' : ''}`} onClick={() => update((t) => setLengthBars(t, n))}>
-              {n}
-            </button>
-          ))}
-        </span>
+        <LengthControl bars={track.lengthBars} labelClassName="pr-label" onChange={(n) => update((t) => setLengthBars(t, n))} />
         <span className="seq-group" role="radiogroup" aria-label="Snap">
           <span className="pr-label">SNAP</span>
           {SNAPS.map((s) => (
@@ -424,6 +421,7 @@ function Roll({ track }: { track: SynthTrack }) {
           >
             {rows}
             {lines}
+            <div className="pr-after" style={{ left: Math.round(len * ppt) }} aria-hidden />
             {notes.map((n) => (
               <div
                 key={n.id}

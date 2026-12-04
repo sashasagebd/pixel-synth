@@ -16,7 +16,7 @@ import { clearPattern, shiftPattern, transposePattern } from '../state/noteEdit'
 import { placeNote } from '../state/noteRecording'
 import { addNote, cycleVelocity, duplicatePattern, nextEmptyPattern, patternName, setPatternName, noteCovering, noteStartingIn, patternHasNotes, pitchRange, removeNote, resizeNote, selectPattern, setLengthBars, setResolution, stepsPerBar, toggleSlide, VELOCITY } from '../state/pattern'
 import { monoHidden } from '../audio/mono'
-import { BAR_TICKS, DRUM_VOICE_INFO, DRUM_VOICES, type DrumRow, type DrumSource, type DrumTrack, MAX_BARS, MAX_PATTERN_NAME, MAX_PATTERNS, patternLetter, type StepResolution, TICKS_PER_STEP, trackLengthTicks } from '../state/project'
+import { BAR_TICKS, DRUM_VOICE_INFO, DRUM_VOICES, type DrumRow, type DrumSource, type DrumTrack, MAX_PATTERN_NAME, MAX_PATTERNS, patternLetter, type StepResolution, TICKS_PER_STEP, trackLengthTicks } from '../state/project'
 import { clipAt } from '../state/song'
 import { projectStore, useProject, useReveal } from '../state/projectStore'
 import { addRow, canAddRow, moveRow, removeRow, renameRow, setRowSampleOptions, setRowSource, setRowVolume, toggleRowMute } from '../state/tracks'
@@ -24,6 +24,7 @@ import { type ParamSpec } from '../state/sound'
 import { sampleLibrary, useSamples } from '../samples/library'
 import { hasFiles, importFiles } from '../samples/import'
 import { Knob } from './Knob'
+import { LengthControl } from './LengthControl'
 import { Waveform } from './Waveform'
 import { onFrame } from './frameLoop'
 import './sequencer.css'
@@ -36,6 +37,7 @@ const RESOLUTIONS: { value: StepResolution; label: string }[] = [
   { value: '8t', label: '8T' },
   { value: '16t', label: '16T' },
 ]
+const BAR_PAGE = 8 // BAR tabs shown at once; ◀ ▶ page through longer patterns
 const MIN_OCTAVE_BASE = 0
 const MAX_OCTAVE_BASE = 108
 
@@ -68,6 +70,8 @@ export function Sequencer({ trackId }: { trackId: string }) {
   const stepTicks = track ? TICKS_PER_STEP[track.resolution] : 0
   const steps = track ? stepsPerBar(track.resolution) : 0
   const viewBar = track ? Math.min(bar, track.lengthBars - 1) : 0
+  const page = Math.floor(viewBar / BAR_PAGE)
+  const pages = track ? Math.ceil(track.lengthBars / BAR_PAGE) : 1
 
   // After an undo or redo on this track, show the bar and octave it changed, once
   // per undo (adjusted while rendering, as React suggests for state that follows a prop).
@@ -144,7 +148,10 @@ export function Sequencer({ trackId }: { trackId: string }) {
       head.style.left = `${(step * 100) / steps}%`
       head.style.width = `${100 / steps}%`
       clearTabs()
-      tabsRef.current?.querySelector(`[data-bar="${playingBar}"]`)?.classList.add('playing')
+      // On another page of tabs: mark the arrow towards it.
+      const tabs = tabsRef.current
+      const tab = tabs?.querySelector(`[data-bar="${playingBar}"]`) ?? tabs?.querySelector(playingBar < viewBar ? '[data-dir="prev"]' : '[data-dir="next"]')
+      tab?.classList.add('playing')
     })
   }, [playing, position, track, song, viewBar, stepTicks, steps])
 
@@ -296,27 +303,29 @@ export function Sequencer({ trackId }: { trackId: string }) {
             </button>
           ))}
         </span>
-        <span className="seq-group" role="group" aria-label="Pattern length in bars">
-          LEN
-          {Array.from({ length: MAX_BARS }, (_, i) => i + 1).map((n) => (
-            <button
-              key={n}
-              className="seq-btn"
-              aria-pressed={track.lengthBars === n}
-              onClick={() => update((t) => setLengthBars(t, n))}
-            >
-              {n}
-            </button>
-          ))}
-        </span>
+        <LengthControl bars={track.lengthBars} onChange={(n) => update((t) => setLengthBars(t, n))} />
         {track.lengthBars > 1 && (
+          // One bar on screen; its tabs come in pages (Milestone 21: long patterns).
           <span className="seq-group" ref={tabsRef} role="tablist" aria-label="Bar shown">
             BAR
-            {Array.from({ length: track.lengthBars }, (_, i) => (
-              <button key={i} role="tab" data-bar={i} className="seq-btn" aria-selected={viewBar === i} onClick={() => setBar(i)}>
-                {i + 1}
+            {pages > 1 && (
+              <button className="seq-btn" data-dir="prev" disabled={page === 0} aria-label="Earlier bars" title="Earlier bars" onClick={() => setBar((page - 1) * BAR_PAGE)}>
+                ◀
               </button>
-            ))}
+            )}
+            {Array.from({ length: Math.min(BAR_PAGE, track.lengthBars - page * BAR_PAGE) }, (_, k) => {
+              const i = page * BAR_PAGE + k
+              return (
+                <button key={i} role="tab" data-bar={i} className="seq-btn" aria-selected={viewBar === i} onClick={() => setBar(i)}>
+                  {i + 1}
+                </button>
+              )
+            })}
+            {pages > 1 && (
+              <button className="seq-btn" data-dir="next" disabled={page >= pages - 1} aria-label="Later bars" title="Later bars" onClick={() => setBar((page + 1) * BAR_PAGE)}>
+                ▶
+              </button>
+            )}
           </span>
         )}
         <span className="seq-group" role="group" aria-label="Move the whole pattern">

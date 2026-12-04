@@ -68,13 +68,13 @@ test('the recorded frames are shifted later by the latency', () => {
   assert.deepEqual(takeFrames(1, 3, 0.04, 48000), { from: 49920, to: 145920 })
 })
 
-test('a free take on a kit loops at enough bars to fit, up to 4', () => {
+test('a free take on a kit loops at enough bars to fit', () => {
   // 120 BPM: a bar is 2 s.
   assert.equal(barsForSeconds(0.3, 120), 1)
   assert.equal(barsForSeconds(2, 120), 1)
   assert.equal(barsForSeconds(2.1, 120), 2)
   assert.equal(barsForSeconds(5, 120), 3)
-  assert.equal(barsForSeconds(60, 120), 4)
+  assert.equal(barsForSeconds(60, 120), 30) // patterns can be long (Milestone 21)
 })
 
 // --- Transport starting before bar 1 (count-in) ---

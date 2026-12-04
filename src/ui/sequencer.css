@@ -337,3 +337,10 @@
 .seq-pat-input {
   width: 13ch;
 }
+
+/* LEN (Milestone 21): the pattern's length in bars between - and +. */
+.seq-len {
+  min-width: calc(var(--px) * 7);
+  color: var(--px-fg);
+  text-align: center;
+}

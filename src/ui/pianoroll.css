@@ -201,3 +201,16 @@
 .pr-velbar.selected {
   background: var(--px-fg);
 }
+
+/* Long patterns (Milestone 21): the bars after the pattern's end, to draw into (a note there lengthens it). */
+.pr-after {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  background: color-mix(in srgb, var(--px-shadow) 40%, transparent);
+  pointer-events: none;
+}
+.pr-bar-num.after {
+  opacity: 0.5;
+}

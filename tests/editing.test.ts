@@ -172,9 +172,10 @@ test('+BAR and -BAR at the marker', () => {
 
 test('a snapped group that cannot move a whole step stays on the grid', async () => {
   const { moveNotes } = await import('../src/state/noteEdit.ts')
-  const t = addNote(addNote(synth(), 60, 0, S), 62, S * 15, S) // the last note is on the last step
+  const t = addNote(addNote(synth(), 60, S, S), 62, S * 15, S)
   const ids = new Set(t.notes.map((n) => n.id))
-  assert.equal(shape(moveNotes(t, t.notes, ids, S, 0, S)).every(([, start]) => Number.isInteger(start)), true)
-  assert.deepEqual(shape(moveNotes(t, t.notes, ids, S, 0, S)), shape(t), 'no room for a step: stays')
-  assert.deepEqual(shape(moveNotes(t, t.notes, ids, S, 0, 1)).map((n) => n[1] * S), [S - 1, S * 15 + S - 1], 'free: as far as it goes')
+  // Bar 1's start is the limit now (later, the pattern grows): a snapped move left by more than there's room for stays a whole step.
+  const left = moveNotes(t, t.notes, ids, -S * 1.5, 0, S)
+  assert.deepEqual(shape(left).map((n) => n[1]), [0, 14])
+  assert.deepEqual(shape(moveNotes(t, t.notes, ids, -S * 1.5, 0, 1)).map((n) => n[1]), [0, 14], 'free: as far as it goes')
 })

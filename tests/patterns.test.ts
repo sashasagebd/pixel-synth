@@ -73,10 +73,10 @@ test('patterns survive save and load; the current slot is never stored twice', (
   assert.deepEqual(back, p)
   assert.equal(back.tracks[0].patterns[3] ?? null, null)
   // A file with junk in the current slot and bad values gets cleaned up.
-  const bad = { ...p, tracks: [{ ...t, pattern: 99, patterns: [{ notes: 'x', lengthBars: 9 }, 'junk'] }] }
+  const bad = { ...p, tracks: [{ ...t, pattern: 99, patterns: [{ notes: 'x', lengthBars: 1200 }, 'junk'] }] }
   const fixed = parseProject(JSON.parse(JSON.stringify(bad))).tracks[0]
   assert.equal(fixed.pattern, MAX_PATTERNS - 1)
-  assert.deepEqual(fixed.patterns, [{ notes: [], lengthBars: 4 }])
+  assert.deepEqual(fixed.patterns, [{ notes: [], lengthBars: 999 }])
 })
 
 test('projects from before patterns load as pattern A with nothing else', () => {
