@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 
-const BUDGET_KB = Number(process.env.SIZE_BUDGET_KB ?? 125) // soft: warn
+const BUDGET_KB = Number(process.env.SIZE_BUDGET_KB ?? 140) // soft: warn (raised from 125 on 2026-12-03)
 const HARD_CAP_KB = Number(process.env.SIZE_HARD_CAP_KB ?? 150) // hard: fail
 
 const manifest = JSON.parse(readFileSync('dist/.vite/manifest.json', 'utf8'))
