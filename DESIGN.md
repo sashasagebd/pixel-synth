@@ -1,6 +1,6 @@
 # pixel-synth: design
 
-Status (2026-12-03): v1 and milestones 9 to 20 are done, tested hands-on, and live at https://pixel-synth.sashasagebd.com. Milestones 21 to 24 are planned (see Next milestones).
+Status (2026-12-03): v1 and milestones 9 to 21 are done, tested hands-on, and live at https://pixel-synth.sashasagebd.com. Milestones 22 to 24 are planned (see Next milestones).
 
 This file holds what still steers new work: principles, the technical approach, binding decisions and the plan. The full write-ups of finished milestones, with the reasoning behind each detail, are in [HISTORY.md](HISTORY.md). Deferred ideas are in [FUTURE_IDEAS.md](FUTURE_IDEAS.md).
 
@@ -59,6 +59,7 @@ One line each; details in [HISTORY.md](HISTORY.md).
 18. Editing tools: copy / paste / duplicate notes and clips, whole-pattern MOVE / PITCH / CLEAR, pattern names, +BAR / -BAR.
 19. LFO per synth track: PITCH / CUT / VOL / PAN / FM, SYNC and TRIG.
 20. Automation: lanes on the song timeline (tracks and MASTER), played in SONG mode and exports; REC in SONG records knob moves into them.
+21. Long patterns: up to 999 bars, growing with their notes (FL style); LEN - n +; paged BAR tabs.
 
 ## Technical approach
 
@@ -98,7 +99,7 @@ Chromium (Chrome, Edge) only for now, because Web MIDI is best supported there. 
 Short versions of decisions that constrain new work. Dates and reasons are in HISTORY.md.
 
 - **Project data** is tick-based (PPQ 96); the step grid is only a view, so a piano roll needs no new model. Bars are 4/4 (`BEATS_PER_BAR`). Everything loaded from outside goes through `parseProject`, which never throws; new fields get defaults when loaded, so older files keep working without a format version bump.
-- **Patterns:** up to 16 (A to P) per synth or drum track, each 1 to 4 bars. A track's `notes` and `lengthBars` are always the *current* pattern; the other letters live in `patterns`. Resolution and sound stay per track.
+- **Patterns:** up to 16 (A to P) per synth or drum track, each 1 to 999 bars (`MAX_BARS`). A pattern grows to fit notes edited past its end (`growTo`, counting only the edited notes) and never shrinks by itself; LEN shortens it, keeping later notes hidden. REC in LOOP and MOVE wrap within the current length. A track's `notes` and `lengthBars` are always the *current* pattern; the other letters live in `patterns`. Resolution and sound stay per track.
 - **Song:** saved in the project (`song`: clips, start marker, LOOP/SONG mode). Clips sit on whole bars, repeat by dragging their right edge, and don't overlap in a lane. LOOP plays each track's current pattern; SONG plays from the start marker to the end of the last clip, then stops. Playback goes through `notesInRange`.
 - **Effects:** one shared delay and one shared reverb, with a send per track (starting at zero). Drive is per track. No per-track reverb (too expensive in the browser).
 - **Mix:** volume, pan, EQ, master level and LIMIT are stored in the project and used by export. A channel is EQ (low shelf, movable mid, high shelf), fader, then pan, then the sends; the centre is exactly the track's level (`panGains` in `state/mix.ts`). The master runs through our own look-ahead limiter (`audio/limiterCore.ts`, ~1 ms delay, -0.3 dB ceiling, also when off, so switching doesn't jump); the master meter reads after it. Stems render each heard track alone with its own sends, without the limiter, so they add up to the mix.
@@ -119,11 +120,6 @@ Short versions of decisions that constrain new work. Dates and reasons are in HI
 
 In this order, after comparing the app with FL Studio (2026-12-03): protect the work first, then speed up note entry, then quick sound wins, then the bigger editors, then the extras. Each gets its own interview before it's built; the questions listed are for that interview, not decided. Big or rarely used parts (piano roll, automation, MIDI files) load on demand.
 
-21. **Long patterns.** Decided 2026-12-03 (asked for in the milestone 21 interview: "a piano roll that's endless, like FL Studio"):
-   - **A pattern grows with its notes:** a note drawn, pasted, moved or recorded past the end lengthens the pattern to the bar the note ends in; removing notes never shrinks it. **LEN** becomes a number with - / + to add empty bars or shorten. Up to 999 bars (the song's own limit; `MAX_BARS` goes away as a 4-bar cap).
-   - **Step sequencer:** still one bar on screen; its BAR tabs show a page of 8 bars with ◀ ▶ to move between pages, and follow the playhead while playing. Other views (scrolling, an overview) are in FUTURE_IDEAS.md for a possible rework.
-   - **Piano roll:** shows the whole pattern plus empty bars after it to draw into, and scrolls.
-   - *Built 2026-12-03, awaiting hands-on testing.* Settled while building: growth counts only the notes just edited (`growTo` in `state/noteEdit.ts`), so notes hidden by shortening LEN don't bring the length back; drawing, moving, resizing, pasting and Ctrl+D can all go past the end. LEN is `- n +` (Shift: 4 bars) in the sequencer and the piano roll (`ui/LengthControl.tsx`). The piano roll shows 4 empty bars after the pattern, shaded, to draw into. The step grid's BAR tabs come 8 at a time with ◀ ▶; while playing, the playing bar's tab is marked, or the arrow towards its page (the grid doesn't jump pages by itself, so editing isn't interrupted). Unchanged: REC in LOOP records within the pattern's length (wraps, doesn't grow); MOVE wraps around the pattern's end; IN TIME takes stay 1, 2 or 4 bars; a free take on a kit can now be as long as it needs; a new Song clip is one pass of the pattern; LOOP export is the longest track times the loops.
 22. **MIDI: knob learn and MIDI files.** Decided 2026-12-03:
    - **Knob learn:** right-click a knob, LEARN, turn a hardware knob or fader (MIDI CC); FORGET removes it. Saved per browser (they belong to the hardware). **A learned track knob follows the keyboard track:** learned on CUTOFF, it controls CUTOFF of whichever track the keyboard plays, so 8 hardware knobs serve every track and links work in every project; MASTER and effect knobs stay fixed. Hardware moves act like mouse drags: undoable, and recorded into lanes by REC in SONG (20b).
    - **MIDI files:** export the song (SONG) or the current patterns (LOOP) as .mid, one MIDI track per track. Import adds **new tracks** to the project (synth tracks; channel 10 becomes a kit, rows matched to General MIDI drums), up to the 16-track limit; Ctrl+Z removes the import. Each imported part becomes **one long pattern** (milestone 21) placed as a clip.
