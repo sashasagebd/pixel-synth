@@ -54,6 +54,8 @@ const TRACK_FIELDS: Record<string, string> = {
   stereo: 'STEREO',
   gain: 'INPUT LEVEL',
   drive: 'DRIVE',
+  // synth tracks
+  recFree: 'REC SNAP',
 }
 /** Track fields edited in the Sound window (the rest live in the Tracks and Mixer windows). */
 const SOUND_FIELDS = new Set(['monitor', 'stereo', 'gain', 'drive', 'sends'])

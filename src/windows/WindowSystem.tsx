@@ -98,6 +98,12 @@ export function WindowSystem() {
   const trackOf = (w: Win) =>
     WINDOW_SPECS[w.type].multi ? (tracks.find((t) => t.id === w.trackId) ?? tracks[0]) : undefined
   const keysTrack = tracks.find((t) => t.id === keysTrackId)
+  /** The track a new track window starts on: the keyboard's, or for a piano roll the first synth track if that's a kit. */
+  const startTrack = (type: WindowType): string => {
+    const p = projectStore.get()
+    if (type !== 'piano' || p.tracks.find((t) => t.id === p.keysTrackId)?.kind === 'synth') return p.keysTrackId
+    return p.tracks.find((t) => t.kind === 'synth')?.id ?? p.keysTrackId
+  }
   const layoutRef = useRef(layout)
   const mainRef = useRef<HTMLDivElement>(null)
   const workspaceRef = useRef<HTMLDivElement>(null)
@@ -189,7 +195,9 @@ export function WindowSystem() {
       if (!r) return
       const tracks = projectStore.get().tracks
       const shows = (w: Win) => (tracks.find((t) => t.id === w.trackId) ?? tracks[0])?.id
-      const next = showTrack(layoutRef.current, r.window, r.trackId, shows, lastUsed.current.get(r.window))
+      let next = showTrack(layoutRef.current, r.window, r.trackId, shows, lastUsed.current.get(r.window))
+      // Note edits on synth tracks show in open piano rolls too.
+      if (r.window === 'sequencer' && tracks.find((t) => t.id === r.trackId)?.kind === 'synth') next = showTrack(next, 'piano', r.trackId, shows, lastUsed.current.get('piano'))
       if (next !== layoutRef.current) commit(next)
     })
     return () => {
@@ -257,7 +265,7 @@ export function WindowSystem() {
     }
     if (target) {
       const id = win?.id ?? (final ? newId() : PREVIEW_ID)
-      const next = win ? dockWindow(l, win.id, target.side, target.index) : openInPanel(l, type, target.side, target.index, id, projectStore.get().keysTrackId)
+      const next = win ? dockWindow(l, win.id, target.side, target.index) : openInPanel(l, type, target.side, target.index, id, startTrack(type))
       return next === l ? refused : { layout: next, activeId: id, showPads: true, dropSide: target.side }
     }
 
@@ -275,7 +283,7 @@ export function WindowSystem() {
     }
     // New window: the pointer holds it by the title bar.
     const id = final ? newId() : PREVIEW_ID
-    const next = openWindow(l, type, cellAt(CELL * 2, CELL), cols(), id, projectStore.get().keysTrackId, openSize(type, projectStore.get().tracks.length))
+    const next = openWindow(l, type, cellAt(CELL * 2, CELL), cols(), id, startTrack(type), openSize(type, projectStore.get().tracks.length))
     return next === l ? refused : { layout: next, activeId: id, showPads: true }
   }
 
@@ -351,7 +359,7 @@ export function WindowSystem() {
         track={trackOf(w)}
         isKeys={trackOf(w)?.id === keysTrackId}
         subtitle={w.type === 'keyboard' && keysTrack ? ` -> ${keysTrack.name}` : undefined}
-        trackOptions={w.type === 'sequencer' ? tracks.filter((t) => t.kind !== 'input') : tracks}
+        trackOptions={w.type === 'sequencer' ? tracks.filter((t) => t.kind !== 'input') : w.type === 'piano' ? tracks.filter((t) => t.kind === 'synth') : tracks}
         onTrackChange={(id) => actions.setWindowTrack(w.id, id)}
         onTitleDoubleClick={() => {
           const t = trackOf(w)
@@ -419,7 +427,7 @@ export function WindowSystem() {
                     const id = newId()
                     reveal.current = id
                     const size = openSize(type, tracks.length)
-                    commit(openWindow(layout, type, nextSpot(layout, size, cols()), cols(), id, keysTrackId, size))
+                    commit(openWindow(layout, type, nextSpot(layout, size, cols()), cols(), id, startTrack(type), size))
                   }}
                 >
                   <span className="dock-tag">{spec.tag}</span>

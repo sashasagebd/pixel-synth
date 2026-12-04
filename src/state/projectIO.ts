@@ -128,7 +128,8 @@ function parseTrack(raw: unknown, index: number): Track | null {
     const synth = sanitizeSynth(t.synth)
     const other = t.otherSound ? sanitizeSynth(t.otherSound) : null
     // Only keep a stored sound of the other engine.
-    return { ...base, kind: 'synth', synth, ...(other && other.engine !== synth.engine ? { otherSound: other } : {}) }
+    const recFree = (t as Partial<SynthTrack>).recFree === true
+    return { ...base, kind: 'synth', synth, recFree, ...(other && other.engine !== synth.engine ? { otherSound: other } : {}) }
   }
   if (t.kind === 'input') {
     const i = t as Partial<InputTrack>

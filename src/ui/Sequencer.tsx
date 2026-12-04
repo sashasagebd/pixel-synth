@@ -389,6 +389,7 @@ export function Sequencer({ trackId }: { trackId: string }) {
                 muted && 'muted',
                 step % stepsPerBeat === 0 && 'beat',
                 start && `on ${velocityClass(start.velocity)}`,
+                start && start.startTick !== tick && 'offgrid',
                 tied && 'tie',
                 start && start.slide && (mono ? 'slide' : 'slide ignored'),
                 note && hidden.has(note.id) && 'mono-hidden',

@@ -33,7 +33,7 @@ src/
   windows/          window system: grid logic (layout.ts, store.ts), dock + workspace, window contents
   theme/            palettes and fonts; applies and saves the user's choice
   ui/               React components and window bodies (keyboard, meters, knobs, faders,
-                    dialogs, MIDI status, transport, sequencer, tracks list, sound, effects,
+                    dialogs, MIDI status, transport, sequencer, piano roll, tracks list, sound, effects,
                     samples, mixer, song, take recording, about)
   midi/             Web MIDI input: device handling, message parsing
   samples/          sample library: IndexedDB storage, import and validation

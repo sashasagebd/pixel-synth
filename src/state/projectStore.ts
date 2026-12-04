@@ -9,7 +9,7 @@
  */
 
 import { useSyncExternalStore } from 'react'
-import { History, type Entry, type Reveal } from './history'
+import { History, same, type Entry, type Reveal } from './history'
 import type { Project, Track } from './project'
 import { parseProject } from './projectIO'
 
@@ -94,7 +94,9 @@ export const projectStore = {
    */
   set(update: (p: Project) => Project, label?: string, group?: string) {
     const next = update(project)
-    if (next === project) return
+    // An update that changes nothing (a drag that hasn't reached the next step) is
+    // ignored, so it can't split one drag into two undo steps.
+    if (next === project || same(next, project)) return
     history.record(project, next, gesture, holding, performance.now(), label, group)
     apply(next)
   },

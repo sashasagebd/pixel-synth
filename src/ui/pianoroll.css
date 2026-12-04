@@ -1,0 +1,203 @@
+/* Piano roll (Milestone 17). Keys, ruler and velocity lane stay in view while the grid scrolls. */
+.pr {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  gap: var(--px);
+}
+.pr-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(var(--px) * 3);
+}
+.pr-label,
+.pr-pat {
+  color: var(--px-dim);
+  margin-right: var(--px);
+}
+.pr-hint {
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pr-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: var(--px-bg);
+  border: var(--px) solid var(--px-shadow);
+}
+.pr-scroll:focus-visible {
+  outline: 2px solid var(--px-fg);
+  outline-offset: -2px;
+}
+.pr-canvas {
+  display: grid;
+  width: max-content;
+}
+.pr-corner,
+.pr-velcorner {
+  position: sticky;
+  left: 0;
+  z-index: 4;
+  background: var(--px-bg-2);
+}
+.pr-corner {
+  top: 0;
+}
+.pr-velcorner {
+  bottom: 0;
+  color: var(--px-dim);
+  padding: var(--px);
+  border-top: var(--px) solid var(--px-shadow);
+}
+.pr-ruler {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--px-bg-2);
+  border-bottom: var(--px) solid var(--px-shadow);
+}
+.pr-bar-num {
+  position: absolute;
+  top: 0;
+  padding-left: var(--px);
+  color: var(--px-dim);
+  border-left: var(--px) solid var(--px-dim);
+  line-height: 18px;
+}
+.pr-keys {
+  position: sticky;
+  left: 0;
+  z-index: 3;
+}
+.pr-key {
+  height: 16px;
+  box-sizing: border-box;
+  background: var(--px-fg);
+  color: var(--px-bg);
+  border-bottom: 1px solid var(--px-dim);
+  line-height: 16px;
+  overflow: hidden;
+  text-align: right;
+  padding-right: var(--px);
+  cursor: pointer;
+}
+.pr-key.black {
+  background: var(--px-shadow);
+  margin-right: calc(var(--px) * 4);
+}
+.pr-grid {
+  position: relative;
+  overflow: hidden;
+  cursor: crosshair;
+  touch-action: none;
+}
+.pr-grid.slide-mode {
+  cursor: pointer;
+}
+.pr-row {
+  height: 16px;
+  box-sizing: border-box;
+  border-bottom: 1px solid var(--px-bg-2);
+}
+.pr-row.black {
+  background: color-mix(in srgb, var(--px-bg) 75%, var(--px-shadow));
+}
+.pr-row.c {
+  border-bottom-color: var(--px-dim);
+}
+.pr-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--px-bg-2);
+  pointer-events: none;
+}
+.pr-line.beat {
+  background: var(--px-dim);
+  opacity: 0.5;
+}
+.pr-line.bar {
+  width: 2px;
+  background: var(--px-dim);
+}
+.pr-note {
+  position: absolute;
+  height: 15px;
+  box-sizing: border-box;
+  background: var(--seq-color);
+  cursor: grab;
+}
+.pr-note.soft {
+  background: color-mix(in srgb, var(--seq-color) 45%, var(--px-bg));
+}
+.pr-note.accent {
+  box-shadow: inset 0 0 0 2px var(--px-fg);
+}
+.pr-note.selected {
+  outline: 2px solid var(--px-fg);
+  outline-offset: 0;
+  z-index: 1;
+}
+.pr-note.mono-hidden {
+  opacity: 0.35;
+}
+.pr-note.slide::after {
+  content: '';
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  width: 3px;
+  height: 3px;
+  background: var(--px-fg);
+}
+.pr-note.slide.ignored::after {
+  opacity: 0.4;
+}
+.pr-live {
+  position: absolute;
+  height: 15px;
+  box-sizing: border-box;
+  background: color-mix(in srgb, var(--seq-color) 35%, var(--px-bg));
+  box-shadow: inset 0 0 0 2px var(--seq-color);
+  pointer-events: none;
+}
+.pr-box {
+  position: absolute;
+  border: var(--px) solid var(--px-fg);
+  pointer-events: none;
+  z-index: 2;
+}
+.pr-playhead {
+  display: none;
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--px-yellow);
+  pointer-events: none;
+  z-index: 2;
+}
+.pr-vel {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  background: var(--px-bg-2);
+  border-top: var(--px) solid var(--px-shadow);
+  cursor: ns-resize;
+  touch-action: none;
+}
+.pr-velbar {
+  position: absolute;
+  bottom: 0;
+  width: 4px;
+  background: var(--seq-color);
+  pointer-events: none;
+}
+.pr-velbar.selected {
+  background: var(--px-fg);
+}

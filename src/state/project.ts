@@ -68,7 +68,13 @@ type TrackBase = {
  * `synth`: the sound playing now. `otherSound`: the other engine's last sound
  * (Milestone 12), so switching SUB / FM back and forth restores each whole sound.
  */
-export type SynthTrack = TrackBase & { kind: 'synth'; synth: SynthParams; otherSound?: SynthParams }
+export type SynthTrack = TrackBase & {
+  kind: 'synth'
+  synth: SynthParams
+  otherSound?: SynthParams
+  /** REC keeps the timing as played instead of snapping to steps (Milestone 17). */
+  recFree: boolean
+}
 
 export const DRUM_VOICES = ['kick', 'snare', 'clap', 'hat-closed', 'hat-open', 'tom', 'rim', 'cowbell'] as const
 export type DrumVoice = (typeof DRUM_VOICES)[number]
@@ -193,7 +199,7 @@ export function drumRow(voice: DrumVoice, note = DRUM_VOICE_INFO[voice].note, na
 
 export function createTrack(kind: Track['kind'], name: string, color: number, id = newTrackId()): Track {
   const base = { id, name, color, muted: false, solo: false, volume: DEFAULT_VOLUME, pan: 0, resolution: '16n' as const, lengthBars: 1, notes: [], pattern: 0, patterns: [], sends: defaultSends(), eq: defaultEq() }
-  if (kind === 'synth') return { ...base, kind, synth: defaultSynth() }
+  if (kind === 'synth') return { ...base, kind, synth: defaultSynth(), recFree: false }
   if (kind === 'input') return { ...base, kind, monitor: false, stereo: false, gain: 1, drive: 0 }
   return { ...base, kind, rows: DEFAULT_KIT.map((v) => drumRow(v)) }
 }

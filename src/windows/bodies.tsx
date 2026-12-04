@@ -18,6 +18,7 @@ import type { WindowType } from './types'
 // Rarely opened, so loaded on demand.
 const AboutPanel = lazy(() => import('../ui/AboutPanel').then((m) => ({ default: m.AboutPanel })))
 const MixerPanel = lazy(() => import('../ui/MixerPanel').then((m) => ({ default: m.MixerPanel })))
+const PianoRoll = lazy(() => import('../ui/PianoRoll').then((m) => ({ default: m.PianoRoll })))
 const SongPanel = lazy(() => import('../ui/SongPanel').then((m) => ({ default: m.SongPanel })))
 
 const MIN_WHITE_KEY_PX = 22
@@ -120,6 +121,14 @@ function SequencerBody({ trackId }: { trackId?: string }) {
 
 const BODIES: Record<WindowType, (props: { trackId?: string }) => React.ReactNode> = {
   sequencer: SequencerBody,
+  piano: ({ trackId }) =>
+    trackId ? (
+      <Suspense fallback={<p className="hint">Loading...</p>}>
+        <PianoRoll trackId={trackId} />
+      </Suspense>
+    ) : (
+      <p className="hint">No tracks yet.</p>
+    ),
   sound: ({ trackId }) => (trackId ? <SoundPanel trackId={trackId} /> : <p className="hint">No tracks yet.</p>),
   tracks: TracksPanel,
   fx: EffectsPanel,

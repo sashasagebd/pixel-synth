@@ -13,6 +13,8 @@ import { addNote } from './pattern.ts'
 import { BAR_TICKS, PPQ, type Project, TICKS_PER_STEP, type Track } from './project.ts'
 
 const SIXTEENTH = PPQ / 4
+/** Shortest note recorded with free timing (a 64th). */
+const MIN_FREE_TICKS = PPQ / 16
 
 /**
  * The inverse of swing (see `swingTick`): with swing, the second 16th of each
@@ -45,11 +47,14 @@ export function canRecord(track: Track | undefined, pitch: number): track is Tra
 export function placeNote(track: Track, swing: number, pitch: number, startTick: number, endTick: number): { pos: number; duration: number } | null {
   const step = TICKS_PER_STEP[track.resolution]
   const len = track.lengthBars * BAR_TICKS
-  const snap = (tick: number) => Math.round(unswingTick(tick, swing) / step) * step
-  const start = snap(startTick) || 0 // (never -0)
+  // REC FREE (Milestone 17, synth tracks): the timing as played, to the tick.
+  const free = track.kind === 'synth' && track.recFree
+  const snap = free ? (tick: number) => Math.round(tick) : (tick: number) => Math.round(unswingTick(tick, swing) / step) * step
+  let start = snap(startTick) || 0 // (never -0)
+  if (free && start < 0 && start > -step / 2) start = 0 // a hair early for bar 1
   if (start < 0) return null
   const pos = start % len
-  let duration = Math.max(step, snap(endTick) - start)
+  let duration = Math.max(free ? MIN_FREE_TICKS : step, snap(endTick) - start)
   duration = Math.min(duration, len - pos) // cut at the loop's end
   // Stop before a later note of the same pitch rather than removing it.
   const next = track.notes.filter((n) => n.pitch === pitch && n.startTick > pos).reduce((m, n) => Math.min(m, n.startTick), Infinity)
