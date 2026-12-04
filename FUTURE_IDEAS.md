@@ -170,3 +170,11 @@ Every open tab with the app receives MIDI, so a second tab (another copy, or the
 
 - **Why not now:** easy to avoid by closing the other tab; the fix has a trade-off. Ignoring MIDI in hidden tabs helps for tabs in one window, but a tab in another visible window would still listen; listening only while the window has focus would stop MIDI whenever another app is focused.
 - **How it fits:** a check in App's MIDI handler (`document.hidden`), or a same-site BroadcastChannel so only the most recently used tab listens (different addresses, like the dev and live sites, can't see each other).
+
+## Longer patterns (8 or 16 bars)
+
+Patterns longer than 4 bars, e.g. for a long melody or a chord progression written in one piece. Asked about 2026-12-03 while trying the piano roll.
+
+- **Why not now:** the 4-bar limit (`MAX_BARS`) is more than a number: the sequencer shows one bar at a time with a tab per bar and a LEN button per length, which don't scale to 16; Song clips and recording assume short patterns too. Longer parts can be built in the Song window from several patterns in a row (A then B). Not substantially easier now than later.
+- **How it fits:** raise `MAX_BARS` (older projects are unaffected); the sequencer's bar tabs and LEN become a compact stepper (or tabs that scroll); the piano roll already shows every bar and scrolls. Check song clip lengths, IN TIME take lengths (1, 2, 4) and audio export length.
+

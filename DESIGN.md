@@ -1,6 +1,6 @@
 # pixel-synth: design
 
-Status (2026-12-03): v1 and milestones 9 to 16 are done, tested hands-on, and live at https://pixel-synth.sashasagebd.com. Milestones 17 to 23 are planned (see Next milestones).
+Status (2026-12-03): v1 and milestones 9 to 16 are done, tested hands-on, and live at https://pixel-synth.sashasagebd.com. Milestone 17 (piano roll) is built and live, awaiting hands-on testing; 18 to 23 are planned (see Next milestones).
 
 This file holds what still steers new work: principles, the technical approach, binding decisions and the plan. The full write-ups of finished milestones, with the reasoning behind each detail, are in [HISTORY.md](HISTORY.md). Deferred ideas are in [FUTURE_IDEAS.md](FUTURE_IDEAS.md).
 
