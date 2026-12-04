@@ -6,6 +6,7 @@
  * PPQ = 96 divides cleanly into 8ths (48), 16ths (24), 8th triplets (32) and
  * 16th triplets (16).
  */
+import type { AutoLane } from './automation.ts'
 import { defaultEq, defaultFx, defaultSends, defaultSynth, type Eq, type FxSettings, type Sends, type SynthParams } from './sound.ts'
 
 export const PPQ = 96
@@ -166,9 +167,10 @@ export type Project = {
  * pattern repeats to fill it (or is cut short if the clip is shorter).
  */
 export type Clip = { id: string; trackId: string; pattern: number; startBar: number; bars: number }
-export type Song = { clips: Clip[]; startBar: number; mode: 'loop' | 'song' }
+/** `lanes`: automation (Milestone 20), played in SONG mode. */
+export type Song = { clips: Clip[]; startBar: number; mode: 'loop' | 'song'; lanes: AutoLane[] }
 export const MAX_SONG_BARS = 999
-export const emptySong = (): Song => ({ clips: [], startBar: 0, mode: 'loop' })
+export const emptySong = (): Song => ({ clips: [], startBar: 0, mode: 'loop', lanes: [] })
 
 export const DEFAULT_VOLUME = 0.8 // tracks and master
 

@@ -118,3 +118,8 @@
   color: var(--px-shadow);
   background: var(--px-yellow);
 }
+
+/* Automation (Milestone 20): a Song lane moves this fader while SONG plays. */
+.fader.auto .fader-cap {
+  background: var(--px-accent-2);
+}

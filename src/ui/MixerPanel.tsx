@@ -47,7 +47,7 @@ function Strip({ track: t }: { track: Track }) {
   const set = projectStore.set
   const update = (patch: Partial<Track>) => projectStore.updateTrack(t.id, (x) => ({ ...x, ...patch }) as Track)
   const setSend = (key: keyof Sends, v: number) => update({ sends: { ...t.sends, [key]: v } })
-  const eqKnob = (key: keyof Eq) => <Knob spec={EQ_PARAMS[key]} value={t.eq[key]} onChange={(v) => update({ eq: { ...t.eq, [key]: v } })} />
+  const eqKnob = (key: keyof Eq) => <Knob spec={EQ_PARAMS[key]} value={t.eq[key]} auto={{ trackId: t.id, key: `eq.${key}` }} onChange={(v) => update({ eq: { ...t.eq, [key]: v } })} />
 
   return (
     <div className="mix-strip" style={{ ['--snd-color' as string]: `var(--px-track-${t.color})` }}>
@@ -60,13 +60,13 @@ function Strip({ track: t }: { track: Track }) {
         {eqKnob('mid')}
         {eqKnob('midFreq')}
       </div>
-      <Knob spec={PAN} value={t.pan} onChange={(pan) => update({ pan })} />
+      <Knob spec={PAN} value={t.pan} auto={{ trackId: t.id, key: 'pan' }} onChange={(pan) => update({ pan })} />
       <div className="mix-sends">
-        <Knob spec={SEND_PARAMS.delay} value={t.sends.delay} onChange={(v) => setSend('delay', v)} />
-        <Knob spec={SEND_PARAMS.reverb} value={t.sends.reverb} onChange={(v) => setSend('reverb', v)} />
+        <Knob spec={SEND_PARAMS.delay} value={t.sends.delay} auto={{ trackId: t.id, key: 'send.delay' }} onChange={(v) => setSend('delay', v)} />
+        <Knob spec={SEND_PARAMS.reverb} value={t.sends.reverb} auto={{ trackId: t.id, key: 'send.reverb' }} onChange={(v) => setSend('reverb', v)} />
       </div>
       <div className="mix-level">
-        <Fader value={t.volume} defaultValue={DEFAULT_VOLUME} label={`${t.name} level`} onChange={(v) => set((p) => setTrackVolume(p, t.id, v))} />
+        <Fader value={t.volume} auto={{ trackId: t.id, key: 'volume' }} defaultValue={DEFAULT_VOLUME} label={`${t.name} level`} onChange={(v) => set((p) => setTrackVolume(p, t.id, v))} />
         <span className="mix-meter">
           <Meter source={meter} label={`${t.name} meter`} />
         </span>
@@ -129,7 +129,7 @@ function MasterStrip() {
       <div className="mix-name">MASTER</div>
       <LimitSwitch />
       <div className="mix-level">
-        <Fader value={master} defaultValue={DEFAULT_VOLUME} label="Master level" onChange={(v) => projectStore.set((p) => ({ ...p, master: v }))} />
+        <Fader value={master} auto={{ trackId: null, key: 'master' }} defaultValue={DEFAULT_VOLUME} label="Master level" onChange={(v) => projectStore.set((p) => ({ ...p, master: v }))} />
         <span className="mix-meter">
           <Meter source={meter} label="Master meter" />
         </span>

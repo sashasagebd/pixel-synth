@@ -13,10 +13,13 @@ import { renderSeconds } from './renderPlan'
 import { SampleBank } from './sampleBank'
 import { Clock, notesInRange, noteTiming, secondsPerTick } from './scheduler'
 import { TrackRack } from './tracks'
+import { Automator, Knobbed, resolver, soundAt } from './automation'
+import { laneActs } from '../state/automation'
 import meterWorkletUrl from './worklets/meter.worklet.ts?worker&url'
 
 export const RENDER_SAMPLE_RATE = 44100
 const HEADROOM = 0.98 // if the render clips, it's turned down to just under full scale
+const AUTO_CHUNK_S = 0.25 // automation is booked this far at a time, as the scheduler would
 
 export type RenderResult = {
   channels: Float32Array[]
@@ -97,25 +100,43 @@ async function renderGraph(p: Project, music: number, total: number, limiter: bo
   for (const t of p.tracks) if (t.kind === 'drum') for (const r of t.rows) if (r.source.kind === 'sample') used.add(r.source.sampleId)
   await Promise.all([...used].map((id) => bank.load(id)))
 
-  // Book every note of every repeat, exactly as the live scheduler would.
   const clock = new Clock()
   clock.bpm = p.bpm
+  // Automation (Milestone 20, SONG mode): booked a chunk ahead at a time, pausing the render
+  // at each chunk, so settings set per stretch (DRIVE, reverb SIZE, ...) change on time too.
+  // The first chunk goes before the notes, so voices find the offsets they follow.
+  const automated = p.song.mode === 'song' && p.song.lanes.some((l) => laneActs(p, l))
+  const pauses = new Map<number, (() => void)[]>()
+  const at = (time: number, fn: () => void) => {
+    const frame = Math.round((time * RENDER_SAMPLE_RATE) / 128) * 128 // suspends land on 128-sample blocks
+    if (frame <= 0 || frame >= length) return
+    pauses.set(frame, [...(pauses.get(frame) ?? []), fn])
+  }
+  if (automated) {
+    const auto = new Automator(resolver(rack, fx, new Knobbed(ctx, master.gain)))
+    const book = (t: number) => auto.book(p, Math.floor(clock.tickAt(t)), Math.floor(clock.tickAt(t + AUTO_CHUNK_S)), (tick) => clock.timeOf(tick))
+    book(0)
+    for (let t = AUTO_CHUNK_S; t < music; t += AUTO_CHUNK_S) {
+      const from = t
+      at(from - AUTO_CHUNK_S / 2, () => book(from))
+    }
+  }
+
+  // Book every note of every repeat, exactly as the live scheduler would.
   const spt = secondsPerTick(p.bpm)
   const endTick = Math.round(music / spt)
   for (const due of notesInRange(p, 0, endTick)) {
     const { time, duration } = noteTiming(clock, due, p.swing)
-    rack.instrument(due.track.id)?.trigger(due.note.pitch, due.note.velocity, time, duration, due.note.glideIn === true)
+    rack.instrument(due.track.id)?.trigger(due.note.pitch, due.note.velocity, time, duration, due.note.glideIn === true, soundAt(p, due.track, due.tick))
   }
 
   // Progress: pause the render at each tenth to report it.
-  if (onProgress) {
-    for (let i = 1; i < 10; i++) {
-      const at = (total * i) / 10
-      void ctx.suspend(at).then(() => {
-        onProgress(i / 10)
-        void ctx.resume()
-      })
-    }
+  if (onProgress) for (let i = 1; i < 10; i++) at((total * i) / 10, () => onProgress(i / 10))
+  for (const [frame, fns] of pauses) {
+    void ctx.suspend(frame / RENDER_SAMPLE_RATE).then(() => {
+      for (const fn of fns) fn()
+      void ctx.resume()
+    })
   }
 
   const buffer = await ctx.startRendering()

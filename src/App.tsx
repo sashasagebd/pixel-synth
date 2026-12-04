@@ -4,6 +4,7 @@ import { clickPref } from './app/clickPref'
 import { Metronome } from './audio/click'
 import { NoteRecorder } from './audio/noteRecorder'
 import { AudioEngine } from './audio/engine'
+import { soundAt } from './audio/automation'
 import { Scheduler } from './audio/scheduler'
 import { TakeRecorder } from './audio/takeRecorder'
 import { MidiInput, MidiUnavailableError } from './midi/midi'
@@ -58,11 +59,15 @@ export function App() {
       schedulerRef.current = new Scheduler(
         created.ctx,
         projectStore.get,
-        (track, note, time, duration, glide) =>
-          created.tracks.instrument(track.id)?.trigger(note.pitch, note.velocity, time, duration, glide),
-        () => created.tracks.stopTriggered(),
+        (track, note, time, duration, glide, tick) =>
+          created.tracks.instrument(track.id)?.trigger(note.pitch, note.velocity, time, duration, glide, soundAt(projectStore.get(), track, tick)),
+        () => {
+          created.tracks.stopTriggered()
+          created.automation.releaseAll()
+        },
         () => {
           // The song played to its end.
+          created.automation.releaseLater()
           takesRef.current?.transportStopped()
           noteRecRef.current?.stop()
           setPlaying(false)
@@ -74,6 +79,7 @@ export function App() {
       const metronome = new Metronome(created.ctx, created.master)
       metronomeRef.current = metronome
       scheduler.onGrid = (time0, bpm) => created.tracks.setGrid(time0, bpm)
+      scheduler.onBook = (p, from, to, timeOf) => created.automation.book(p, from, to, timeOf)
       scheduler.onBeat = (tick, time) => clicks(tick) && metronome.click(time, tick % BAR_TICKS === 0)
       const outputDelay = () => (created.ctx.baseLatency ?? 0) + (created.ctx.outputLatency ?? 0)
       noteRecRef.current = new NoteRecorder({

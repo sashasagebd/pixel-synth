@@ -14,6 +14,8 @@
 import { patternAt } from './pattern.ts'
 import { BAR_TICKS, MAX_PATTERNS, patternLetter, type DrumRow, type NoteEvent, type Project, type Track } from './project.ts'
 import type { SynthParams } from './sound.ts'
+import { paramOf } from './automation.ts'
+import { EQ_NAMES, FX_NAMES, SEND_NAMES, SYNTH_NAMES } from './names.ts'
 
 /**
  * Where a change happened, so undo and redo can show it: the track window
@@ -34,13 +36,6 @@ export function same(a: unknown, b: unknown): boolean {
 }
 
 const PROJECT_FIELDS: Record<string, string> = { name: 'RENAME PROJECT', bpm: 'TEMPO', swing: 'SWING', master: 'MASTER LEVEL', limiter: 'LIMIT' }
-const FX_NAMES: Record<string, string> = {
-  delaySteps: 'DELAY TIME',
-  delayFeedback: 'DELAY FEEDBACK',
-  delayTone: 'DELAY TONE',
-  reverbDecay: 'REVERB SIZE',
-  reverbTone: 'REVERB TONE',
-}
 const TRACK_FIELDS: Record<string, string> = {
   name: 'RENAME TRACK',
   color: 'COLOR',
@@ -60,44 +55,6 @@ const TRACK_FIELDS: Record<string, string> = {
 }
 /** Track fields edited in the Sound window (the rest live in the Tracks and Mixer windows). */
 const SOUND_FIELDS = new Set(['monitor', 'stereo', 'gain', 'drive', 'sends'])
-const SEND_NAMES: Record<string, string> = { delay: 'DELAY SEND', reverb: 'REVERB SEND' }
-const EQ_NAMES: Record<string, string> = { low: 'LOW EQ', mid: 'MID EQ', midFreq: 'MID FREQ', high: 'HIGH EQ' }
-const SYNTH_NAMES: Record<keyof SynthParams, string> = {
-  engine: 'ENGINE',
-  wave: 'WAVE',
-  fmWave: 'MOD WAVE',
-  mono: 'MONO',
-  octave: 'OCTAVE',
-  detune: 'DETUNE',
-  cutoff: 'CUTOFF',
-  resonance: 'RESONANCE',
-  envAmount: 'FILTER ENV',
-  fAttack: 'FILTER ATTACK',
-  fDecay: 'FILTER DECAY',
-  fSustain: 'FILTER SUSTAIN',
-  fRelease: 'FILTER RELEASE',
-  attack: 'ATTACK',
-  decay: 'DECAY',
-  sustain: 'SUSTAIN',
-  release: 'RELEASE',
-  drive: 'DRIVE',
-  glide: 'GLIDE',
-  ratio: 'RATIO',
-  fine: 'FINE',
-  amount: 'FM AMOUNT',
-  vel: 'FM VELOCITY',
-  mAttack: 'FM ATTACK',
-  mDecay: 'FM DECAY',
-  mSustain: 'FM SUSTAIN',
-  mRelease: 'FM RELEASE',
-  lfoWave: 'LFO WAVE',
-  lfoTarget: 'LFO TARGET',
-  lfoSync: 'LFO SYNC',
-  lfoTrig: 'LFO TRIG',
-  lfoDepth: 'LFO DEPTH',
-  lfoRate: 'LFO RATE',
-  lfoDiv: 'LFO RATE',
-}
 const ROW_FIELDS: Record<string, string> = {
   name: 'RENAME ROW',
   note: 'ROW NOTE',
@@ -215,6 +172,19 @@ function clipChange(a: Project['song'], b: Project['song']): string | null {
   return null
 }
 
+/** Automation lanes (Milestone 20): added, removed, or their points edited; named with the setting and track. */
+function laneChange(a: Project, b: Project): Change | null {
+  if (same(a.song.lanes, b.song.lanes)) return null
+  const where = (trackId: string | null) => (trackId === null ? 'MASTER' : (b.tracks.find((t) => t.id === trackId) ?? a.tracks.find((t) => t.id === trackId))?.name.toUpperCase())
+  const name = (l: { trackId: string | null; param: string }) => `${paramOf(b, l)?.name ?? 'LANE'} (${where(l.trackId)})`
+  const added = b.song.lanes.find((l) => !a.song.lanes.some((x) => x.id === l.id))
+  if (added) return { label: `ADD LANE ${name(added)}`, key: `lane:${added.id}:add` }
+  const removed = a.song.lanes.find((l) => !b.song.lanes.some((x) => x.id === l.id))
+  if (removed) return { label: `DELETE LANE ${name(removed)}`, key: `lane:${removed.id}:del` }
+  const edited = b.song.lanes.find((l) => !same(l, a.song.lanes.find((x) => x.id === l.id)))
+  return edited ? { label: `AUTOMATION ${name(edited)}`, key: `lane:${edited.id}` } : { label: 'AUTOMATION', key: 'lanes' }
+}
+
 /**
  * Names the change from `a` to `b`, or null when nothing changed but
  * navigation. `key` tells repeated changes to the same thing apart, so one
@@ -234,6 +204,8 @@ export function describeChange(a: Project, b: Project): Change | null {
   }
   const clips = clipChange(a.song, b.song)
   if (clips) return { label: clips, key: `song:${clips}` }
+  const lane = laneChange(a, b)
+  if (lane) return lane
   for (const k of Object.keys(b) as (keyof Project)[]) {
     if (k === 'tracks' || k === 'song' || k === 'keysTrackId' || same(a[k], b[k])) continue
     if (k === 'fx') {

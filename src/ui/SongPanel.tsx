@@ -7,9 +7,12 @@
  * Milestone 18: Shift-click or Shift-drag selects several clips, which move
  * together; Alt-drag copies; Ctrl+D duplicates after; Ctrl+C / Ctrl+V paste
  * at the start marker; +BAR / -BAR insert or remove a bar there.
+ *
+ * Milestone 20: A on a track's name unfolds its automation lanes below it;
+ * MASTER at the bottom holds lanes for the shared effects and master level.
  */
 
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
+import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { useApp } from '../app/context'
 import { patternAt, patternHasNotes, patternName } from '../state/pattern'
 import { BAR_TICKS, type Clip, MAX_PATTERNS, patternLetter, type Track } from '../state/project'
@@ -18,10 +21,11 @@ import { clipboard } from '../state/clipboard'
 import { addClip, clipEnd, clipsOf, copyClips, copyClipsBy, deleteBar, duplicateClips, hasLane, insertBar, moveClips, pasteClips, resizeClip, setClipPattern, setSongStart, songEndBar } from '../state/song'
 import type { Project } from '../state/project'
 import { onFrame } from './frameLoop'
+import { AutoLanes } from './AutoLanes'
 import './song.css'
 
 const ZOOMS = [12, 16, 24, 32, 48] // px per bar
-const LABEL_PX = 96
+const LABEL_PX = 128
 const HANDLE_PX = 8 // the right edge of a clip that stretches it
 const EXTRA_BARS = 16 // empty bars after the song's end, to place more clips
 
@@ -49,6 +53,30 @@ export function SongPanel() {
   const only = selected.size === 1 ? [...selected][0] : null
   const clip = song.clips.find((c) => c.id === only)
   const clipTrack = clip && tracks.find((t) => t.id === clip.trackId)
+  // Which rows show their automation lanes (MASTER is 'master'); rows with lanes start open.
+  const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set(song.lanes.map((l) => l.trackId ?? 'master')))
+  const toggle = (id: string) => {
+    const next = new Set(open)
+    if (next.has(id)) next.delete(id)
+    else next.add(id)
+    setOpen(next)
+  }
+  const foldButton = (id: string | null, name: string) => {
+    const key = id ?? 'master'
+    const n = song.lanes.filter((l) => l.trackId === id).length
+    return (
+      <button
+        className={`seq-btn song-fold${n > 0 ? ' used' : ''}`}
+        aria-pressed={open.has(key)}
+        aria-label={`Automation lanes of ${name}`}
+        title={`Automation lanes of ${name}${n > 0 ? ` (${n})` : ''}: settings that move while SONG plays`}
+        onClick={() => toggle(key)}
+      >
+        A
+      </button>
+    )
+  }
+  const width = totalBars * barPx
 
   // Playhead (SONG mode), moved per frame; the view follows it.
   useEffect(() => {
@@ -214,7 +242,7 @@ export function SongPanel() {
         ) : (
           <span
             className="hint"
-            title="Click a lane to place its track's current pattern. Drag a clip to move it, drag its right edge to repeat it. Right-click or Delete removes it. Shift-click or Shift-drag selects several; Alt-drag copies; Ctrl+D duplicates after; Ctrl+C then Ctrl+V pastes at the start marker. Click the ruler to set where SONG starts."
+            title="Click a lane to place its track's current pattern. Drag a clip to move it, drag its right edge to repeat it. Right-click or Delete removes it. Shift-click or Shift-drag selects several; Alt-drag copies; Ctrl+D duplicates after; Ctrl+C then Ctrl+V pastes at the start marker. Click the ruler to set where SONG starts. A on a track (or MASTER) shows its automation lanes: click a lane to add a point, drag to move it (Shift: off the beat), right-click to delete."
           >
             {selected.size > 1 ? `${selected.size} CLIPS: DRAG, ALT-DRAG, CTRL+D, CTRL+C` : 'Click a lane to place a pattern'}
           </span>
@@ -248,43 +276,63 @@ export function SongPanel() {
           </div>
 
           {lanes.map((t) => (
-            <div key={t.id} className="song-lane" style={{ ['--seq-color' as string]: `var(--px-track-${t.color})` }}>
-              <span className="song-label" title={t.name}>
-                {t.name}
-              </span>
-              <div className="song-area" onPointerDown={(e) => onLaneDown(e, t)} onPointerMove={onBoxMove} onPointerUp={endDrag} onPointerCancel={endDrag}>
-                {clipsOf(song, t.id).map((c) => {
-                  const pass = patternAt(t, c.pattern).lengthBars
-                  const empty = !patternHasNotes(t, c.pattern)
-                  return (
-                    <div
-                      key={c.id}
-                      className={`song-clip${selected.has(c.id) ? ' selected' : ''}${empty ? ' empty' : ''}`}
-                      style={{ left: c.startBar * barPx, width: c.bars * barPx }}
-                      title={`${t.name}: pattern ${patternLetter(c.pattern)}${patternName(t, c.pattern) ? ` (${patternName(t, c.pattern)})` : ''}${empty ? ' (empty)' : ''}, bars ${c.startBar + 1}-${c.startBar + c.bars}`}
-                      onPointerDown={(e) => onClipDown(e, c)}
-                      onPointerMove={onClipMove}
-                      onPointerUp={endDrag}
-                      onPointerCancel={endDrag}
-                      onContextMenu={(e) => {
-                        e.preventDefault()
-                        removeClips(selected.has(c.id) ? selected : new Set([c.id]))
-                      }}
-                    >
-                      <span className="song-clip-name">
-                        {patternLetter(c.pattern)}
-                        {patternName(t, c.pattern) && ` ${patternName(t, c.pattern)}`}
-                      </span>
-                      {Array.from({ length: Math.ceil(c.bars / pass) - 1 }, (_, k) => (
-                        <span key={k} className="song-repeat" style={{ left: (k + 1) * pass * barPx }} aria-hidden />
-                      ))}
-                      <span className="song-handle" aria-hidden />
-                    </div>
-                  )
-                })}
+            <Fragment key={t.id}>
+              <div className="song-lane" style={{ ['--seq-color' as string]: `var(--px-track-${t.color})` }}>
+                <span className="song-label" title={t.name}>
+                  <span className="song-name">{t.name}</span>
+                  {foldButton(t.id, t.name)}
+                </span>
+                <div className="song-area" onPointerDown={(e) => onLaneDown(e, t)} onPointerMove={onBoxMove} onPointerUp={endDrag} onPointerCancel={endDrag}>
+                  {clipsOf(song, t.id).map((c) => {
+                    const pass = patternAt(t, c.pattern).lengthBars
+                    const empty = !patternHasNotes(t, c.pattern)
+                    return (
+                      <div
+                        key={c.id}
+                        className={`song-clip${selected.has(c.id) ? ' selected' : ''}${empty ? ' empty' : ''}`}
+                        style={{ left: c.startBar * barPx, width: c.bars * barPx }}
+                        title={`${t.name}: pattern ${patternLetter(c.pattern)}${patternName(t, c.pattern) ? ` (${patternName(t, c.pattern)})` : ''}${empty ? ' (empty)' : ''}, bars ${c.startBar + 1}-${c.startBar + c.bars}`}
+                        onPointerDown={(e) => onClipDown(e, c)}
+                        onPointerMove={onClipMove}
+                        onPointerUp={endDrag}
+                        onPointerCancel={endDrag}
+                        onContextMenu={(e) => {
+                          e.preventDefault()
+                          removeClips(selected.has(c.id) ? selected : new Set([c.id]))
+                        }}
+                      >
+                        <span className="song-clip-name">
+                          {patternLetter(c.pattern)}
+                          {patternName(t, c.pattern) && ` ${patternName(t, c.pattern)}`}
+                        </span>
+                        {Array.from({ length: Math.ceil(c.bars / pass) - 1 }, (_, k) => (
+                          <span key={k} className="song-repeat" style={{ left: (k + 1) * pass * barPx }} aria-hidden />
+                        ))}
+                        <span className="song-handle" aria-hidden />
+                      </div>
+                    )
+                  })}
+                </div>
               </div>
-            </div>
+              {open.has(t.id) && (
+                <div className="song-autos" style={{ ['--seq-color' as string]: `var(--px-track-${t.color})` }}>
+                  <AutoLanes trackId={t.id} barPx={barPx} width={width} />
+                </div>
+              )}
+            </Fragment>
           ))}
+          <div className="song-master">
+            <span className="song-label">
+              <span className="song-name">MASTER</span>
+              {foldButton(null, 'MASTER')}
+            </span>
+            <div className="song-master-area" />
+          </div>
+          {open.has('master') && (
+            <div className="song-autos" style={{ ['--seq-color' as string]: 'var(--px-accent)' }}>
+              <AutoLanes trackId={null} barPx={barPx} width={width} />
+            </div>
+          )}
           {box && <div className="song-box" style={{ left: box.x, top: box.y, width: box.w, height: box.h }} aria-hidden />}
           <div className="song-playhead" ref={headRef} aria-hidden />
         </div>

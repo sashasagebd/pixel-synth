@@ -147,3 +147,8 @@
 .knob:hover .knob-label {
   color: var(--px-fg);
 }
+
+/* Automation (Milestone 20): a Song lane moves this knob while SONG plays. */
+.knob.auto .knob-label {
+  color: var(--px-accent-2);
+}

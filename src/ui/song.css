@@ -48,7 +48,7 @@
   left: 0;
   z-index: 1;
   flex: none;
-  width: 96px;
+  width: 128px; /* LABEL_PX in SongPanel.tsx */
   padding: 0 var(--px);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -61,7 +61,16 @@
   z-index: 3;
 }
 .song-label {
+  display: flex;
+  align-items: center;
+  gap: var(--px);
   border-left: var(--px) solid var(--seq-color);
+}
+.song-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .song-bars,
 .song-area {
@@ -153,4 +162,95 @@
   border: var(--px) solid var(--px-fg);
   pointer-events: none;
   z-index: 3;
+}
+
+/* Automation lanes (Milestone 20): A on a row's name unfolds them below it. */
+.song-fold {
+  flex: none;
+  line-height: calc(var(--px) * 4);
+  border-width: 0;
+  color: var(--px-dim);
+}
+.song-fold.used {
+  color: var(--px-accent-2);
+}
+.song-master {
+  display: flex;
+  height: calc(var(--px) * 6);
+  border-top: 2px solid var(--px-dim);
+}
+.song-master .song-label {
+  color: var(--px-dim);
+  border-left-color: var(--px-accent);
+}
+.song-master-area {
+  flex: 1;
+}
+.song-auto {
+  display: flex;
+  height: calc(var(--px) * 10);
+  border-top: 2px solid var(--px-bg-2);
+}
+.song-auto.off {
+  opacity: 0.45;
+}
+.song-auto-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.song-auto .song-label {
+  height: 100%;
+  line-height: normal;
+  color: var(--px-dim);
+  border-left-style: dotted;
+}
+.song-auto-add {
+  height: calc(var(--px) * 8);
+}
+.song-auto-add .px-select {
+  max-width: 100%;
+  border-width: 2px;
+}
+.song-auto-del {
+  flex: none;
+  padding: 0 var(--px);
+  border-width: 0;
+  color: var(--px-dim);
+}
+.song-auto-del:hover {
+  color: var(--px-red);
+}
+.song-auto-area {
+  position: relative;
+  flex: 1;
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+}
+.song-auto-add .song-auto-area {
+  cursor: default;
+}
+.song-auto-line {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+.song-auto-line polyline {
+  fill: none;
+  stroke: var(--seq-color);
+  stroke-width: 2;
+}
+.song-dot {
+  position: absolute;
+  width: calc(var(--px) * 2);
+  height: calc(var(--px) * 2);
+  background: var(--px-fg);
+  cursor: grab;
+}
+.song-dot:hover {
+  background: var(--seq-color);
+  outline: 2px solid var(--px-fg);
 }

@@ -5,6 +5,7 @@
  */
 
 import { useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
+import { type AutoRef, useAutomated } from './useAutomated'
 import { dbToGain, FADER_FLOOR_DB, FADER_MARKS, faderToGain, formatDb, gainToDb, gainToFader } from '../state/mix'
 
 const FINE = 0.1 // Shift multiplier for dragging
@@ -15,9 +16,12 @@ type Props = {
   /** Double-click goes back to this. */
   defaultValue: number
   label: string
+  /** The setting an automation lane can move (Milestone 20). */
+  auto?: AutoRef
 }
 
-export function Fader({ value, onChange, defaultValue, label }: Props) {
+export function Fader({ value: own, onChange, defaultValue, label, auto }: Props) {
+  const { shown: value, automated } = useAutomated(auto, own)
   const ref = useRef<HTMLDivElement>(null)
   const drag = useRef<{ y: number; pos: number } | null>(null)
   const [active, setActive] = useState(false)
@@ -53,7 +57,7 @@ export function Fader({ value, onChange, defaultValue, label }: Props) {
   return (
     <div
       ref={ref}
-      className={`fader${active ? ' active' : ''}`}
+      className={`fader${active ? ' active' : ''}${automated ? ' auto' : ''}`}
       role="slider"
       tabIndex={0}
       aria-label={label}
@@ -62,7 +66,7 @@ export function Fader({ value, onChange, defaultValue, label }: Props) {
       aria-valuemax={1}
       aria-valuenow={value}
       aria-valuetext={`${formatDb(value)} dB`}
-      title={`${label} ${formatDb(value)} dB (double-click to reset)`}
+      title={`${label} ${formatDb(value)} dB${automated ? ' (automated: a Song lane moves it while SONG plays)' : ''} (double-click to reset)`}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={end}

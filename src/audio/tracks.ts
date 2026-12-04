@@ -23,6 +23,7 @@ import type { SampleBank } from './sampleBank'
 import { inputDevice } from './inputDevice'
 import { driveCurve, SubtractiveSynth } from './synth'
 import type { Grid } from './lfo'
+import { type AutoTarget, Knobbed } from './automation'
 
 type MeterListener = (r: MeterReading) => void
 const SMOOTH = 0.01 // s, for volume/mute changes without clicks
@@ -33,6 +34,10 @@ export class Channel {
   private readonly eqMid: BiquadFilterNode
   private readonly eqHigh: BiquadFilterNode
   private readonly fader: GainNode
+  /** Mute and solo, apart from the fader so a volume lane doesn't unmute a track. */
+  private readonly audible: GainNode
+  private readonly knobs: Record<string, Knobbed[]>
+  private readonly panKnobs: [Knobbed, Knobbed]
   private readonly meter: AudioWorkletNode
   private readonly listeners = new Set<MeterListener>()
   private readonly ctx: BaseAudioContext
@@ -52,7 +57,8 @@ export class Channel {
     this.eqMid = new BiquadFilterNode(ctx, { type: 'peaking', frequency: 1000, Q: EQ_MID_Q, gain: 0 })
     this.eqHigh = new BiquadFilterNode(ctx, { type: 'highshelf', frequency: EQ_HIGH_HZ, gain: 0 })
     this.fader = new GainNode(ctx, { gain: 0 })
-    this.input.connect(this.eqMid).connect(this.eqHigh).connect(this.fader)
+    this.audible = new GainNode(ctx, { gain: 0 })
+    this.input.connect(this.eqMid).connect(this.eqHigh).connect(this.fader).connect(this.audible)
     // Fader, then pan, then out: to the master and the sends. The browser's own
     // panner turns mono tracks down 3 dB at the centre; this keeps the centre at
     // the track's level (mono becomes equal left and right; stereo stays stereo)
@@ -62,7 +68,7 @@ export class Channel {
     this.panLeft = new GainNode(ctx, { gain: 1 })
     this.panRight = new GainNode(ctx, { gain: 1 })
     this.panOut = new ChannelMergerNode(ctx, { numberOfInputs: 2 })
-    this.fader.connect(this.panner).connect(split)
+    this.audible.connect(this.panner).connect(split)
     split.connect(this.panLeft, 0).connect(this.panOut, 0, 0)
     split.connect(this.panRight, 1).connect(this.panOut, 0, 1)
     this.panOut.connect(master)
@@ -77,29 +83,63 @@ export class Channel {
       for (const l of this.listeners) l(e.data)
     }
     this.panOut.connect(this.meter)
+
+    // Settings that automation lanes (Milestone 20) can take over from their knobs.
+    const k = (param: AudioParam) => new Knobbed(ctx, param, SMOOTH)
+    this.panKnobs = [k(this.panLeft.gain), k(this.panRight.gain)]
+    this.knobs = {
+      volume: [k(this.fader.gain)],
+      pan: this.panKnobs,
+      'send.delay': [k(this.delaySend.gain)],
+      'send.reverb': [k(this.reverbSend.gain)],
+      'eq.low': [k(this.input.gain)],
+      'eq.mid': [k(this.eqMid.gain)],
+      'eq.midFreq': [k(this.eqMid.frequency)],
+      'eq.high': [k(this.eqHigh.gain)],
+    }
   }
 
-  setLevel(gain: number) {
-    this.fader.gain.setTargetAtTime(gain, this.ctx.currentTime, SMOOTH)
+  setLevel(volume: number, audible: boolean) {
+    this.knobs.volume[0].set(volume)
+    this.audible.gain.setTargetAtTime(audible ? 1 : 0, this.ctx.currentTime, SMOOTH)
   }
 
   setEq(eq: Eq) {
-    const t = this.ctx.currentTime
-    this.input.gain.setTargetAtTime(eq.low, t, SMOOTH)
-    this.eqMid.gain.setTargetAtTime(eq.mid, t, SMOOTH)
-    this.eqMid.frequency.setTargetAtTime(eq.midFreq, t, SMOOTH)
-    this.eqHigh.gain.setTargetAtTime(eq.high, t, SMOOTH)
+    this.knobs['eq.low'][0].set(eq.low)
+    this.knobs['eq.mid'][0].set(eq.mid)
+    this.knobs['eq.midFreq'][0].set(eq.midFreq)
+    this.knobs['eq.high'][0].set(eq.high)
   }
 
   setPan(pan: number) {
     const { left, right } = panGains(pan)
-    this.panLeft.gain.setTargetAtTime(left, this.ctx.currentTime, SMOOTH)
-    this.panRight.gain.setTargetAtTime(right, this.ctx.currentTime, SMOOTH)
+    this.panKnobs[0].set(left)
+    this.panKnobs[1].set(right)
   }
 
   setSends(sends: Sends) {
-    this.delaySend.gain.setTargetAtTime(sends.delay, this.ctx.currentTime, SMOOTH)
-    this.reverbSend.gain.setTargetAtTime(sends.reverb, this.ctx.currentTime, SMOOTH)
+    this.knobs['send.delay'][0].set(sends.delay)
+    this.knobs['send.reverb'][0].set(sends.reverb)
+  }
+
+  /** A lane's way into this channel: volume, pan, sends or EQ (values as the project stores them). */
+  autoTarget(key: string): AutoTarget | null {
+    const knobs = this.knobs[key]
+    if (!knobs) return null
+    const map =
+      key === 'pan'
+        ? (v: number) => {
+            const g = panGains(v)
+            return [g.left, g.right]
+          }
+        : (v: number) => [v]
+    return {
+      kind: 'ramp',
+      params: knobs.map((x) => x.param),
+      map,
+      take: () => knobs.forEach((x) => x.take()),
+      release: () => knobs.forEach((x) => x.release()),
+    }
   }
 
   onMeter(l: MeterListener): () => void {
@@ -127,14 +167,15 @@ interface Instrument {
   noteOn(pitch: number, velocity: number): void
   noteOff(pitch: number): void
   /** `glide`: mono synths glide in from the previous note instead of restarting. Others ignore it. */
-  trigger(pitch: number, velocity: number, time: number, duration: number, glide?: boolean): void
+  /** `sound`: a synth note's settings when automation changes them (others ignore it). */
+  trigger(pitch: number, velocity: number, time: number, duration: number, glide?: boolean, sound?: SynthParams): void
   setSustain(on: boolean): void
   allNotesOff(): void
   stopTriggered(): void
 }
 
 class SynthInstrument implements Instrument {
-  private readonly synth: SubtractiveSynth
+  readonly synth: SubtractiveSynth
   params: SynthParams
   constructor(ctx: BaseAudioContext, out: AudioNode, params: SynthParams) {
     this.params = params
@@ -147,7 +188,7 @@ class SynthInstrument implements Instrument {
   }
   noteOn = (p: number, v: number) => this.synth.noteOn(p, v)
   noteOff = (p: number) => this.synth.noteOff(p)
-  trigger = (p: number, v: number, t: number, d: number, glide = false) => this.synth.trigger(p, v, t, d, glide)
+  trigger = (p: number, v: number, t: number, d: number, glide = false, sound?: SynthParams) => this.synth.trigger(p, v, t, d, glide, sound)
   setSustain = (on: boolean) => this.synth.setSustain(on)
   allNotesOff = () => this.synth.allNotesOff()
   stopTriggered = () => this.synth.stopTriggered()
@@ -496,7 +537,7 @@ export class TrackRack {
         slot.instrument.setParams(track.synth)
       }
       if (track.kind === 'input' && slot.instrument instanceof InputInstrument) slot.instrument.update(track)
-      slot.channel.setLevel(isAudible(project, track) ? track.volume : 0)
+      slot.channel.setLevel(track.volume, isAudible(project, track))
       slot.channel.setSends(track.sends)
       slot.channel.setPan(track.pan)
       slot.channel.setEq(track.eq)
@@ -513,6 +554,16 @@ export class TrackRack {
 
   instrument(trackId: string): Instrument | undefined {
     return this.slots.get(trackId)?.instrument
+  }
+
+  channel(trackId: string): Channel | undefined {
+    return this.slots.get(trackId)?.channel
+  }
+
+  /** A synth track's synth, for automation. */
+  synth(trackId: string): SubtractiveSynth | undefined {
+    const inst = this.slots.get(trackId)?.instrument
+    return inst instanceof SynthInstrument ? inst.synth : undefined
   }
 
   /** Level meter for a track. For the input, it's before monitoring, so it moves even with MONITOR off. */

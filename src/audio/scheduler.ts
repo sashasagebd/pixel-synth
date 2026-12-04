@@ -133,7 +133,7 @@ export class Clock {
 const TIMER_WORKER = `let id;onmessage=e=>{clearInterval(id);if(e.data>0)id=setInterval(()=>postMessage(0),e.data)}`
 
 /** `glide`: a mono note that glides in from the one before instead of restarting. */
-export type PlayNote = (track: Track, note: MonoNote, time: number, duration: number, glide: boolean) => void
+export type PlayNote = (track: Track, note: MonoNote, time: number, duration: number, glide: boolean, tick: number) => void
 
 export class Scheduler {
   private readonly clock = new Clock()
@@ -152,6 +152,8 @@ export class Scheduler {
   onBeat: (tick: number, time: number) => void = () => {}
   /** Called when playback starts and when the tempo changes, with tick 0's audio time (Milestone 19: synced LFOs). */
   onGrid: (time0: number, bpm: number) => void = () => {}
+  /** Called for each stretch of ticks [from, to) as it's booked (Milestone 20: automation), with the tick-to-time map. */
+  onBook: (project: Project, from: number, to: number, timeOf: (tick: number) => number) => void = () => {}
 
   /** `onStop`: silence booked notes (Stop pressed). `onEnd`: the song played to its end (tails ring on). */
   constructor(ctx: BaseAudioContext, getProject: () => Project, play: PlayNote, onStop: () => void, onEnd: () => void = () => {}) {
@@ -233,6 +235,11 @@ export class Scheduler {
     const to = Math.floor(this.clock.tickAt(now + LOOKAHEAD_S))
     if (to <= this.nextTick) return
     const due = notesInRange(project, this.nextTick, to)
+    try {
+      this.onBook(project, this.nextTick, to, (tick) => this.clock.timeOf(tick))
+    } catch (err) {
+      console.error('Could not play automation', err)
+    }
     for (let beat = Math.ceil(this.nextTick / PPQ) * PPQ; beat < to; beat += PPQ) this.onBeat(beat, this.clock.timeOf(beat))
     // Move on first: if booking a note fails, the loop must not re-book the
     // same moment every pump (that sounds like one note stuck on repeat).
@@ -240,7 +247,7 @@ export class Scheduler {
     for (const d of due) {
       try {
         const { time, duration } = noteTiming(this.clock, d, project.swing)
-        this.play(d.track, d.note, time, duration, d.note.glideIn === true)
+        this.play(d.track, d.note, time, duration, d.note.glideIn === true, d.tick)
       } catch (err) {
         console.error('Could not play a note', d, err)
       }

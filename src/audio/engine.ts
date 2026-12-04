@@ -5,6 +5,7 @@ import type { Project } from '../state/project'
 import { SharedFx } from './fx'
 import { SampleBank } from './sampleBank'
 import { TrackRack } from './tracks'
+import { Automator, Knobbed, resolver } from './automation'
 
 export type MeterReading = { peak: number; rms: number }
 type MeterListener = (reading: MeterReading) => void
@@ -27,12 +28,17 @@ export class AudioEngine {
   private limiter: AudioWorkletNode | null = null
   private limiterOn = true
   private limitListeners = new Set<(reduction: number) => void>()
+  /** The master level, which a MASTER lane can take over. */
+  private readonly masterKnob: Knobbed
+  /** Automation lanes (Milestone 20), booked by the scheduler while SONG plays. */
+  automation!: Automator
 
   private constructor(ctx: AudioContext) {
     this.ctx = ctx
     this.master = new GainNode(ctx, { gain: 0.8 })
     this.master.connect(ctx.destination)
     this.fx = new SharedFx(ctx, this.master)
+    this.masterKnob = new Knobbed(ctx, this.master.gain)
   }
 
   private previewing: AudioBufferSourceNode | null = null
@@ -67,7 +73,7 @@ export class AudioEngine {
   sync(project: Project) {
     this.tracks.sync(project)
     this.fx.sync(project.fx, project.bpm)
-    this.master.gain.setTargetAtTime(project.master, this.ctx.currentTime, 0.01)
+    this.masterKnob.set(project.master)
     if (project.limiter !== this.limiterOn) {
       this.limiterOn = project.limiter
       this.limiter?.port.postMessage({ enabled: project.limiter })
@@ -80,6 +86,7 @@ export class AudioEngine {
     const engine = new AudioEngine(ctx)
     await engine.initMeter()
     engine.tracks = new TrackRack(ctx, engine.master, engine.fx, new SampleBank(ctx))
+    engine.automation = new Automator(resolver(engine.tracks, engine.fx, engine.masterKnob))
     await ctx.resume()
     return engine
   }

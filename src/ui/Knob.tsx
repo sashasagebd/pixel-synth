@@ -6,6 +6,7 @@
 
 import { useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { fromKnob, type ParamSpec, toKnob } from '../state/sound'
+import { type AutoRef, useAutomated } from './useAutomated'
 
 const BLOCKS = 13
 const DRAG_PX = 150 // full range per this many pixels of vertical drag
@@ -24,11 +25,14 @@ type Props = {
   onChange: (v: number) => void
   /** Overrides the spec's label (e.g. when two sections share "A D S R"). */
   label?: string
+  /** The setting an automation lane can move (Milestone 20): marked, and showing the lane's value while SONG plays. */
+  auto?: AutoRef
 }
 
-export function Knob({ spec, value, onChange, label = spec.label }: Props) {
+export function Knob({ spec, value: own, onChange, label = spec.label, auto }: Props) {
   const [active, setActive] = useState(false)
   const drag = useRef<{ y: number; k: number } | null>(null)
+  const { shown: value, automated } = useAutomated(auto, own)
   const k = toKnob(spec, value)
   // Bipolar parameters light from the centre (e.g. octave, envelope amount).
   const bipolar = spec.min < 0 && spec.max > 0
@@ -60,13 +64,13 @@ export function Knob({ spec, value, onChange, label = spec.label }: Props) {
     if (!dir) return
     e.preventDefault()
     // Stepped params move a whole step; others a small fraction of the knob.
-    if (spec.step) onChange(fromKnob(spec, toKnob(spec, value + dir * spec.step)))
+    if (spec.step) onChange(fromKnob(spec, toKnob(spec, own + dir * spec.step)))
     else onChange(fromKnob(spec, k + dir * KEY_STEP * (e.shiftKey ? FINE : 1)))
   }
 
   return (
     <div
-      className={`knob${active ? ' active' : ''}`}
+      className={`knob${active ? ' active' : ''}${automated ? ' auto' : ''}`}
       role="slider"
       tabIndex={0}
       aria-label={label}
@@ -74,7 +78,7 @@ export function Knob({ spec, value, onChange, label = spec.label }: Props) {
       aria-valuemax={spec.max}
       aria-valuenow={value}
       aria-valuetext={spec.format(value)}
-      title={`${label} ${spec.format(value)} (double-click to reset)`}
+      title={`${label} ${spec.format(value)}${automated ? ' (automated: a Song lane moves it while SONG plays)' : ''} (double-click to reset)`}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={end}

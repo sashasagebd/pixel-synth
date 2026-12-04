@@ -63,7 +63,7 @@ export function SoundPanel({ trackId }: { trackId: string }) {
         <h3>EQ</h3>
         <div className="snd-knobs">
           {(Object.keys(EQ_PARAMS) as (keyof Eq)[]).map((key) => (
-            <Knob key={key} spec={EQ_PARAMS[key]} value={track.eq[key]} onChange={(v) => setEq(key, v)} />
+            <Knob key={key} spec={EQ_PARAMS[key]} value={track.eq[key]} auto={{ trackId: track.id, key: `eq.${key}` }} onChange={(v) => setEq(key, v)} />
           ))}
         </div>
       </section>
@@ -71,7 +71,7 @@ export function SoundPanel({ trackId }: { trackId: string }) {
         <h3>SENDS</h3>
         <div className="snd-knobs">
           {(Object.keys(SEND_PARAMS) as (keyof Sends)[]).map((key) => (
-            <Knob key={key} spec={SEND_PARAMS[key]} value={track.sends[key]} onChange={(v) => setSend(key, v)} />
+            <Knob key={key} spec={SEND_PARAMS[key]} value={track.sends[key]} auto={{ trackId: track.id, key: `send.${key}` }} onChange={(v) => setSend(key, v)} />
           ))}
         </div>
       </section>
@@ -93,7 +93,7 @@ export function SoundPanel({ trackId }: { trackId: string }) {
       ) : (
         <div className="snd-sections">
           {track.kind === 'synth' && (
-            <SynthSections params={track.synth} onChange={(synth) => update((t) => (t.kind === 'synth' ? { ...t, synth } : t))} />
+            <SynthSections trackId={track.id} params={track.synth} onChange={(synth) => update((t) => (t.kind === 'synth' ? { ...t, synth } : t))} />
           )}
           {sends}
         </div>
@@ -103,6 +103,8 @@ export function SoundPanel({ trackId }: { trackId: string }) {
 }
 
 type SynthProps = { params: SynthParams; onChange: (p: SynthParams) => void }
+/** A synth knob's automation key (Milestone 20). */
+const synthAuto = (trackId: string, key: SynthParamKey) => ({ trackId, key: `synth.${key}` })
 
 function SynthToolbar({ params, onChange, onEngine }: SynthProps & { onEngine: (e: Engine) => void }) {
   // The preset menu lists this engine's presets, and shows one only while the sound still matches it.
@@ -164,7 +166,7 @@ function SynthToolbar({ params, onChange, onEngine }: SynthProps & { onEngine: (
   )
 }
 
-function SynthSections({ params, onChange }: SynthProps) {
+function SynthSections({ trackId, params, onChange }: SynthProps & { trackId: string }) {
   return (
     <>
       {SECTIONS[params.engine].map((s) => (
@@ -172,7 +174,7 @@ function SynthSections({ params, onChange }: SynthProps) {
           <h3>{s.title}</h3>
           <div className="snd-knobs">
             {s.keys.map((key) => (
-              <Knob key={key} spec={SYNTH_PARAMS[key]} value={params[key]} onChange={(v) => onChange({ ...params, [key]: v })} />
+              <Knob key={key} spec={SYNTH_PARAMS[key]} value={params[key]} auto={synthAuto(trackId, key)} onChange={(v) => onChange({ ...params, [key]: v })} />
             ))}
           </div>
         </section>
@@ -190,11 +192,11 @@ function SynthSections({ params, onChange }: SynthProps) {
             {params.mono ? 'MONO' : 'POLY'}
           </button>
           <span className={params.mono ? undefined : 'snd-off'} title={params.mono ? undefined : 'Glide works in MONO'}>
-            <Knob spec={SYNTH_PARAMS.glide} value={params.glide} onChange={(glide) => onChange({ ...params, glide })} />
+            <Knob spec={SYNTH_PARAMS.glide} value={params.glide} auto={synthAuto(trackId, 'glide')} onChange={(glide) => onChange({ ...params, glide })} />
           </span>
         </div>
       </section>
-      <LfoSection params={params} onChange={onChange} />
+      <LfoSection trackId={trackId} params={params} onChange={onChange} />
     </>
   )
 }
@@ -209,7 +211,7 @@ const TARGET_TITLE: Record<LfoTarget, string> = {
 }
 
 /** LFO (Milestone 19): a slow wave that moves one part of the sound. DEPTH 0 is off. */
-function LfoSection({ params, onChange }: SynthProps) {
+function LfoSection({ trackId, params, onChange }: SynthProps & { trackId: string }) {
   const set = (p: Partial<SynthParams>) => onChange({ ...params, ...p })
   const targets = LFO_TARGETS.filter((t) => t !== 'fm' || params.engine === 'fm')
   const rate = params.lfoSync ? 'lfoDiv' : 'lfoRate'
@@ -218,8 +220,8 @@ function LfoSection({ params, onChange }: SynthProps) {
       <h3 title="A slow wave that moves one part of the sound. Turn up DEPTH to hear it.">LFO</h3>
       <div className="snd-lfo">
         <div className="snd-knobs">
-          <Knob spec={SYNTH_PARAMS[rate]} value={params[rate]} onChange={(v) => set({ [rate]: v })} />
-          <Knob spec={lfoDepthSpec(params.lfoTarget)} value={params.lfoDepth} onChange={(lfoDepth) => set({ lfoDepth })} />
+          <Knob spec={SYNTH_PARAMS[rate]} value={params[rate]} auto={synthAuto(trackId, rate)} onChange={(v) => set({ [rate]: v })} />
+          <Knob spec={lfoDepthSpec(params.lfoTarget)} value={params.lfoDepth} auto={synthAuto(trackId, 'lfoDepth')} onChange={(lfoDepth) => set({ lfoDepth })} />
         </div>
         <div className="snd-lfo-grid">
           <span className="seq-group" role="radiogroup" aria-label="LFO target">

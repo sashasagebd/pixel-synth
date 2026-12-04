@@ -23,7 +23,7 @@ export function EffectsPanel() {
             <h3>{s.title}</h3>
             <div className="snd-knobs">
               {s.keys.map((key) => (
-                <Knob key={key} spec={FX_PARAMS[key]} value={fx[key]} onChange={(v) => set(key, v)} />
+                <Knob key={key} spec={FX_PARAMS[key]} value={fx[key]} auto={{ trackId: null, key: `fx.${key}` }} onChange={(v) => set(key, v)} />
               ))}
             </div>
           </section>

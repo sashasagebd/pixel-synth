@@ -4,6 +4,7 @@
  * isn't possible. Clips in a lane never overlap. Units are whole bars.
  */
 
+import { parseLanes, shiftLanesForDelete, shiftLanesForInsert } from './automation.ts'
 import { BAR_TICKS, type Clip, MAX_PATTERNS, MAX_SONG_BARS, type Project, type Song, type Track } from './project.ts'
 
 export const newClipId = () => `c${Math.random().toString(36).slice(2, 10)}`
@@ -188,7 +189,9 @@ export function insertBar(p: Project, bar: number): Project {
       if (bar + 1 < MAX_SONG_BARS) clips.push({ ...c, id: newClipId(), startBar: bar + 1, bars: Math.min(clipEnd(c) - bar, MAX_SONG_BARS - bar - 1) })
     }
   }
-  return changed ? setSong(p, { clips }) : p
+  const lanes = shiftLanesForInsert(p.song.lanes, bar)
+  changed ||= lanes.some((l, i) => l !== p.song.lanes[i])
+  return changed ? setSong(p, { clips, lanes }) : p
 }
 
 /** -BAR: removes bar `bar`; clips across it get a bar shorter, everything after moves a bar earlier. */
@@ -205,11 +208,17 @@ export function deleteBar(p: Project, bar: number): Project {
       if (c.bars > 1) clips.push({ ...c, bars: c.bars - 1 })
     }
   }
-  return changed ? setSong(p, { clips }) : p
+  const lanes = shiftLanesForDelete(p.song.lanes, bar)
+  changed ||= lanes.some((l, i) => l !== p.song.lanes[i])
+  return changed ? setSong(p, { clips, lanes }) : p
 }
 
-/** Drops a deleted track's clips. */
-export const removeTrackClips = (song: Song, trackId: string): Song => ({ ...song, clips: song.clips.filter((c) => c.trackId !== trackId) })
+/** Drops a deleted track's clips and automation lanes. */
+export const removeTrackClips = (song: Song, trackId: string): Song => ({
+  ...song,
+  clips: song.clips.filter((c) => c.trackId !== trackId),
+  lanes: song.lanes.filter((l) => l.trackId !== trackId),
+})
 
 /**
  * Validates a loaded song: never throws. Clips on tracks that don't exist (or
@@ -248,6 +257,7 @@ export function parseSong(raw: unknown, tracks: readonly Track[]): Song {
     clips,
     startBar: isNum(r.startBar) ? clampInt(r.startBar, 0, MAX_SONG_BARS - 1) : 0,
     mode: r.mode === 'song' ? 'song' : 'loop',
+    lanes: parseLanes(r.lanes, tracks),
   }
 }
 

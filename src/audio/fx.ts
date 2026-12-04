@@ -8,6 +8,7 @@
  */
 
 import type { FxSettings } from '../state/sound'
+import { type AutoTarget, Knobbed } from './automation'
 
 const SMOOTH = 0.02
 
@@ -22,6 +23,8 @@ function impulseResponse(ctx: BaseAudioContext, seconds: number): AudioBuffer {
   return ir
 }
 
+const delaySeconds = (steps: number, bpm: number) => Math.min(4, (steps * 60) / bpm / 4)
+
 export class SharedFx {
   readonly delayIn: GainNode
   readonly reverbIn: GainNode
@@ -32,6 +35,11 @@ export class SharedFx {
   private readonly reverbTone: BiquadFilterNode
   private readonly ctx: BaseAudioContext
   private reverbDecay = 0
+  /** Settings automation lanes (Milestone 20) can take over from the knobs. */
+  private readonly knobs: Record<'delayTime' | 'delayFeedback' | 'delayTone' | 'reverbTone', Knobbed>
+  /** The knob's SIZE, and a lane's while one holds it. */
+  private decayKnob = 0
+  private decayAuto: number | null = null
 
   constructor(ctx: BaseAudioContext, master: AudioNode) {
     this.ctx = ctx
@@ -48,20 +56,60 @@ export class SharedFx {
     this.convolver = new ConvolverNode(ctx)
     this.reverbTone = new BiquadFilterNode(ctx, { type: 'lowpass' })
     this.reverbIn.connect(this.convolver).connect(this.reverbTone).connect(master)
+    const k = (param: AudioParam) => new Knobbed(ctx, param, SMOOTH)
+    this.knobs = {
+      delayTime: k(this.delay.delayTime),
+      delayFeedback: k(this.feedback.gain),
+      delayTone: k(this.delayTone.frequency),
+      reverbTone: k(this.reverbTone.frequency),
+    }
   }
 
   /** Applies the project's effect settings; delay time follows the tempo. */
   sync(fx: FxSettings, bpm: number) {
-    const now = this.ctx.currentTime
-    const stepSeconds = 60 / bpm / 4
-    this.delay.delayTime.setTargetAtTime(Math.min(4, fx.delaySteps * stepSeconds), now, SMOOTH)
-    this.feedback.gain.setTargetAtTime(fx.delayFeedback, now, SMOOTH)
-    this.delayTone.frequency.setTargetAtTime(fx.delayTone, now, SMOOTH)
-    this.reverbTone.frequency.setTargetAtTime(fx.reverbTone, now, SMOOTH)
-    // Rebuilding the room is the expensive part: only when its length changes.
-    if (fx.reverbDecay !== this.reverbDecay) {
-      this.reverbDecay = fx.reverbDecay
-      this.convolver.buffer = impulseResponse(this.ctx, fx.reverbDecay)
+    this.knobs.delayTime.set(delaySeconds(fx.delaySteps, bpm))
+    this.knobs.delayFeedback.set(fx.delayFeedback)
+    this.knobs.delayTone.set(fx.delayTone)
+    this.knobs.reverbTone.set(fx.reverbTone)
+    this.decayKnob = fx.reverbDecay
+    this.setDecay(this.decayAuto ?? fx.reverbDecay)
+  }
+
+  /** Rebuilding the room is the expensive part: only when its length changes (by 5% or more while a lane moves it). */
+  private setDecay(seconds: number, coarse = false) {
+    if (seconds === this.reverbDecay || (coarse && Math.abs(seconds / this.reverbDecay - 1) < 0.05)) return
+    this.reverbDecay = seconds
+    this.convolver.buffer = impulseResponse(this.ctx, seconds)
+  }
+
+  /** A lane's way into the effects (Milestone 20); `bpm` for the delay time in steps. */
+  autoTarget(key: string, bpm: number): AutoTarget | null {
+    if (key === 'reverbDecay') {
+      // A new room cuts the old one's tail, so SIZE moves in steps of at least 5%.
+      return {
+        kind: 'step',
+        set: (v) => {
+          this.decayAuto = v
+          this.setDecay(v, true)
+        },
+        take: () => {},
+        release: () => {
+          this.decayAuto = null
+          this.setDecay(this.decayKnob)
+        },
+      }
     }
+    if (key === 'delaySteps') {
+      const knob = this.knobs.delayTime
+      return {
+        kind: 'step',
+        set: (v, time) => knob.param.setTargetAtTime(delaySeconds(v, bpm), time, SMOOTH),
+        take: () => knob.take(),
+        release: () => knob.release(),
+      }
+    }
+    const knob = this.knobs[key as 'delayFeedback' | 'delayTone' | 'reverbTone'] as Knobbed | undefined
+    if (!knob) return null
+    return { kind: 'ramp', params: [knob.param], map: (v) => [v], take: () => knob.take(), release: () => knob.release() }
   }
 }

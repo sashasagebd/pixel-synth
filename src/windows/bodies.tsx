@@ -9,16 +9,16 @@ import { Keyboard } from '../ui/Keyboard'
 import { Meter } from '../ui/Meter'
 import { MidiStatus } from '../ui/MidiStatus'
 import { Sequencer } from '../ui/Sequencer'
-import { EffectsPanel } from '../ui/EffectsPanel'
-import { SamplesPanel } from '../ui/SamplesPanel'
-import { TracksPanel } from '../ui/TracksPanel'
 import type { WindowType } from './types'
 
-// Rarely opened, so loaded on demand.
+// Loaded on demand, to keep the first load small (only the sequencer, keyboard and small windows are in it).
 const AboutPanel = lazy(() => import('../ui/AboutPanel').then((m) => ({ default: m.AboutPanel })))
 const MixerPanel = lazy(() => import('../ui/MixerPanel').then((m) => ({ default: m.MixerPanel })))
 const PianoRoll = lazy(() => import('../ui/PianoRoll').then((m) => ({ default: m.PianoRoll })))
 const SoundPanel = lazy(() => import('../ui/SoundPanel').then((m) => ({ default: m.SoundPanel })))
+const EffectsPanel = lazy(() => import('../ui/EffectsPanel').then((m) => ({ default: m.EffectsPanel })))
+const SamplesPanel = lazy(() => import('../ui/SamplesPanel').then((m) => ({ default: m.SamplesPanel })))
+const TracksPanel = lazy(() => import('../ui/TracksPanel').then((m) => ({ default: m.TracksPanel })))
 const SongPanel = lazy(() => import('../ui/SongPanel').then((m) => ({ default: m.SongPanel })))
 
 const MIN_WHITE_KEY_PX = 22
@@ -119,6 +119,8 @@ function SequencerBody({ trackId }: { trackId?: string }) {
   return trackId ? <Sequencer trackId={trackId} /> : <p className="hint">No tracks yet.</p>
 }
 
+const Lazy = ({ children }: { children: React.ReactNode }) => <Suspense fallback={<p className="hint">Loading...</p>}>{children}</Suspense>
+
 const BODIES: Record<WindowType, (props: { trackId?: string }) => React.ReactNode> = {
   sequencer: SequencerBody,
   piano: ({ trackId }) =>
@@ -137,9 +139,21 @@ const BODIES: Record<WindowType, (props: { trackId?: string }) => React.ReactNod
     ) : (
       <p className="hint">No tracks yet.</p>
     ),
-  tracks: TracksPanel,
-  fx: EffectsPanel,
-  samples: SamplesPanel,
+  tracks: () => (
+    <Lazy>
+      <TracksPanel />
+    </Lazy>
+  ),
+  fx: () => (
+    <Lazy>
+      <EffectsPanel />
+    </Lazy>
+  ),
+  samples: () => (
+    <Lazy>
+      <SamplesPanel />
+    </Lazy>
+  ),
   keyboard: KeyboardBody,
   meter: MeterBody,
   midi: MidiBody,

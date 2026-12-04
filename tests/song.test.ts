@@ -83,7 +83,7 @@ test('the song survives save and load; bad clips are dropped or fixed', () => {
   assert.equal(s.mode, 'loop')
   assert.equal(s.startBar, 0)
   assert.deepEqual(s.clips.map((c) => [c.id, c.startBar, c.bars, c.pattern]), [['y', 8, 2, 15]])
-  assert.deepEqual(parseProject(JSON.parse(JSON.stringify({ ...p, song: undefined }))).song, { clips: [], startBar: 0, mode: 'loop' }, 'older projects')
+  assert.deepEqual(parseProject(JSON.parse(JSON.stringify({ ...p, song: undefined }))).song, { clips: [], startBar: 0, mode: 'loop', lanes: [] }, 'older projects')
 })
 
 test('deleting a track deletes its clips', () => {

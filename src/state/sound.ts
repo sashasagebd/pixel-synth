@@ -5,6 +5,8 @@
  * all agree.
  */
 
+import { faderToGain, gainToFader } from './mix.ts'
+
 export const WAVES = ['sawtooth', 'square', 'triangle', 'sine'] as const
 export type Wave = (typeof WAVES)[number]
 export const WAVE_LABEL: Record<Wave, string> = { sawtooth: 'SAW', square: 'SQR', triangle: 'TRI', sine: 'SIN' }
@@ -14,8 +16,11 @@ export type ParamSpec = {
   min: number
   max: number
   default: number
-  /** 'log' for frequencies and times, so the knob's middle is musically useful. */
-  scale: 'linear' | 'log'
+  /**
+   * 'log' for frequencies and times, so the knob's middle is musically useful;
+   * 'fader' for levels (gain 0..1, spread in dB like the mixer's faders).
+   */
+  scale: 'linear' | 'log' | 'fader'
   step?: number // snap values (e.g. octaves, steps)
   format: (v: number) => string
 }
@@ -194,6 +199,7 @@ export function clampParam(spec: ParamSpec, v: number): number {
 /** Knob position (0..1) for a value, respecting the parameter's scale. */
 export function toKnob(spec: ParamSpec, v: number): number {
   const c = clampParam(spec, v)
+  if (spec.scale === 'fader') return gainToFader(c)
   if (spec.scale === 'log') return Math.log(c / spec.min) / Math.log(spec.max / spec.min)
   return (c - spec.min) / (spec.max - spec.min)
 }
@@ -201,6 +207,7 @@ export function toKnob(spec: ParamSpec, v: number): number {
 /** Value for a knob position (0..1). */
 export function fromKnob(spec: ParamSpec, k: number): number {
   const t = Math.min(1, Math.max(0, k))
+  if (spec.scale === 'fader') return clampParam(spec, faderToGain(t))
   const v = spec.scale === 'log' ? spec.min * (spec.max / spec.min) ** t : spec.min + t * (spec.max - spec.min)
   return clampParam(spec, v)
 }

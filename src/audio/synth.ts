@@ -31,7 +31,14 @@ type Tone = {
   envs: (Shape & { release: number })[]
   /** FM: the modulation amount, which the LFO can move. */
   fmIndex?: AudioParam
+  /** FM, while an AMOUNT lane plays: the amount itself (the envelope is then 0..1). */
+  amt?: AudioParam
 }
+
+/** Settings a lane moves for the whole track at once (Milestone 20). */
+export type TrackAutoKey = 'drive' | 'lfoDepth' | 'lfoRate' | 'lfoDiv'
+/** Settings a lane moves in sounding voices, through an offset each voice listens to. */
+export type OffsetKey = 'cutoff' | 'resonance' | 'amount'
 
 /** An envelope's attack and decay, so they can be picked up again after a release is undone. */
 type Shape = { param: AudioParam; attackEnd: number; peak: number; sustain: number; decay: number; exp?: boolean }
@@ -122,6 +129,11 @@ export class SubtractiveSynth implements SynthEngine {
   private grid: Grid = { time0: 0, bpm: 120 }
   /** The track's free-running LFO (TRIG off), while one is in use. */
   private trackLfo: TrackLfo | null = null
+  /** Automation (Milestone 20): DRIVE and LFO values a lane holds, over the knobs' own. */
+  private auto: Partial<Record<TrackAutoKey, number>> = {}
+  /** Offsets that new voices listen to (CUTOFF in cents, RES, FM AMOUNT), made when a lane first needs one. */
+  private readonly offsets: Partial<Record<OffsetKey, ConstantSourceNode>> = {}
+  private drive = NaN
 
   constructor(ctx: BaseAudioContext, out: AudioNode, params: SynthParams = defaultSynth()) {
     this.ctx = ctx
@@ -134,15 +146,56 @@ export class SubtractiveSynth implements SynthEngine {
   }
 
   setParams(p: SynthParams) {
-    const driveChanged = p.drive !== this.params.drive || this.shaper.curve === null
     if (p.mono !== this.params.mono) this.allNotesOff() // switching modes: start clean
     this.params = p
-    if (driveChanged) {
-      this.shaper.curve = driveCurve(p.drive)
-      // Drive makes things louder; bring the level back down a little.
-      this.makeup.gain.value = 1 / (1 + p.drive * 1.5)
-    }
+    this.applyDrive()
     this.syncLfo()
+  }
+
+  /** The knobs, with what automation lanes hold for the whole track. */
+  private eff(): SynthParams {
+    return Object.keys(this.auto).length ? { ...this.params, ...this.auto } : this.params
+  }
+
+  /**
+   * What the LFO does now. While a DEPTH lane plays, the LFO stays connected
+   * even at depth 0, so a lane rising from 0 reaches notes already sounding.
+   */
+  private lfoNow() {
+    const p = this.eff()
+    const keep = this.auto.lfoDepth !== undefined && p.lfoDepth <= 0
+    return { p, setup: lfoSetup(keep ? { ...p, lfoDepth: 1e-9 } : p) }
+  }
+
+  private applyDrive() {
+    const drive = this.eff().drive
+    if (drive === this.drive) return
+    this.drive = drive
+    this.shaper.curve = driveCurve(drive)
+    // Drive makes things louder; bring the level back down a little.
+    this.makeup.gain.value = 1 / (1 + drive * 1.5)
+  }
+
+  /** Automation: a lane's value for DRIVE or the LFO (undefined: back to the knob). */
+  setAuto(key: TrackAutoKey, value: number | undefined) {
+    if (value === undefined) delete this.auto[key]
+    else this.auto[key] = value
+    this.applyDrive()
+    this.syncLfo()
+  }
+
+  get context(): BaseAudioContext {
+    return this.ctx
+  }
+
+  /** Automation: the offset sounding voices listen to for CUTOFF (cents), RES or FM AMOUNT. */
+  offset(key: OffsetKey): AudioParam {
+    let node = this.offsets[key]
+    if (!node) {
+      node = this.offsets[key] = new ConstantSourceNode(this.ctx, { offset: 0 })
+      node.start()
+    }
+    return node.offset
   }
 
   /** Tells the synth where the bars are (playback started, or the tempo changed). */
@@ -154,8 +207,7 @@ export class SubtractiveSynth implements SynthEngine {
 
   /** Keeps the free-running LFO in step with the settings: there only when it's used and not per note. */
   private syncLfo() {
-    const p = this.params
-    const setup = lfoSetup(p)
+    const { p, setup } = this.lfoNow()
     let lfo = this.trackLfo
     if (lfo && (!setup || setup.trig || setup.target !== lfo.target || setup.wave !== lfo.wave)) {
       lfo.dispose()
@@ -183,7 +235,19 @@ export class SubtractiveSynth implements SynthEngine {
     this.voices.set(note, this.createVoice(note, velocity, time))
   }
 
-  trigger(note: number, velocity: number, time: number, duration: number, glide = false) {
+  /** `sound`: this note's settings when they differ from the knobs (automation lanes read at the note's start). */
+  trigger(note: number, velocity: number, time: number, duration: number, glide = false, sound?: SynthParams) {
+    if (!sound || sound === this.params) return this.play(note, velocity, time, duration, glide)
+    const knobs = this.params
+    this.params = sound
+    try {
+      this.play(note, velocity, time, duration, glide)
+    } finally {
+      this.params = knobs
+    }
+  }
+
+  private play(note: number, velocity: number, time: number, duration: number, glide: boolean) {
     if (this.params.mono) return this.monoTrigger(note, velocity, time, duration, glide)
     const v = this.createVoice(note, velocity, time)
     this.triggered.add(v)
@@ -293,15 +357,20 @@ export class SubtractiveSynth implements SynthEngine {
     const mod = new OscillatorNode(this.ctx, { type: p.fmWave, frequency: freq * ratio })
     mod.frequency.setValueAtTime(freq * ratio, time)
 
+    // While an AMOUNT lane plays, the envelope runs 0..1 and a gain after it is the amount, which the lane moves.
+    const automated = this.offsets.amount !== undefined
     const index = new GainNode(this.ctx, { gain: 0 })
-    const peak = Math.max(0, p.amount * (1 + p.vel * (velocity / VELOCITY.normal - 1)))
+    const velScale = Math.max(0, 1 + p.vel * (velocity / VELOCITY.normal - 1))
+    const peak = automated ? velScale : p.amount * velScale
     index.gain.setValueAtTime(0, time)
     index.gain.linearRampToValueAtTime(peak, time + p.mAttack)
     index.gain.setTargetAtTime(peak * p.mSustain, time + p.mAttack, p.mDecay / 3)
     const depth = new GainNode(this.ctx, { gain: freq * ratio })
     depth.gain.setValueAtTime(freq * ratio, time)
 
-    mod.connect(index).connect(depth).connect(carrier.frequency)
+    const amt = automated ? new GainNode(this.ctx, { gain: p.amount }) : null
+    mod.connect(index)
+    ;(amt ? index.connect(amt) : index).connect(depth).connect(carrier.frequency)
     mod.start(time)
     carrier.start(time)
     return {
@@ -313,7 +382,8 @@ export class SubtractiveSynth implements SynthEngine {
         { param: depth.gain, factor: ratio },
       ],
       envs: [{ param: index.gain, release: p.mRelease, attackEnd: time + p.mAttack, peak, sustain: peak * p.mSustain, decay: p.mDecay }],
-      fmIndex: index.gain,
+      fmIndex: amt ? amt.gain : index.gain,
+      amt: amt?.gain,
     }
   }
 
@@ -339,9 +409,21 @@ export class SubtractiveSynth implements SynthEngine {
     tone.out.connect(filter).connect(amp)
     const lfo = this.voiceLfo(tone, filter, amp, time)
     lfo.last.connect(this.bus)
+    // Automation offsets this voice follows while it sounds.
+    const hooks: [AudioNode, AudioParam][] = []
+    const listen = (key: OffsetKey, param: AudioParam | undefined) => {
+      const node = this.offsets[key]
+      if (!node || !param) return
+      node.connect(param)
+      hooks.push([node, param])
+    }
+    listen('cutoff', filter.detune)
+    listen('resonance', filter.Q)
+    listen('amount', tone.amt)
     tone.oscs[0].addEventListener('ended', () => {
       amp.disconnect()
       lfo.done()
+      for (const [node, param] of hooks) node.disconnect(param)
     })
     const shapes: Shape[] = [
       { param: amp.gain, attackEnd: time + p.attack, peak, sustain: peak * p.sustain, decay: p.decay },
@@ -359,12 +441,12 @@ export class SubtractiveSynth implements SynthEngine {
    */
   private voiceLfo(tone: Tone, filter: BiquadFilterNode, amp: GainNode, time: number) {
     const none = { last: amp as AudioNode, src: undefined, done: () => {} }
-    const setup = lfoSetup(this.params)
+    const { p, setup } = this.lfoNow()
     if (!setup) return none
     let out: AudioNode
     let src: AudioBufferSourceNode | undefined
     if (setup.trig) {
-      src = startLfo(this.ctx, setup.wave, setup.target, lfoHz(this.params, this.grid.bpm), time)
+      src = startLfo(this.ctx, setup.wave, setup.target, lfoHz(p, this.grid.bpm), time)
       out = src.connect(new GainNode(this.ctx, { gain: setup.amount }))
     } else {
       if (!this.trackLfo) return none
@@ -462,6 +544,7 @@ export class SubtractiveSynth implements SynthEngine {
   dispose() {
     this.trackLfo?.dispose()
     this.trackLfo = null
+    for (const node of Object.values(this.offsets)) node.stop()
   }
 
   allNotesOff() {
